@@ -33,8 +33,8 @@ export const BUTTONS = [
 export const MENU_BAR = "💃 點我點我"; // 選單下方那條字，最多 14 個字
 export const MENU = [
   { icon: "💃", label: "偷人真過癮", note: "下雨天，偷人天", text: "偷人" },
-  { icon: "🤣", label: "講個笑話", text: "笑話" },
-  { icon: "💅", label: "怎麼用", text: "說明" },
+  { icon: "J", label: "講個笑話", text: "笑話" },
+  { icon: "？", label: "怎麼用", text: "說明" },
   { icon: "🏙️", label: "臺北", text: "臺北市天氣" },
   { icon: "🌉", label: "新北", text: "新北市天氣" },
   { icon: "✈️", label: "桃園", text: "桃園市天氣" },
