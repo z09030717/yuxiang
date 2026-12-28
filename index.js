@@ -1,0 +1,49 @@
+// 程式進入點：啟動伺服器並接收 LINE 的 Webhook
+import express from 'express';
+import { LineBotClient, middleware, SignatureValidationFailed, JSONParseError } from '@line/bot-sdk';
+import { createReply } from './bot.js';
+
+const { LINE_CHANNEL_SECRET, LINE_CHANNEL_ACCESS_TOKEN, PORT = 3000 } = process.env;
+
+const missing = ['LINE_CHANNEL_SECRET', 'LINE_CHANNEL_ACCESS_TOKEN', 'CWA_API_KEY'].filter(
+  (name) => !process.env[name],
+);
+if (missing.length > 0) {
+  console.error(`缺少設定：${missing.join('、')}\n請將 .env.example 複製為 .env 並填入金鑰。`);
+  process.exit(1);
+}
+
+const client = LineBotClient.fromChannelAccessToken({
+  channelAccessToken: LINE_CHANNEL_ACCESS_TOKEN,
+});
+const app = express();
+
+app.get('/', (req, res) => res.send('LINE 天氣機器人運作中'));
+
+// middleware 會驗證請求真的來自 LINE，前面不可以再加 express.json()
+app.post('/webhook', middleware({ channelSecret: LINE_CHANNEL_SECRET }), (req, res) => {
+  res.sendStatus(200); // 先回應 LINE，再慢慢處理，避免逾時
+  for (const event of req.body.events) {
+    handleEvent(event).catch((err) => console.error('回覆失敗：', err.message, err.body ?? ''));
+  }
+});
+
+async function handleEvent(event) {
+  if (!event.replyToken) return;
+  const message = await createReply(event);
+  if (message) await client.replyMessage({ replyToken: event.replyToken, messages: [message] });
+}
+
+app.use((err, req, res, next) => {
+  if (err instanceof SignatureValidationFailed) return res.status(401).send('簽章驗證失敗');
+  if (err instanceof JSONParseError) return res.status(400).send('內容格式錯誤');
+  next(err);
+});
+
+app.listen(PORT, (err) => {
+  if (err) {
+    console.error('伺服器啟動失敗：', err.message);
+    process.exit(1);
+  }
+  console.log(`伺服器已啟動：http://localhost:${PORT}（Webhook 路徑：/webhook）`);
+});
