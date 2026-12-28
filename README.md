@@ -55,6 +55,7 @@ LINE 只能連到公開的 HTTPS 網址。開發時可用 VS Code 內建的連�
 | `index.js` | 啟動伺服器、接收 LINE Webhook |
 | `bot.js` | 判斷要回覆什麼 |
 | `weather.js` | 辨識縣市、取得氣象資料 |
+| `texts.js` | 機器人的台詞與聊天關鍵字（想改說話內容改這裡） |
 | `messages.js` | 訊息與卡片外觀 |
 | `cli.js` | 在終端機測試天氣查詢 |
 | `bot.test.js` | 自動測試（`npm test`） |

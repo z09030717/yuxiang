@@ -2,8 +2,9 @@
 import { test, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { findCity } from './weather.js';
-import { weatherIcon } from './messages.js';
+import { commentType, weatherIcon } from './messages.js';
 import { createReply } from './bot.js';
+import { CHATS } from './texts.js';
 
 const element = (elementName, ...values) => ({
   elementName,
@@ -67,7 +68,22 @@ test('API 失敗時回覆道歉訊息', async () => {
   assert.match((await createReply(say('高雄'))).text, /無法取得/);
 });
 
+test('卡片台詞依天氣決定', () => {
+  const type = (weather, rain, min, max) => commentType({ weather, rain, min, max });
+  assert.equal(type('多雲短暫陣雨或雷雨', '60', '25', '34'), 'thunder');
+  assert.equal(type('陰短暫雨', '30', '12', '16'), 'maybeRain');
+  assert.equal(type('晴天', '0', '27', '35'), 'hot');
+  assert.equal(type('晴天', '0', '10', '20'), 'cold');
+  assert.equal(type('晴時多雲', '10', '20', '26'), 'nice');
+  assert.equal(type('多雲', '10', '20', '26'), 'normal');
+});
+
+test('聊天關鍵字會回覆對應台詞', async () => {
+  const thanks = CHATS.find((chat) => chat.keywords.includes('謝謝'));
+  assert.ok(thanks.replies.includes((await createReply(say('謝謝你'))).text));
+});
+
 test('不認識的文字：一對一顯示說明，群組不回覆', async () => {
-  assert.match((await createReply(say('你好'))).text, /天氣小幫手/);
+  assert.match((await createReply(say('阿巴阿巴'))).text, /新竹縣/);
   assert.equal(await createReply(say('你好', 'group')), null);
 });

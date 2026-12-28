@@ -1,4 +1,10 @@
-// 負責：產生要回覆給 LINE 使用者的訊息
+// 負責：產生要回覆給 LINE 使用者的訊息（台詞請到 texts.js 修改）
+import { CHATS, COMMENTS, ERROR, HELP } from './texts.js';
+
+// 從清單中隨機挑一句
+function pick(list) {
+  return list[Math.floor(Math.random() * list.length)];
+}
 
 // 快速回覆按鈕（LINE 規定最多 13 個）
 const QUICK_CITIES = [
@@ -18,9 +24,28 @@ export function textMessage(text) {
 }
 
 export function helpMessage() {
-  return textMessage(
-    '☀️ 天氣小幫手\n\n請輸入縣市名稱，例如：\n・臺中\n・高雄天氣\n・新竹縣\n\n也可以直接點下方按鈕查詢 👇',
-  );
+  return textMessage(pick(HELP));
+}
+
+export function errorMessage() {
+  return textMessage(pick(ERROR));
+}
+
+// 找出符合關鍵字的聊天回覆；沒有符合的回傳 null
+export function chatMessage(text) {
+  const input = text.toLowerCase();
+  const chat = CHATS.find(({ keywords }) => keywords.some((word) => input.includes(word)));
+  return chat ? textMessage(pick(chat.replies)) : null;
+}
+
+// 依照天氣狀況決定卡片下方那句話的種類
+export function commentType({ weather, rain, min, max }) {
+  const chance = Number(rain);
+  if (chance >= 50) return weather.includes('雷') ? 'thunder' : 'rain';
+  if (chance >= 30) return 'maybeRain';
+  if (Number(max) >= 33) return 'hot';
+  if (Number(min) <= 14) return 'cold';
+  return weather.includes('晴') ? 'nice' : 'normal';
 }
 
 export function weatherIcon(weather) {
@@ -80,9 +105,13 @@ function bubble(city, period) {
         row('溫度', `${period.min}～${period.max}°C`),
         row('降雨機率', `${period.rain}%`),
         row('舒適度', period.comfort),
-        ...(Number(period.rain) >= 50
-          ? [{ type: 'text', text: '☂️ 記得帶傘！', size: 'sm', color: '#B3420F' }]
-          : []),
+        {
+          type: 'text',
+          text: pick(COMMENTS[commentType(period)]),
+          size: 'sm',
+          color: '#B3420F',
+          wrap: true,
+        },
       ],
     },
     footer: {
