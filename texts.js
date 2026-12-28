@@ -27,6 +27,22 @@ export const BUTTONS = [
   { label: "花蓮縣", text: "花蓮縣天氣" },
 ];
 
+// 聊天室最下方的圖文選單，改完要執行 npm run menu 才會生效（不是 git push）
+// 固定 9 格：第 1 格是左上大圖，第 2、3 格在右上，第 4～9 格是最下面一排
+// icon 是圖示，label 是圖上的字，text 是按下後會傳出的訊息
+export const MENU_BAR = "💃 點我點我"; // 選單下方那條字，最多 14 個字
+export const MENU = [
+  { icon: "💃", label: "偷人真過癮", note: "下雨天，偷人天", text: "偷人" },
+  { icon: "🤣", label: "講個笑話", text: "笑話" },
+  { icon: "💅", label: "怎麼用", text: "說明" },
+  { icon: "🏙️", label: "臺北", text: "臺北市天氣" },
+  { icon: "🌉", label: "新北", text: "新北市天氣" },
+  { icon: "✈️", label: "桃園", text: "桃園市天氣" },
+  { icon: "🧋", label: "臺中", text: "臺中市天氣" },
+  { icon: "🏯", label: "臺南", text: "臺南市天氣" },
+  { icon: "🚢", label: "高雄", text: "高雄市天氣" },
+];
+
 // 抓不到天氣資料時的回覆
 export const ERROR = [
   "🫣 姨正在偷人，沒空看天氣！\n目前無法取得天氣資料，等等再來敲門。",

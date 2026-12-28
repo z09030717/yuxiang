@@ -8,7 +8,9 @@
     "start": "node --env-file-if-exists=.env index.js",
     "dev": "node --watch --env-file-if-exists=.env index.js",
     "test": "node --test",
-    "weather": "node --env-file-if-exists=.env cli.js"
+    "weather": "node --env-file-if-exists=.env cli.js",
+    "menu": "node --env-file-if-exists=.env richmenu.js",
+    "menu:preview": "node richmenu.js --preview"
   },
   "engines": {
     "node": ">=22.9"
