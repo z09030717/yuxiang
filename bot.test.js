@@ -1,8 +1,11 @@
 // 執行方式：npm test（使用假資料，不需要金鑰）
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { findCity } from './weather.js';
-import { commentType, weatherIcon } from './messages.js';
+import { commentType, videoMessage, weatherIcon } from './messages.js';
 import { createReply } from './bot.js';
 import { CHATS } from './texts.js';
 
@@ -81,6 +84,20 @@ test('卡片台詞依天氣決定', () => {
 test('聊天關鍵字會回覆對應台詞', async () => {
   const thanks = CHATS.find((chat) => chat.keywords.includes('謝謝'));
   assert.ok(thanks.replies.includes((await createReply(say('謝謝你'))).text));
+});
+
+test('影片與封面圖都存在時才產生影片訊息', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'bot-'));
+  process.env.RENDER_EXTERNAL_URL = 'https://example.com';
+  try {
+    writeFileSync(join(folder, 'a.mp4'), '');
+    assert.equal(videoMessage('a', folder), null);
+    writeFileSync(join(folder, 'a.jpg'), '');
+    assert.equal(videoMessage('a', folder).originalContentUrl, 'https://example.com/a.mp4');
+  } finally {
+    delete process.env.RENDER_EXTERNAL_URL;
+    rmSync(folder, { recursive: true });
+  }
 });
 
 test('不認識的文字：一對一顯示說明，群組不回覆', async () => {

@@ -20,6 +20,7 @@ export const ERROR = [
 export const CHATS = [
   {
     keywords: ["偷人"],
+    video: "touren", // 會一起傳 public/touren.mp4（封面圖 public/touren.jpg），沒有檔案就只回文字
     replies: [
       "偷人偷人真過癮，真過癮！💃",
       "噓！小聲一點，等下雨再說，雨聲大才聽不到 🌧️",

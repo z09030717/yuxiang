@@ -1,4 +1,6 @@
 // 負責：產生要回覆給 LINE 使用者的訊息（台詞請到 texts.js 修改）
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { CHATS, COMMENTS, ERROR, HELP } from './texts.js';
 
 // 從清單中隨機挑一句
@@ -31,11 +33,26 @@ export function errorMessage() {
   return textMessage(pick(ERROR));
 }
 
-// 找出符合關鍵字的聊天回覆；沒有符合的回傳 null
+// 產生影片訊息；影片、封面圖或公開網址少任何一個就回傳 null
+// Render 會自動提供 RENDER_EXTERNAL_URL，也就是服務的公開網址
+export function videoMessage(name, folder = join(import.meta.dirname, 'public')) {
+  const baseUrl = process.env.RENDER_EXTERNAL_URL;
+  const files = [`${name}.mp4`, `${name}.jpg`];
+  if (!baseUrl || !files.every((file) => existsSync(join(folder, file)))) return null;
+  const [originalContentUrl, previewImageUrl] = files.map(
+    (file) => `${baseUrl}/${encodeURIComponent(file)}`,
+  );
+  return { type: 'video', originalContentUrl, previewImageUrl, quickReply };
+}
+
+// 找出符合關鍵字的聊天回覆（可能包含影片）；沒有符合的回傳 null
 export function chatMessage(text) {
   const input = text.toLowerCase();
   const chat = CHATS.find(({ keywords }) => keywords.some((word) => input.includes(word)));
-  return chat ? textMessage(pick(chat.replies)) : null;
+  if (!chat) return null;
+  const video = chat.video ? videoMessage(chat.video) : null;
+  const reply = textMessage(pick(chat.replies));
+  return video ? [reply, video] : reply;
 }
 
 // 依照天氣狀況決定卡片下方那句話的種類

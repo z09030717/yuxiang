@@ -1,4 +1,5 @@
 // 程式進入點：啟動伺服器並接收 LINE 的 Webhook
+import { join } from 'node:path';
 import express from 'express';
 import { LineBotClient, middleware, SignatureValidationFailed, JSONParseError } from '@line/bot-sdk';
 import { createReply } from './bot.js';
@@ -18,6 +19,9 @@ const client = LineBotClient.fromChannelAccessToken({
 });
 const app = express();
 
+// public 資料夾裡的檔案（影片、圖片）任何人都能用網址打開
+app.use(express.static(join(import.meta.dirname, 'public')));
+
 app.get('/', (req, res) => res.send('LINE 天氣機器人運作中'));
 
 // middleware 會驗證請求真的來自 LINE，前面不可以再加 express.json()
@@ -31,7 +35,7 @@ app.post('/webhook', middleware({ channelSecret: LINE_CHANNEL_SECRET }), (req, r
 async function handleEvent(event) {
   if (!event.replyToken) return;
   const message = await createReply(event);
-  if (message) await client.replyMessage({ replyToken: event.replyToken, messages: [message] });
+  if (message) await client.replyMessage({ replyToken: event.replyToken, messages: [message].flat() });
 }
 
 app.use((err, req, res, next) => {
