@@ -1,23 +1,18 @@
 // 負責：產生要回覆給 LINE 使用者的訊息（台詞請到 texts.js 修改）
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { CHATS, COMMENTS, ERROR, HELP } from './texts.js';
+import { BUTTONS, CHATS, COMMENTS, ERROR, HELP } from './texts.js';
 
 // 從清單中隨機挑一句
 function pick(list) {
   return list[Math.floor(Math.random() * list.length)];
 }
 
-// 快速回覆按鈕（LINE 規定最多 13 個）
-const QUICK_CITIES = [
-  '臺北市', '新北市', '桃園市', '新竹市', '臺中市', '彰化縣', '嘉義市',
-  '臺南市', '高雄市', '屏東縣', '宜蘭縣', '花蓮縣', '臺東縣',
-];
-
+// 快速回覆按鈕（內容在 texts.js 的 BUTTONS，LINE 規定最多 13 個）
 const quickReply = {
-  items: QUICK_CITIES.map((city) => ({
+  items: BUTTONS.slice(0, 13).map(({ label, text }) => ({
     type: 'action',
-    action: { type: 'message', label: city, text: `${city}天氣` },
+    action: { type: 'message', label, text },
   })),
 };
 
