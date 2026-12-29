@@ -95,13 +95,12 @@ export const CARE =
   "姨很擔心你。如果你現在很難受，請撥 1925 安心專線（24 小時免費），有人會好好聽你說；有立即危險請打 119。你不用一個人撐著。";
 
 // 「查天氣」的圖文選單，改完要執行 npm run menu 才會生效（不是 git push）
-// 剛好 3 格：第 1 格是左邊大圖，第 2、3 格在右邊
+// 2～4 格，一排平均分配
 // icon 是圖示（表情符號，或 Iconify 名稱如 solar:add-circle-outline），label 是圖上的字，text 是按下後會傳出的訊息
 export const MENU_BAR = "點我點我"; // 選單下方那條字，最多 14 個字
 export const MENU = [
   { icon: "🌤️", label: "查詢天氣", note: "選縣市，看一週天氣", page: "?type=weather" }, // 打開上拉視窗
-  { icon: "⭐", label: "偷人真過癮", text: "偷人" },
-  { icon: "ic:baseline-assignment-ind", label: "怎麼用", text: "說明" },
+  { icon: "⭐", label: "偷人真過癮", note: "下雨天，偷人天", text: "偷人" },
 ];
 
 // 台鐵高鐵的選單是「查台鐵」「查高鐵」兩個按鈕，點下去會打開 public/rail.html 選車站
@@ -109,14 +108,14 @@ export const MENU = [
 // 空白時一樣能用，只是文字會填進輸入框，要自己按傳送。改完要上傳，並執行 npm run menu
 export const LIFF_ID = "2013476571-NTKRLpcy";
 
-// 「發票對獎」的圖文選單，3～5 格；有 page 的那格會打開上拉視窗
+// 「發票對獎」的圖文選單，2～4 格；有 page 的那格會打開上拉視窗
 export const INVOICE_MENU = [
   { icon: "✏️", label: "輸入號碼", page: "?type=invoice" },
   { icon: "🧾", label: "中獎號碼", text: "中獎號碼" },
   { icon: "💰", label: "獎金說明", text: "獎金說明" },
 ];
 
-// 「AI 問答」的圖文選單，剛好 4 格，改完一樣要執行 npm run menu
+// 「AI 問答」的圖文選單，2～4 格，改完一樣要執行 npm run menu
 export const AI_MENU = [
   { icon: "📰", label: "今日新聞", text: "今天台灣有哪些重要新聞" },
   { icon: "📈", label: "台股行情", text: "台股最近行情如何" },
