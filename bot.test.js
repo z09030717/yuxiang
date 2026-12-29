@@ -169,7 +169,7 @@ test('搜尋失敗時改用一般回答', async () => {
       candidates: [{ content: { parts: [{ functionCall: { name: 'web_search', args: { query: '股價' } } }] } }],
     });
   });
-  assert.equal((await createReply(sayAs('G', '股價'))).text, '憑記憶回答');
+  assert.match((await createReply(sayAs('G', '股價'))).text, /沒有查到最新資料[\s\S]*憑記憶回答/);
 });
 
 test('AI 回覆的 Markdown 會轉成 LINE 看得懂的純文字', () => {
@@ -180,7 +180,7 @@ test('AI 失敗或超過每日次數時回覆忙線', async () => {
   process.env.GEMINI_API_KEY = 'test';
   const fail = mock.method(globalThis, 'fetch', async () => new Response('', { status: 429 }));
   assert.ok(AI_BUSY.includes((await createReply(sayAs('C', '在嗎'))).text));
-  assert.equal(fail.mock.callCount(), 2);
+  assert.equal(fail.mock.callCount(), 3);
   assert.equal((await createReply(sayAs('C', '我不想活了'))).text, CARE);
   mock.restoreAll();
   const ok = mock.method(globalThis, 'fetch', async () => aiReply('好'));
