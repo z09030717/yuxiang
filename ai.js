@@ -44,7 +44,8 @@ async function askGemini(model, contents) {
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: PERSONA }] },
       contents,
-      generationConfig: { maxOutputTokens: 2000 },
+      // 回答前先思考，內容會比較準確（思考也會用到 token，所以上限要大一點）
+      generationConfig: { maxOutputTokens: 5000, thinkingConfig: { thinkingLevel: 'medium' } },
       safetySettings: [
         { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
         { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
