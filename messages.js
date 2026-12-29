@@ -1,7 +1,7 @@
 // 負責：產生要回覆給 LINE 使用者的訊息（台詞請到 texts.js 修改）
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { BUTTONS, CHATS, COMMENTS, ERROR, HELP } from './texts.js';
+import { AI_BUSY, BUTTONS, CHATS, COMMENTS, ERROR, HELP } from './texts.js';
 
 // 從清單中隨機挑一句
 function pick(list) {
@@ -22,6 +22,10 @@ export function textMessage(text) {
 
 export function helpMessage() {
   return textMessage(pick(HELP));
+}
+
+export function busyMessage() {
+  return textMessage(pick(AI_BUSY));
 }
 
 export function errorMessage() {

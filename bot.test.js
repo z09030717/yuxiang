@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { findCity } from './weather.js';
 import { commentType, videoMessage, weatherIcon } from './messages.js';
 import { createReply } from './bot.js';
-import { CHATS } from './texts.js';
+import { AI_BUSY, CARE, CHATS } from './texts.js';
 
 const element = (elementName, ...values) => ({
   elementName,
@@ -38,6 +38,7 @@ const say = (text, type = 'user') => ({
 beforeEach(() => {
   mock.restoreAll();
   mock.method(console, 'error', () => {});
+  delete process.env.GEMINI_API_KEY;
 });
 
 test('辨識縣市名稱', () => {
@@ -98,6 +99,36 @@ test('影片與封面圖都存在時才產生影片訊息', () => {
     delete process.env.RENDER_EXTERNAL_URL;
     rmSync(folder, { recursive: true });
   }
+});
+
+const sayAs = (userId, text) => ({ ...say(text), source: { type: 'user', userId } });
+const aiReply = (text) => Response.json({ candidates: [{ content: { parts: [{ text }] } }] });
+
+test('不認識的文字交給 AI，並記得前面的對話', async () => {
+  process.env.GEMINI_API_KEY = 'test';
+  const bodies = [];
+  mock.method(globalThis, 'fetch', async (url, options) => {
+    bodies.push(JSON.parse(options.body));
+    return aiReply('姨在');
+  });
+  assert.equal((await createReply(sayAs('A', '今天好累'))).text, '姨在');
+  await createReply(sayAs('A', '然後呢'));
+  await createReply(sayAs('B', '在嗎'));
+  assert.deepEqual(bodies.map((body) => body.contents.length), [1, 3, 1]);
+  assert.match((await createReply(sayAs('A', '說明'))).text, /新竹縣/);
+  assert.equal(bodies.length, 3);
+});
+
+test('AI 失敗或超過每日次數時回覆忙線', async () => {
+  process.env.GEMINI_API_KEY = 'test';
+  const fail = mock.method(globalThis, 'fetch', async () => new Response('', { status: 429 }));
+  assert.ok(AI_BUSY.includes((await createReply(sayAs('C', '在嗎'))).text));
+  assert.equal(fail.mock.callCount(), 2);
+  assert.equal((await createReply(sayAs('C', '我不想活了'))).text, CARE);
+  mock.restoreAll();
+  const ok = mock.method(globalThis, 'fetch', async () => aiReply('好'));
+  for (let i = 0; i < 51; i += 1) await createReply(sayAs('D', '在嗎'));
+  assert.equal(ok.mock.callCount(), 50);
 });
 
 test('不認識的文字：一對一顯示說明，群組不回覆', async () => {
