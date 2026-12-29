@@ -5,6 +5,7 @@ import { checkNumber, getInvoices } from './invoice.js';
 import { AI, getMode, INVOICE, modeOfAlias, RAIL, setMode, WEATHER } from './mode.js';
 import { getNews } from './news.js';
 import { hasRailKey, searchTrains } from './rail.js';
+import { findQuote } from './quotes.js';
 import { getStock } from './stock.js';
 import {
   AI_HELP,
@@ -41,6 +42,8 @@ import {
   invoiceResultText,
   NEWS_MORE,
   newsMessage,
+  quoteMessage,
+  quoteText,
   railMessage,
   stockMessage,
   textMessage,
@@ -155,6 +158,11 @@ async function replyInAiMode(userId, text) {
   if (isCommand(text.replace(/[?？]$/, ''), STOCK_KEYWORDS)) {
     const stock = await replyStock(userId);
     if (stock) return stock;
+  }
+  const quote = await findQuote(text);
+  if (quote) {
+    remember(userId, text, quoteText(quote)); // 對方才能接著問「為什麼跌」
+    return quoteMessage(quote);
   }
   const answer = await chatWithAI(userId, text);
   if (answer) return textMessage(answer);

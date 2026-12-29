@@ -5,6 +5,7 @@ import { LineBotClient, middleware, SignatureValidationFailed, JSONParseError } 
 import { createReply } from './bot.js';
 import { chartSvg, toPng, weekSvg } from './chart.js';
 import { getMovies, keepNetflixFresh } from './movies.js';
+import { getQuotes } from './quotes.js';
 import { hasRailKey, STATIONS } from './rail.js';
 import { keepStockFresh } from './stock.js';
 import { LIFF_ID } from './texts.js';
@@ -119,5 +120,6 @@ app.listen(PORT, (err) => {
   }
   keepNetflixFresh();
   keepStockFresh();
+  getQuotes(); // 先載入個股資料，第一個人查的時候就不用等
   console.log(`伺服器已啟動：http://localhost:${PORT}（Webhook 路徑：/webhook）`);
 });

@@ -5,13 +5,14 @@ import { join } from 'node:path';
 import { test, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { findCity, findDate, hoursOfDay, isWeatherQuestion, next24Hours, parseHourly, parseWeek } from './weather.js';
-import { commentType, videoMessage, weatherIcon } from './messages.js';
+import { commentType, quoteMessage, videoMessage, weatherIcon } from './messages.js';
 import { chartSvg, toPng, weekSvg } from './chart.js';
 import { createReply } from './bot.js';
 import { checkNumber, claimable, parseInvoice } from './invoice.js';
 import { downloadStations, parseStations, parseWhen } from './rail.js';
 import { netflixIsOld, parseCinema, parseNetflix } from './movies.js';
 import { parseFeed } from './news.js';
+import { matchQuote, parseQuotes } from './quotes.js';
 import { parseClose, parseStock } from './stock.js';
 import { addDetails } from './tmdb.js';
 import { toPlainText } from './ai.js';
@@ -395,6 +396,25 @@ test('台股行情：今天的消息用中央社，前幾天用證交所，抓�
   mock.timers.setTime(time + 12 * 36e5); // 隔天清晨、證交所還沒更新：仍顯示昨天的收盤
   assert.equal((await ask()).altText, closed.altText);
   mock.timers.reset();
+});
+
+test('個股：用名稱或代號查，問句仍交給 AI', () => {
+  const listed = (Code, Name, ClosingPrice = '2120.00', Change = '-10.0000') => ({ Date: '1151228', Code, Name, ClosingPrice, Change, OpeningPrice: '2100.00', HighestPrice: '2135.00', LowestPrice: '2090.00', TradeVolume: '19343792', TradeValue: '40952143831' });
+  const otc = (SecuritiesCompanyCode, CompanyName, Close, Change) => ({ Date: '1151228', SecuritiesCompanyCode, CompanyName, Close, Change, Open: '1', High: '1', Low: '1', TradingShares: '1000', TransactionAmount: '9000000' });
+  const quotes = parseQuotes(
+    [listed('2330', '台積電'), listed('1101', '台泥'), listed('4148', '全宇生技-KY'), listed('2881', '富邦金'), listed('00625K', '沒成交', '')],
+    [otc('6488', '環球晶', '532.00', '+8.00'), otc('5007', '三星', '50.00', '除息 '), otc('712345', '某某權證', '1.00', '0.00')],
+    [{ Code: '2330', PEratio: '21.58', DividendYield: '1.04', PBratio: '7.86' }],
+  );
+  assert.equal(quotes.length, 6); // 沒成交的和權證不算
+  const find = (text) => matchQuote(quotes, text)?.code;
+  for (const text of ['台積電', '臺積電', '2330', '２３３０', '台積', 'TSMC', '2330 台積電', '台積電(2330)', '台積電股價', '台積電今天行情如何？', '2330 多少錢']) assert.equal(find(text), '2330', text);
+  assert.deepEqual(['環球晶', '全宇生技', '富邦金控'].map(find), ['6488', '4148', '2881']);
+  for (const text of ['台積電可以買嗎', '台積電是什麼公司', '9999', '股價', '多少', '你好']) assert.equal(find(text), undefined, text);
+  const card = quoteMessage(matchQuote(quotes, '2330'));
+  assert.equal(card.altText, '台積電（2330）12/28 收盤 2,120.00 ▼ 10.00（0.47%）');
+  assert.match(JSON.stringify(card), /19,344 張.*409\.52 億.*21\.58/);
+  assert.match(quoteMessage(matchQuote(quotes, '三星')).altText, /50\.00 除權息日/);
 });
 
 test('電影的中文片名和分類：同名才採用，查不到就保留原名', async () => {

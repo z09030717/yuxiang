@@ -9,7 +9,7 @@ const MINUTE = 60 * 1000;
 
 const taiwanDate = (time) => new Date(time + 8 * 60 * MINUTE).toISOString().slice(0, 10);
 // 民國日期 1151228 → 2026-12-28
-const toDate = (text) => `${Number(text.slice(0, -4)) + 1911}-${text.slice(-4, -2)}-${text.slice(-2)}`;
+export const toDate = (text) => `${Number(text.slice(0, -4)) + 1911}-${text.slice(-4, -2)}-${text.slice(-2)}`;
 const toDay = (date, index, change, money) => ({ date, index, change, percent: (change / (index - change)) * 100, money });
 
 // 證交所每日收盤，新的日子排前面；percent 是漲跌幅，money 是成交金額（元）
@@ -32,8 +32,8 @@ export function parseClose({ content, time }) {
   return toDay(taiwanDate(time), Number(match[3]), Number(match[2]) * (match[1] === '跌' ? -1 : 1), Number(money[1]) * 1e8);
 }
 
-async function download(url) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(8_000) });
+export async function download(url, timeout = 8_000) {
+  const res = await fetch(url, { signal: AbortSignal.timeout(timeout) });
   if (!res.ok) throw new Error(`台股資料回應 ${res.status}`);
   return res;
 }

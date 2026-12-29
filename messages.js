@@ -364,6 +364,72 @@ export function stockMessage({ days, report }) {
   };
 }
 
+// ===== 個股 =====
+const quoteChange = ({ change, percent }) =>
+  change === null ? '除權息日' : `${arrow(change)} ${points(change)}（${points(percent)}%）`;
+
+// 卡片的文字版：給 AI 記住，也用在通知
+export const quoteText = (quote) =>
+  `${quote.name}（${quote.code}）${monthDay(quote.date)} 收盤 ${points(quote.price)} ${quoteChange(quote)}`;
+
+export function quoteMessage(quote) {
+  const { market, code, name, date, price, change, open, high, low, volume, money, pe, dividend, pb } = quote;
+  const show = (value, text) => (value === null ? '－' : text(value));
+  const moneyText = (value) => (value >= 1e8 ? `${points(value / 1e8)} 億` : `${Math.round(value / 1e4).toLocaleString('en-US')} 萬`);
+  const cells = [
+    ['開盤', show(open, points)], ['成交量', show(volume, (value) => `${Math.round(value / 1000).toLocaleString('en-US')} 張`)],
+    ['最高', show(high, points)], ['成交金額', show(money, moneyText)],
+    ['最低', show(low, points)], ['本益比', show(pe, points)],
+    // ETF 沒有這兩項，就不列出來
+    ...(dividend === null && pb === null ? [] : [['殖利率', show(dividend, (value) => `${points(value)}%`)], ['股價淨值比', show(pb, points)]]),
+  ];
+  const cell = ([label, value]) => ({
+    type: 'box',
+    layout: 'horizontal',
+    flex: 1,
+    contents: [
+      smallText(label, { size: 'sm', flex: 0 }),
+      smallText(value, { size: 'sm', color: '#FFFFFF', align: 'end' }),
+    ],
+  });
+  const rows = Array.from({ length: cells.length / 2 }, (_, i) => ({
+    type: 'box',
+    layout: 'horizontal',
+    spacing: 'xl',
+    contents: [cell(cells[i * 2]), cell(cells[i * 2 + 1])],
+  }));
+  return {
+    type: 'flex',
+    altText: quoteText(quote),
+    contents: {
+      type: 'bubble',
+      size: 'giga',
+      body: {
+        type: 'box',
+        layout: 'vertical',
+        backgroundColor: DARK,
+        paddingAll: '14px',
+        spacing: 'sm',
+        contents: [
+          {
+            type: 'box',
+            layout: 'horizontal',
+            contents: [
+              { type: 'text', text: `${name} ${code}`, size: 'lg', weight: 'bold', color: '#FFFFFF', flex: 3, adjustMode: 'shrink-to-fit' },
+              smallText(`${monthDay(date)} ${weekday(date)} 收盤`, { align: 'end', gravity: 'center', flex: 2 }),
+            ],
+          },
+          { type: 'text', text: points(price), size: '3xl', weight: 'bold', color: upDown(change) },
+          { type: 'text', text: quoteChange(quote), size: 'md', weight: 'bold', color: upDown(change) },
+          { type: 'separator', color: '#3C4043', margin: 'md' },
+          ...rows,
+          smallText(`${market}｜來源：${market === '上市' ? '臺灣證券交易所' : '證券櫃檯買賣中心'}`, { align: 'center', margin: 'md' }),
+        ],
+      },
+    },
+  };
+}
+
 // ===== 今日新聞 =====
 // 一則一列：標題和一句話摘要，點了會打開中央社的原文；「換一批」不會在聊天室送出文字
 export const NEWS_MORE = 'news-more';
