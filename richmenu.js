@@ -35,8 +35,8 @@ const MENUS = [
   menuOf(WEATHER, 'richmenu.jpg', MENU),
   // 台鐵高鐵：點下去會打開選站視窗 public/rail.html
   menuOf(RAIL, 'richmenu-rail.jpg', [
-    { icon: 'ph:train-simple-bold', label: '查台鐵', note: '選車站、時間', page: '?type=tra' },
-    { icon: 'ph:train-bold', label: '查高鐵', note: '選車站、時間', page: '?type=thsr' },
+    { icon: 'ph:train-simple-fill', color: '#5CB8FF', label: '查台鐵', note: '選車站、時間', page: '?type=tra' },
+    { icon: 'ph:train-fill', color: '#FF9A3D', label: '查高鐵', note: '選車站、時間', page: '?type=thsr' },
   ]),
   menuOf(INVOICE, 'richmenu-invoice.jpg', INVOICE_MENU),
   // AI 問答：上面多一條輸入框，點了會打開鍵盤
@@ -49,35 +49,36 @@ const MENUS = [
 
 // 背景照片和上拉視窗共用，放在 public 資料夾，換掉同名檔案就能換照片
 // shade 是蓋在照片上的深色，數字越大越暗；position 是照片要露出的位置（0% 最上面，100% 最下面）
+// accent 是選到的分頁的顏色
 const PHOTOS = {
-  [WEATHER]: { file: 'bg-weather.jpg', shade: 0.42, position: '50%' },
-  [RAIL]: { file: 'bg-rail.webp', shade: 0.2, position: '50%' },
-  [INVOICE]: { file: 'bg-invoice.jpg', shade: 0.42, position: '50%' },
-  [AI]: { file: 'bg-movie.jpg', shade: 0.45, position: '50%' },
+  [WEATHER]: { file: 'bg-weather.jpg', shade: 0.42, position: '50%', accent: '#FFD23F' },
+  [RAIL]: { file: 'bg-rail.webp', shade: 0.2, position: '50%', accent: '#FF9A3D' },
+  [INVOICE]: { file: 'bg-invoice.jpg', shade: 0.42, position: '50%', accent: '#5FE3A1' },
+  [AI]: { file: 'bg-movie.jpg', shade: 0.45, position: '50%', accent: '#C79BFF' },
 };
 
 const escapeHtml = (text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
 
 // icon 是 Iconify 圖示名稱（例如 ph:umbrella-bold），也可以放表情符號
-async function iconHtml(icon) {
+async function iconHtml(icon, color) {
   const match = /^([a-z0-9-]+):([a-z0-9-]+)$/.exec(icon);
   if (!match) return `<i>${escapeHtml(icon)}</i>`;
-  const res = await fetch(`https://api.iconify.design/${match[1]}/${match[2]}.svg?color=white`, { signal: AbortSignal.timeout(10_000) });
+  const res = await fetch(`https://api.iconify.design/${match[1]}/${match[2]}.svg?color=${encodeURIComponent(color)}`, { signal: AbortSignal.timeout(10_000) });
   if (!res.ok) throw new Error(`找不到圖示：${icon}`);
   const svg = Buffer.from(await res.arrayBuffer()).toString('base64');
   return `<i><img src="data:image/svg+xml;base64,${svg}"></i>`;
 }
 
 async function buildHtml({ mode, height, items, areas, small }) {
-  const { file, shade, position } = PHOTOS[mode];
+  const { file, shade, position, accent } = PHOTOS[mode];
   const photo = pathToFileURL(join(import.meta.dirname, 'public', file)).href;
   const place = ({ x, y, width, height: h }) => `left:${x}px;top:${y}px;width:${width}px;height:${h}px`;
   const tabs = split(TABS.length, 0, TAB_HEIGHT).map((area, i) =>
     `<div class="tab ${TABS[i].mode === mode ? 'on' : ''}" style="${place(area)}"><span>${TABS[i].label}</span></div>`,
   );
   const size = small ? 'small' : items.length === 2 ? 'large' : '';
-  const cells = await Promise.all(items.map(async ({ icon, label, note, keyboard }, i) =>
-    `<div class="${keyboard ? 'input' : `cell ${size}`} ${areas[i].x > 0 ? 'line' : ''}" style="${place(areas[i])}">${await iconHtml(icon)}<b>${escapeHtml(label)}</b>${note ? `<small>${escapeHtml(note)}</small>` : ''}</div>`,
+  const cells = await Promise.all(items.map(async ({ icon, label, note, keyboard, color = '#FFFFFF' }, i) =>
+    `<div class="${keyboard ? 'input' : `cell ${size}`} ${areas[i].x > 0 ? 'line' : ''}" style="${place(areas[i])};--color:${color}">${await iconHtml(icon, color)}<b>${escapeHtml(label)}</b>${note ? `<small>${escapeHtml(note)}</small>` : ''}</div>`,
   ));
   return `<!doctype html><meta charset="utf-8"><style>
     * { box-sizing: border-box; margin: 0; }
@@ -89,11 +90,12 @@ async function buildHtml({ mode, height, items, areas, small }) {
     i img { display: block; width: 1em; height: 1em; }
     .tab { display: flex; align-items: center; justify-content: center; font-size: 88px; font-weight: 500; color: rgba(255, 255, 255, 0.78); }
     .tab span { padding: 10px 0; border-bottom: 12px solid transparent; }
-    .on { color: #FFF; font-weight: 700; }
-    .on span { border-color: #FFF; }
+    .on { color: ${accent}; font-weight: 700; }
+    .on span { border-color: ${accent}; }
     .cell { display: flex; flex-direction: column; justify-content: flex-end; padding: 0 0 56px 84px; text-shadow: 0 4px 22px rgba(0, 0, 0, 0.9); }
     .cell i { margin: 0 0 26px -10px; font-size: 200px; filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.7)); }
-    .cell b { font-size: 120px; line-height: 1.3; }
+    /* 標題用按鈕顏色混一半的白，才有顏色又看得清楚 */
+    .cell b { font-size: 120px; line-height: 1.3; color: color-mix(in srgb, var(--color) 55%, white); }
     .cell small { font-size: 68px; font-weight: 500; }
     .large b { font-size: 136px; }
     .small { padding: 0 0 40px 84px; }
