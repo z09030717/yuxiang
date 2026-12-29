@@ -32,11 +32,6 @@ export function isWeatherQuestion(text, city) {
   return rest.replace(FILLER_WORDS, '') === '';
 }
 
-// 「那高雄呢」這種接續前一句的問法
-export function isFollowUp(text) {
-  return /^那|呢[?？]?$/.test(text.trim());
-}
-
 // 從使用者的文字找出縣市，例如「台中天氣」→「臺中市」；找不到回傳 null
 export function findCity(text) {
   const input = normalize(text);

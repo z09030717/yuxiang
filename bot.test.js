@@ -8,7 +8,8 @@ import { findCity, isWeatherQuestion } from './weather.js';
 import { commentType, videoMessage, weatherIcon } from './messages.js';
 import { createReply } from './bot.js';
 import { toPlainText } from './ai.js';
-import { AI_BUSY, CARE, CHATS } from './texts.js';
+import { AI, setMode } from './mode.js';
+import { AI_BUSY, AI_HELP, CARE, CHATS, WEATHER_ONLY } from './texts.js';
 
 const element = (elementName, ...values) => ({
   elementName,
@@ -59,17 +60,6 @@ test('有縣市但不是問天氣時，不回天氣卡片', () => {
   for (const text of ['台北平均薪資', '台中熱門景點', '高雄市長是誰', '花蓮地震', '台南美食', '台北冷氣維修']) {
     assert.equal(ask(text), false, text);
   }
-});
-
-test('「那屏東呢」會接續前一句的話題', async () => {
-  process.env.GEMINI_API_KEY = 'test';
-  mock.method(globalThis, 'fetch', async (url) =>
-    String(url).includes('cwa.gov.tw') ? Response.json(fakeData('屏東縣')) : aiReply('平均 5 萬'),
-  );
-  assert.equal((await createReply(sayAs('I', '台北平均薪資'))).text, '平均 5 萬');
-  assert.equal((await createReply(sayAs('I', '那屏東呢'))).text, '平均 5 萬');
-  assert.equal((await createReply(sayAs('I', '屏東'))).type, 'flex');
-  assert.equal((await createReply(sayAs('I', '那屏東呢'))).type, 'flex');
 });
 
 test('天氣圖示', () => {
@@ -134,11 +124,12 @@ test('不認識的文字交給 AI，並記得前面的對話', async () => {
     bodies.push(JSON.parse(options.body));
     return aiReply('姨在');
   });
+  await Promise.all([setMode('A', AI), setMode('B', AI)]);
   assert.equal((await createReply(sayAs('A', '今天好累'))).text, '姨在');
   await createReply(sayAs('A', '然後呢'));
   await createReply(sayAs('B', '在嗎'));
   assert.deepEqual(bodies.map((body) => body.contents.length), [1, 3, 1]);
-  assert.match((await createReply(sayAs('A', '說明'))).text, /新竹縣/);
+  assert.equal((await createReply(sayAs('A', '說明'))).text, AI_HELP);
   assert.equal(bodies.length, 3);
 });
 
@@ -158,6 +149,7 @@ test('需要最新資料時會上網搜尋並附上來源，閒聊不搜尋', as
       candidates: [{ content: { parts: [{ functionCall: { name: 'web_search', args: { query: '薪水' } } }] } }],
     });
   });
+  await Promise.all([setMode('E', AI), setMode('F', AI)]);
   const { text } = await createReply(sayAs('E', '前端薪水多少'));
   assert.match(text, /約 4 萬[\s\S]*參考資料[\s\S]*https:\/\/example\.com\/a/);
   assert.equal((await createReply(sayAs('E', '好累'))).text, '乖');
@@ -165,19 +157,30 @@ test('需要最新資料時會上網搜尋並附上來源，閒聊不搜尋', as
   assert.deepEqual(calls, ['decide', 'search', 'answer', 'decide', 'decide', 'answer']);
 });
 
-test('AI 記得剛才的天氣和台詞', async () => {
+test('查天氣與 AI 問答互不相通', async () => {
   process.env.GEMINI_API_KEY = 'test';
-  let contents;
+  const asked = [];
   mock.method(globalThis, 'fetch', async (url, options) => {
-    if (String(url).includes('cwa.gov.tw')) return Response.json(fakeData('花蓮縣'));
-    contents = JSON.parse(options.body).contents;
-    return aiReply('要');
+    if (String(url).includes('cwa.gov.tw')) return Response.json(fakeData('屏東縣'));
+    asked.push(JSON.parse(options.body).contents);
+    return aiReply('回答');
   });
-  await createReply(sayAs('H', '花蓮'));
-  await createReply(sayAs('H', '笑話'));
-  await createReply(sayAs('H', '那要帶傘嗎'));
-  assert.equal(contents.length, 5);
-  assert.match(contents[1].parts[0].text, /花蓮縣天氣預報[\s\S]*降雨機率 70%/);
+  // 預設是查天氣，不會用到 AI
+  assert.equal((await createReply(sayAs('H', '台北平均薪資'))).text, WEATHER_ONLY);
+  assert.equal((await createReply(sayAs('H', '屏東'))).type, 'flex');
+  assert.equal(asked.length, 0);
+  // AI 問答：縣市和台詞關鍵字都交給 AI，也看不到剛才查的天氣
+  assert.equal((await createReply(sayAs('H', 'AI 問答'))).text, AI_HELP);
+  assert.equal((await createReply(sayAs('H', '屏東'))).text, '回答');
+  assert.equal((await createReply(sayAs('H', '偷人'))).text, '回答');
+  assert.deepEqual(asked.map((contents) => contents.length), [1, 3]);
+  await createReply(sayAs('H', '清除記憶'));
+  await createReply(sayAs('H', '你好'));
+  assert.equal(asked.at(-1).length, 1);
+  // 切回查天氣；不影響其他人
+  await createReply(sayAs('H', '查天氣'));
+  assert.equal((await createReply(sayAs('H', '屏東'))).type, 'flex');
+  assert.equal((await createReply(sayAs('J', '台北平均薪資'))).text, WEATHER_ONLY);
 });
 
 test('搜尋失敗時改用一般回答', async () => {
@@ -190,6 +193,7 @@ test('搜尋失敗時改用一般回答', async () => {
       candidates: [{ content: { parts: [{ functionCall: { name: 'web_search', args: { query: '股價' } } }] } }],
     });
   });
+  await setMode('G', AI);
   assert.match((await createReply(sayAs('G', '股價'))).text, /沒有查到最新資料[\s\S]*憑記憶回答/);
 });
 
@@ -200,6 +204,7 @@ test('AI 回覆的 Markdown 會轉成 LINE 看得懂的純文字', () => {
 test('AI 失敗或超過每日次數時回覆忙線', async () => {
   process.env.GEMINI_API_KEY = 'test';
   const fail = mock.method(globalThis, 'fetch', async () => new Response('', { status: 429 }));
+  await Promise.all([setMode('C', AI), setMode('D', AI)]);
   assert.ok(AI_BUSY.includes((await createReply(sayAs('C', '在嗎'))).text));
   assert.equal(fail.mock.callCount(), 3);
   assert.equal((await createReply(sayAs('C', '我不想活了'))).text, CARE);
@@ -210,6 +215,9 @@ test('AI 失敗或超過每日次數時回覆忙線', async () => {
 });
 
 test('不認識的文字：一對一顯示說明，群組不回覆', async () => {
-  assert.match((await createReply(say('阿巴阿巴'))).text, /新竹縣/);
+  assert.equal((await createReply(say('阿巴阿巴'))).text, WEATHER_ONLY);
+  assert.match((await createReply(say('說明'))).text, /新竹縣/);
+  assert.equal((await createReply(say('我不想活了'))).text, CARE);
+  assert.equal(await createReply(say('AI問答', 'group')), null);
   assert.equal(await createReply(say('你好', 'group')), null);
 });

@@ -1,25 +1,62 @@
 // 負責：依照收到的事件決定要回覆什麼
-import { chatWithAI, lastReply, remember } from './ai.js';
-import { CARE, CARE_KEYWORDS, HELP_KEYWORDS } from './texts.js';
-import { findCity, getForecast, isFollowUp, isWeatherQuestion } from './weather.js';
+// 一對一聊天分成兩個互不相通的功能：查天氣（預設）和 AI 問答；群組裡只能查天氣
+import { chatWithAI, forget } from './ai.js';
+import { AI, getMode, setMode, WEATHER } from './mode.js';
 import {
+  AI_HELP,
+  AI_KEYWORDS,
+  CARE,
+  CARE_KEYWORDS,
+  FORGET_DONE,
+  FORGET_KEYWORDS,
+  HELP_KEYWORDS,
+  WEATHER_KEYWORDS,
+  WEATHER_ONLY,
+} from './texts.js';
+import { findCity, getForecast, isWeatherQuestion } from './weather.js';
+import {
+  aiMessage,
   busyMessage,
   chatMessage,
   errorMessage,
-  FORECAST_MARK,
   forecastMessage,
-  forecastText,
   helpMessage,
   textMessage,
 } from './messages.js';
 
-// 判斷要不要回天氣卡片：有縣市，而且是在問天氣
-function wantsWeather(text, city, userId) {
-  if (!city || !isWeatherQuestion(text, city)) return false;
-  // 前一句在聊別的（例如薪水），「那高雄呢」就是接續那個話題，不是問天氣
-  const previous = lastReply(userId);
-  const onlyCity = !text.includes('天氣') && isFollowUp(text);
-  return !(onlyCity && previous && !previous.includes(FORECAST_MARK));
+// 整句剛好是關鍵字才算，忽略空格和大小寫
+function isCommand(text, keywords) {
+  return keywords.includes(text.replace(/\s/g, '').toLowerCase());
+}
+
+const needsCare = (text) => CARE_KEYWORDS.some((word) => text.includes(word));
+
+async function weatherCard(city) {
+  try {
+    return forecastMessage(await getForecast(city));
+  } catch (err) {
+    console.error('查詢天氣失敗：', err.message);
+    return errorMessage();
+  }
+}
+
+async function replyInWeatherMode(text) {
+  const city = findCity(text);
+  if (city && isWeatherQuestion(text, city)) return weatherCard(city);
+  if (needsCare(text)) return textMessage(CARE);
+  if (isCommand(text, HELP_KEYWORDS)) return helpMessage();
+  return chatMessage(text) ?? textMessage(WEATHER_ONLY);
+}
+
+async function replyInAiMode(userId, text) {
+  if (isCommand(text, HELP_KEYWORDS)) return aiMessage(AI_HELP);
+  if (isCommand(text, FORGET_KEYWORDS)) {
+    forget(userId);
+    return aiMessage(FORGET_DONE);
+  }
+  const answer = await chatWithAI(userId, text);
+  if (answer) return aiMessage(answer);
+  return needsCare(text) ? aiMessage(CARE) : busyMessage();
 }
 
 // 回傳要回覆的訊息；不需要回覆時回傳 null
@@ -28,30 +65,20 @@ export async function createReply(event) {
   if (event.type !== 'message' || event.message.type !== 'text') return null;
 
   const text = event.message.text.trim();
-  const isPrivate = event.source.type === 'user'; // 只記住一對一聊天，不記群組
-  const city = findCity(text);
-  if (!wantsWeather(text, city, event.source.userId)) {
-    // 在群組裡聊天時不要每句話都回覆，只有一對一聊天才聊天或顯示說明
-    if (!isPrivate) return null;
-    if (HELP_KEYWORDS.includes(text.toLowerCase())) return helpMessage();
-    const chat = chatMessage(text);
-    if (chat) {
-      remember(event.source.userId, text, [chat].flat()[0].text);
-      return chat;
-    }
-    // 沒有符合的關鍵字就交給 AI；沒設定金鑰時顯示說明
-    if (!process.env.GEMINI_API_KEY) return helpMessage();
-    const answer = await chatWithAI(event.source.userId, text);
-    if (answer) return textMessage(answer);
-    return CARE_KEYWORDS.some((word) => text.includes(word)) ? textMessage(CARE) : busyMessage();
+  if (event.source.type !== 'user') {
+    // 在群組裡只有真的問天氣才回覆
+    const city = findCity(text);
+    return city && isWeatherQuestion(text, city) ? weatherCard(city) : null;
   }
 
-  try {
-    const forecast = await getForecast(city);
-    if (isPrivate) remember(event.source.userId, text, forecastText(forecast));
-    return forecastMessage(forecast);
-  } catch (err) {
-    console.error('查詢天氣失敗：', err.message);
-    return errorMessage();
+  const { userId } = event.source;
+  if (isCommand(text, WEATHER_KEYWORDS)) {
+    await setMode(userId, WEATHER);
+    return helpMessage();
   }
+  if (isCommand(text, AI_KEYWORDS)) {
+    await setMode(userId, AI);
+    return aiMessage(AI_HELP);
+  }
+  return (await getMode(userId)) === AI ? replyInAiMode(userId, text) : replyInWeatherMode(text);
 }

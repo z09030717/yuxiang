@@ -8,16 +8,29 @@ function pick(list) {
   return list[Math.floor(Math.random() * list.length)];
 }
 
-// 快速回覆按鈕（內容在 texts.js 的 BUTTONS，LINE 規定最多 13 個）
-const quickReply = {
-  items: BUTTONS.slice(0, 13).map(({ label, text }) => ({
-    type: 'action',
-    action: { type: 'message', label, text },
-  })),
-};
+// 快速回覆按鈕（LINE 規定最多 13 個）
+function buildQuickReply(buttons) {
+  return {
+    items: buttons.slice(0, 13).map(({ label, text }) => ({
+      type: 'action',
+      action: { type: 'message', label, text },
+    })),
+  };
+}
+
+// 查天氣的按鈕（內容在 texts.js 的 BUTTONS）
+const quickReply = buildQuickReply([{ label: '🤖 AI 問答', text: 'AI問答' }, ...BUTTONS]);
+const aiQuickReply = buildQuickReply([
+  { label: '🌤️ 查天氣', text: '查天氣' },
+  { label: '🧹 清除記憶', text: '清除記憶' },
+]);
 
 export function textMessage(text) {
   return { type: 'text', text, quickReply };
+}
+
+export function aiMessage(text) {
+  return { type: 'text', text, quickReply: aiQuickReply };
 }
 
 export function helpMessage() {
@@ -25,7 +38,7 @@ export function helpMessage() {
 }
 
 export function busyMessage() {
-  return textMessage(pick(AI_BUSY));
+  return aiMessage(pick(AI_BUSY));
 }
 
 export function errorMessage() {
@@ -138,16 +151,6 @@ function bubble(city, period) {
       ],
     },
   };
-}
-
-// 把預報整理成文字，讓 AI 記得剛才回覆的天氣
-export const FORECAST_MARK = '天氣預報（中央氣象署）';
-export function forecastText({ city, periods }) {
-  const lines = periods.map(
-    (period) =>
-      `${shortTime(period.start)}～${shortTime(period.end)}：${period.weather}，${period.min}～${period.max}°C，降雨機率 ${period.rain}%，${period.comfort}`,
-  );
-  return `${city}${FORECAST_MARK}\n${lines.join('\n')}`;
 }
 
 // 每個預報時段一張卡片，可左右滑動

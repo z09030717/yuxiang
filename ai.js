@@ -157,16 +157,13 @@ async function answerQuestion(userId, history, message) {
   return { text: notice + text };
 }
 
-// 上一則回覆的內容；沒有的話回傳 null
-export function lastReply(userId) {
-  if (!userId || !users.has(userId)) return null;
-  return getUser(userId).history.at(-1)?.parts[0].text ?? null;
+// 忘記這個人前面的對話（使用次數不會歸零）
+export function forget(userId) {
+  if (users.has(userId)) users.get(userId).history = [];
 }
 
-// 記住一問一答，讓下一句話可以接著聊
-// 不是 AI 回的內容（天氣、台詞、說明）也要記，她才聽得懂「那要帶傘嗎」這種追問
-export function remember(userId, message, reply) {
-  if (!process.env.GEMINI_API_KEY || !userId) return;
+// 記住一問一答，讓下一句話可以接著問
+function remember(userId, message, reply) {
   const user = getUser(userId);
   user.history.push(
     { role: 'user', parts: [{ text: message.slice(0, MAX_INPUT) }] },
