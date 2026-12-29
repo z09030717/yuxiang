@@ -99,13 +99,8 @@ export const CARE =
 // icon 是圖示（表情符號，或 Iconify 名稱如 solar:add-circle-outline），label 是圖上的字，text 是按下後會傳出的訊息
 export const MENU_BAR = "點我點我"; // 選單下方那條字，最多 14 個字
 export const MENU = [
-  {
-    icon: "⭐",
-    label: "偷人真過癮",
-    note: "下雨天，偷人天",
-    text: "偷人",
-  },
-  { icon: "🔍", label: "查詢天氣", page: "?type=weather" }, // 打開上拉視窗選地點、日期
+  { icon: "🌤️", label: "查詢天氣", note: "選縣市，看一週天氣", page: "?type=weather" }, // 打開上拉視窗
+  { icon: "⭐", label: "偷人真過癮", text: "偷人" },
   { icon: "ic:baseline-assignment-ind", label: "怎麼用", text: "說明" },
 ];
 

@@ -119,7 +119,7 @@ async function buildHtml({ mode, height, items, areas, styleOf }) {
     .big i { font-size: 200px; } .big b { font-size: 150px; }
     .big small { font-size: 70px; }
     .side { flex-direction: row !important; gap: 36px; color: #3A1410; }
-    .side i { font-size: 150px; } .side b { font-size: 112px; }
+    .side i { font-size: 140px; } .side b { font-size: 100px; }
     .side1 { background: #FFD166; } .side2 { background: #BFE3DD; }
   </style>${tabs.join('')}${cells.join('')}`;
 }
