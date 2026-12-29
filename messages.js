@@ -1,7 +1,7 @@
 // 負責：產生要回覆給 LINE 使用者的訊息（台詞請到 texts.js 修改）
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { AI_BUSY, CHATS, COMMENTS, ERROR, HELP, LIFF_ID, STOCK_LIVE_URL } from './texts.js';
+import { AI_BUSY, CHATS, COMMENTS, ERROR, HELP, LIFF_ID } from './texts.js';
 import { hoursOfDay, next24Hours } from './weather.js';
 
 // 從清單中隨機挑一句
@@ -309,14 +309,24 @@ const upDown = (change) => (change > 0 ? '#FF6B6B' : change < 0 ? '#4CD07D' : '#
 const arrow = (change) => (change > 0 ? '▲' : change < 0 ? '▼' : '－');
 const points = (value) => Math.abs(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-// 最新收盤放大，下面列出最近幾天；盤中的數字要按按鈕去看
-export function stockMessage(days) {
+// 上面放今天的消息（還沒收盤）或最新收盤，下面列出最近幾天
+export function stockMessage({ days, report }) {
   const [last] = days;
+  const [today, clock] = report ? new Date(report.time + 8 * 60 * 60 * 1000).toISOString().split('T') : []; // 臺灣時間
   const change = (day) => `${arrow(day.change)} ${points(day.change)}（${points(day.percent)}%）`;
   const cell = (text, style) => smallText(text, { size: 'sm', color: '#FFFFFF', ...style });
+  const top = report
+    ? [
+      { type: 'text', text: report.title, size: 'xl', weight: 'bold', wrap: true, color: upDown(/漲/.test(report.title) - /跌/.test(report.title)) },
+      ...(report.content ? [cell(report.content.slice(0, 200), { wrap: true, margin: 'sm' })] : []),
+    ]
+    : [
+      { type: 'text', text: points(last.index), size: '3xl', weight: 'bold', color: upDown(last.change) },
+      { type: 'text', text: change(last), size: 'md', weight: 'bold', color: upDown(last.change) },
+    ];
   return {
     type: 'flex',
-    altText: `台股 ${monthDay(last.date)} 收盤 ${points(last.index)} ${change(last)}`,
+    altText: report ? report.title : `台股 ${monthDay(last.date)} 收盤 ${points(last.index)} ${change(last)}`,
     contents: {
       type: 'bubble',
       size: 'giga',
@@ -332,11 +342,10 @@ export function stockMessage(days) {
             layout: 'horizontal',
             contents: [
               { type: 'text', text: '台股加權指數', size: 'lg', weight: 'bold', color: '#FFFFFF' },
-              smallText(`${monthDay(last.date)} ${weekday(last.date)} 收盤`, { align: 'end', gravity: 'center' }),
+              smallText(report ? `今天 ${monthDay(today)} ${clock.slice(0, 5)}` : `${monthDay(last.date)} ${weekday(last.date)} 收盤`, { align: 'end', gravity: 'center' }),
             ],
           },
-          { type: 'text', text: points(last.index), size: '3xl', weight: 'bold', color: upDown(last.change) },
-          { type: 'text', text: change(last), size: 'md', weight: 'bold', color: upDown(last.change) },
+          ...top,
           { type: 'separator', color: '#3C4043', margin: 'md' },
           ...days.map((day) => ({
             type: 'box',
@@ -348,15 +357,7 @@ export function stockMessage(days) {
               cell(`${Math.round(day.money / 1e8).toLocaleString('en-US')} 億`, { flex: 4, align: 'end' }),
             ],
           })),
-          {
-            type: 'button',
-            style: 'primary',
-            color: '#3C4043',
-            height: 'sm',
-            margin: 'md',
-            action: { type: 'uri', label: '📈 看現在的即時行情', uri: STOCK_LIVE_URL },
-          },
-          smallText('來源：臺灣證券交易所開放資料', { align: 'center' }),
+          smallText('來源：中央社、臺灣證券交易所', { align: 'center', margin: 'md' }),
         ],
       },
     },

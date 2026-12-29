@@ -75,8 +75,6 @@ export const NEWS_DONE = "📰 目前的重大新聞你都看完了！晚一點�
 
 // 在「AI 問答」裡輸入這些字，會回覆台股大盤卡片（英文請用小寫，不要有空格）
 export const STOCK_KEYWORDS = ["台股最近行情如何", "台股行情", "台股", "台股大盤", "大盤", "大盤行情", "加權指數", "股市", "今日台股", "台股今天"];
-// 卡片下面的按鈕會打開這個網頁，看盤中的即時走勢
-export const STOCK_LIVE_URL = "https://tw.stock.yahoo.com/quote/%5ETWII";
 
 // 在「AI 問答」裡輸入這些字，AI 會忘記前面的對話
 export const FORGET_KEYWORDS = ["清除記憶", "重新開始"];

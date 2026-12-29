@@ -131,10 +131,11 @@ async function replyNews(userId) {
 // 台股大盤；抓不到時回傳 null
 async function replyStock(userId) {
   try {
-    const days = await getStock();
+    const stock = await getStock();
     // 記住這些數字，對方才能接著問「為什麼跌」
-    remember(userId, '台股行情', days.map(({ date, index, change }) => `${date} 加權指數收盤 ${index}，漲跌 ${change}`).join('\n'));
-    return stockMessage(days);
+    const closes = stock.days.map(({ date, index, change }) => `${date} 加權指數收盤 ${index}，漲跌 ${change}`);
+    remember(userId, '台股行情', [stock.report && `今天最新：${stock.report.title}。${stock.report.content}`, ...closes].filter(Boolean).join('\n'));
+    return stockMessage(stock);
   } catch (err) {
     console.error('台股行情失敗：', err.message);
     return null;

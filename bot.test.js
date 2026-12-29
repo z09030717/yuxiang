@@ -12,7 +12,7 @@ import { checkNumber, claimable, parseInvoice } from './invoice.js';
 import { downloadStations, parseStations, parseWhen } from './rail.js';
 import { netflixIsOld, parseCinema, parseNetflix } from './movies.js';
 import { parseFeed } from './news.js';
-import { parseStock } from './stock.js';
+import { parseClose, parseStock } from './stock.js';
 import { addDetails } from './tmdb.js';
 import { toPlainText } from './ai.js';
 import { AI, INVOICE, menuAlias, RAIL, setMode, WEATHER } from './mode.js';
@@ -358,26 +358,43 @@ test('今日新聞：抓中央社、由 AI 挑選，標題用原文，每次換�
   assert.equal(parseFeed('<html>').length, 0);
 });
 
-test('台股行情：回覆證交所最新收盤，抓不到時改問 AI', async () => {
+test('台股行情：今天的消息用中央社，前幾天用證交所，抓不到時改問 AI', async () => {
   const day = (Date, TAIEX, Change) => ({ Date, TAIEX, Change, TradeValue: '546716153171' });
   const rows = [day('1151224', '38040.02', '768.89'), day('1151228', '37870.34', '-169.68')];
-  const [last] = parseStock(rows);
-  assert.equal(last.date, '2026-12-28');
-  assert.equal(last.percent.toFixed(2), '-0.45');
   assert.throws(() => parseStock([]));
+  const time = Date.parse('2026-12-29T13:46:00+08:00');
+  assert.equal(parseClose({ content: '台股盤中最高來到38724.18點，上漲853.84點。', time }), null);
+  const down = parseClose({ content: '台北股市今天開低震盪，收盤跌169.68點，為37870.34點，跌幅0.45%，成交金額新台幣5283.6億元。', time });
+  assert.deepEqual([down.date, down.index, down.change, down.percent.toFixed(2), Math.round(down.money / 1e8)], ['2026-12-29', 37870.34, -169.68, '-0.45', 5284]);
 
   process.env.GEMINI_API_KEY = 'test';
-  const ask = (userId) => createReply({ type: 'message', source: { type: 'user', userId }, message: { type: 'text', text: '台股最近行情如何' } });
+  mock.timers.enable({ apis: ['Date'], now: time - 3 * 36e5 });
+  const ask = () => createReply({ type: 'message', source: { type: 'user', userId: 'S' }, message: { type: 'text', text: '台股最近行情如何' } });
   await setMode('S', AI);
   mock.method(globalThis, 'fetch', async () => { throw new Error('斷線'); });
-  assert.notEqual((await ask('S')).type, 'flex');
+  assert.notEqual((await ask()).type, 'flex');
+
+  const item = (title, id, when, content) => `<item><title>${title}</title><link>https://www.cna.com.tw/news/${id}.aspx</link><pubDate>${new Date(when).toUTCString()}</pubDate><description>${content}</description></item>`;
+  let feed = item('台股盤中漲逾800點', 1, time - 3 * 36e5, '盤中最高來到38724.18點。') + item('台股跌169.68點', 0, time - 24 * 36e5, '收盤跌169.68點，為37870.34點，成交金額新台幣5283.6億元。');
   mock.method(globalThis, 'fetch', async (url) => {
+    if (String(url).includes('rsscna/finance')) return new Response(feed);
     assert.match(String(url), /openapi\.twse\.com\.tw/); // 不會用到 AI
     return Response.json(rows);
   });
-  const card = await ask('S');
-  assert.equal(card.altText, '台股 12/28 收盤 37,870.34 ▼ 169.68（0.45%）');
-  assert.match(JSON.stringify(card), /即時行情/);
+  const during = await ask();
+  assert.equal(during.altText, '台股盤中漲逾800點'); // 還沒收盤：顯示今天最新的消息，不用昨天的收盤快訊
+  assert.match(JSON.stringify(during), /今天 12\/29 10:46/);
+
+  mock.timers.setTime(time);
+  feed = item('台股漲904.10點', 2, time, '台北股市今天開高走高，收盤漲904.10點，為38774.44點，漲幅2.39%，成交金額新台幣5271.72億元。');
+  const closed = await ask();
+  assert.equal(closed.altText, '台股 12/29 收盤 38,774.44 ▲ 904.10（2.39%）');
+  mock.timers.setTime(time + 6 * 36e5);
+  feed = ''; // 晚上快訊已經不在清單裡，還是記得
+  assert.equal((await ask()).altText, closed.altText);
+  mock.timers.setTime(time + 12 * 36e5); // 隔天清晨、證交所還沒更新：仍顯示昨天的收盤
+  assert.equal((await ask()).altText, closed.altText);
+  mock.timers.reset();
 });
 
 test('電影的中文片名和分類：同名才採用，查不到就保留原名', async () => {

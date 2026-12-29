@@ -6,6 +6,7 @@ import { createReply } from './bot.js';
 import { chartSvg, toPng, weekSvg } from './chart.js';
 import { getMovies, keepNetflixFresh } from './movies.js';
 import { hasRailKey, STATIONS } from './rail.js';
+import { keepStockFresh } from './stock.js';
 import { LIFF_ID } from './texts.js';
 import { CITIES, getHourly, getWeekForecast, hoursOfDay, next24Hours } from './weather.js';
 
@@ -117,5 +118,6 @@ app.listen(PORT, (err) => {
     process.exit(1);
   }
   keepNetflixFresh();
+  keepStockFresh();
   console.log(`伺服器已啟動：http://localhost:${PORT}（Webhook 路徑：/webhook）`);
 });
