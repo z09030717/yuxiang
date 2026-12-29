@@ -25,6 +25,20 @@ const aiQuickReply = buildQuickReply([
   { label: '🧹 清除記憶', text: '清除記憶' },
 ]);
 
+const WEATHER_TAB = { label: '🌤️ 查天氣', text: '查天氣' };
+const RAIL_TAB = { label: '🚄 台鐵高鐵', text: '台鐵高鐵' };
+const INVOICE_TAB = { label: '🧾 發票對獎', text: '發票對獎' };
+const AI_TAB = { label: '🤖 AI 問答', text: 'AI問答' };
+
+export function railTextMessage(text) {
+  return { type: 'text', text, quickReply: buildQuickReply([WEATHER_TAB, INVOICE_TAB, AI_TAB]) };
+}
+
+export function invoiceMessage(text) {
+  const buttons = [{ label: '🧾 中獎號碼', text: '中獎號碼' }, WEATHER_TAB, RAIL_TAB, AI_TAB];
+  return { type: 'text', text, quickReply: buildQuickReply(buttons) };
+}
+
 export function textMessage(text) {
   return { type: 'text', text, quickReply };
 }
@@ -300,4 +314,115 @@ export function weekMessage({ city, days }) {
     },
     quickReply,
   };
+}
+
+// ===== 台鐵高鐵 =====
+// 「2026-12-30」→「12/30」
+const monthDay = (date) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
+
+function duration(minutes) {
+  const hours = Math.floor(minutes / 60);
+  return hours ? `${hours}小時${minutes % 60}分` : `${minutes}分`;
+}
+
+function trainRow({ no, type, towards, depart, arrive, minutes }) {
+  return {
+    type: 'box',
+    layout: 'vertical',
+    contents: [
+      {
+        type: 'box',
+        layout: 'horizontal',
+        contents: [
+          { type: 'text', text: `${depart} → ${arrive}`, size: 'md', weight: 'bold', color: '#222222', flex: 3 },
+          { type: 'text', text: duration(minutes), size: 'sm', color: '#444444', align: 'end', flex: 2 },
+        ],
+      },
+      { type: 'text', text: `${type} ${no}・往${towards}`, size: 'xs', color: '#666666', wrap: true },
+    ],
+  };
+}
+
+function railBubble({ system, name, from, to, trains, hasMore }, { date, time }) {
+  const last = trains.at(-1);
+  const contents = trains.length
+    ? trains.map(trainRow)
+    : [{ type: 'text', text: '這個時間以後沒有班次了，可以點下面的「隔天」再查。', size: 'sm', color: '#444444', wrap: true }];
+  const note = { type: 'text', text: '表定時刻，不含誤點｜資料來源：交通部 TDX', size: 'xxs', color: '#666666', align: 'end', wrap: true };
+  // 從最後一班的下一分鐘開始找
+  const next = last && new Date(Date.parse(`${date}T${last.depart}:00Z`) + 60_000).toISOString().slice(11, 16);
+  const later = { type: 'message', label: '更晚的班次', text: `${name} ${from}到${to} ${monthDay(date)} ${next}` };
+  return {
+    type: 'bubble',
+    size: 'mega',
+    header: {
+      type: 'box',
+      layout: 'vertical',
+      backgroundColor: system === 'thsr' ? '#B8480E' : '#1F4E8C',
+      contents: [
+        { type: 'text', text: `${name} ${from} → ${to}`, color: '#FFFFFF', size: 'lg', weight: 'bold', wrap: true },
+        { type: 'text', text: `${monthDay(date)} ${time} 以後`, color: '#FFFFFF', size: 'sm' },
+      ],
+    },
+    body: { type: 'box', layout: 'vertical', spacing: 'md', contents },
+    footer: {
+      type: 'box',
+      layout: 'vertical',
+      spacing: 'sm',
+      contents: [
+        ...(hasMore ? [{ type: 'button', style: 'secondary', height: 'sm', action: later }] : []),
+        note,
+      ],
+    },
+  };
+}
+
+// 高鐵和台鐵各一張卡片，可左右滑動
+export function railMessage({ from, to, date, time, results }) {
+  if (results.length === 0) {
+    return railTextMessage(`查不到「${from}到${to}」可以直達的車種，請確認站名，或拿掉「高鐵」「台鐵」再查一次。`);
+  }
+  const nextDay = new Date(Date.parse(date) + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const buttons = [
+    { label: '🔁 回程', text: `${to}到${from} ${monthDay(date)}` },
+    { label: '📅 隔天', text: `${from}到${to} ${monthDay(nextDay)}` },
+    WEATHER_TAB,
+    INVOICE_TAB,
+    AI_TAB,
+  ];
+  const firsts = results.map(({ name, trains }) => `${name} ${trains[0]?.depart ?? '沒有班次'}`);
+  return {
+    type: 'flex',
+    altText: `${from}到${to}：${firsts.join('、')}`,
+    contents: { type: 'carousel', contents: results.map((result) => railBubble(result, { date, time })) },
+    quickReply: buildQuickReply(buttons),
+  };
+}
+
+// ===== 發票對獎 =====
+const claimText = ({ deadline }) => `${Number(deadline.slice(0, 4)) - 1911}/${monthDay(deadline)} 前可領獎`;
+
+export function invoiceNumbersText(periods) {
+  const blocks = periods.map(
+    (period) =>
+      `【${period.name}】\n特別獎：${period.special}\n特獎：${period.grand}\n頭獎：${period.first.join('、')}\n${claimText(period)}`,
+  );
+  return `🧾 統一發票中獎號碼\n\n${blocks.join('\n\n')}\n\n直接輸入發票末三碼就能對獎。\n資料來源：財政部`;
+}
+
+// results：[{ number, wins: [{ prize, amount, maybe, period }] }]
+export function invoiceResultText(results, periods) {
+  const lines = results.map(({ number, wins }) => {
+    if (wins.length === 0) return `❌ ${number} 沒中`;
+    return wins
+      .map(({ prize, amount, maybe, period }) => {
+        if (!maybe) return `🎉 ${number} 中${prize}！${amount.toLocaleString('en-US')} 元\n　要是${period.name}的發票，${claimText(period)}`;
+        return prize
+          ? `🎉 ${number} 至少中${prize} ${amount} 元！\n　要是${period.name}的發票，請輸入完整 8 碼看是不是更大獎`
+          : `👀 ${number} 和${period.name}的特別獎或特獎末三碼相同\n　要 8 碼全中才算，請輸入完整 8 碼確認`;
+      })
+      .join('\n');
+  });
+  const names = periods.map(({ name }) => name).join('、');
+  return `${lines.join('\n')}\n\n對獎期別：${names}\n領獎前請以財政部公告為準。`;
 }

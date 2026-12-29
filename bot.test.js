@@ -8,9 +8,11 @@ import { findCity, isWeatherQuestion, isWeekQuestion, next24Hours, parseHourly, 
 import { commentType, videoMessage, weatherIcon } from './messages.js';
 import { chartPng, chartSvg } from './chart.js';
 import { createReply } from './bot.js';
+import { checkNumber, claimable, parseInvoice } from './invoice.js';
+import { parseStations, parseWhen } from './rail.js';
 import { toPlainText } from './ai.js';
 import { AI, setMode } from './mode.js';
-import { AI_BUSY, AI_HELP, CARE, CHATS, WEATHER_ONLY } from './texts.js';
+import { AI_BUSY, AI_HELP, CARE, CHATS, INVOICE_HELP, RAIL_HELP, RAIL_NOT_READY, WEATHER_ONLY } from './texts.js';
 
 const element = (elementName, ...values) => ({
   elementName,
@@ -318,4 +320,121 @@ test('不認識的文字：一對一顯示說明，群組不回覆', async () =>
   assert.equal((await createReply(say('我不想活了'))).text, CARE);
   assert.equal(await createReply(say('AI問答', 'group')), null);
   assert.equal(await createReply(say('你好', 'group')), null);
+});
+
+const invoiceXml = (first = '02096005、28745017、76740352') => `<rss><channel><title><![CDATA[統一發票中獎號碼]]></title>
+<item><title><![CDATA[115年 09~10月]]></title><description><![CDATA[<p>特別獎：97606522</p><p>特獎：76160702</p><p>頭獎：${first}</p>]]></description></item>
+<item><title><![CDATA[115年 07~08月]]></title><description><![CDATA[<p>特別獎：89996565</p><p>特獎：91098182</p><p>頭獎：54348835、44991397、06595111</p>]]></description></item>
+<item><title><![CDATA[115年 05~06月]]></title><description><![CDATA[<p>特別獎：38548029</p><p>特獎：10138845</p><p>頭獎：24121106、28589937、83663333</p>]]></description></item>
+</channel></rss>`;
+
+test('發票：解析號碼、領獎期限與各獎別', () => {
+  const periods = parseInvoice(invoiceXml());
+  assert.deepEqual(periods.map(({ name, deadline }) => [name, deadline]), [
+    ['115年9～10月', '2027-03-05'], ['115年7～8月', '2027-01-05'], ['115年5～6月', '2026-11-05'],
+  ]);
+  const count = (time) => claimable(periods, Date.parse(time)).length;
+  assert.equal(count('2027-01-05T23:59:00+08:00'), 2);
+  assert.equal(count('2027-01-06T00:01:00+08:00'), 1);
+  const prize = (number) => checkNumber(number, periods[0])?.prize ?? null;
+  assert.equal(prize('97606522'), '特別獎');
+  assert.equal(prize('76160702'), '特獎');
+  assert.equal(prize('02096005'), '頭獎');
+  assert.equal(prize('12096005'), '二獎');
+  assert.equal(prize('11096005'), '三獎');
+  assert.equal(prize('11196005'), '四獎');
+  assert.equal(prize('11116005'), '五獎');
+  assert.equal(prize('11111005'), '六獎');
+  assert.equal(prize('17606522'), null); // 特別獎差一碼就沒有
+  assert.equal(prize('005'), '六獎');
+  assert.equal(prize('522'), ''); // 只和特別獎末三碼相同
+  assert.equal(prize('123'), null);
+  assert.throws(() => parseInvoice(invoiceXml('2096005')), /格式/);
+});
+
+test('發票分頁：對獎與說明，不會用到 AI', async () => {
+  process.env.GEMINI_API_KEY = 'test';
+  const fetchMock = mock.method(globalThis, 'fetch', async (url) => {
+    assert.match(String(url), /etax/);
+    return new Response(invoiceXml());
+  });
+  mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-29T10:00:00+08:00') });
+  try {
+    const ask = async (text) => (await createReply(sayAs('V', text))).text;
+    assert.equal(await ask('發票對獎'), INVOICE_HELP);
+    const result = await ask('005 １２３ 11111111');
+    assert.match(result, /🎉 005 至少中六獎/);
+    assert.match(result, /❌ 123 沒中/);
+    assert.match(result, /🎉 11111111 中六獎.*\n.*7～8月.*116\/1\/5/);
+    assert.match(await ask('中獎號碼'), /97606522/);
+    assert.equal(await ask('1234'), INVOICE_HELP);
+    assert.equal(await ask('台中'), INVOICE_HELP);
+    assert.equal(fetchMock.mock.callCount(), 1);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('火車：看懂日期時間和站名', () => {
+  const now = Date.parse('2026-12-29T15:20:00+08:00');
+  const when = (text) => Object.values(parseWhen(text, now)).join(' ');
+  assert.equal(when('台北到台中'), '2026-12-29 15:20');
+  assert.equal(when('台北到台中 18:05'), '2026-12-29 18:05');
+  assert.equal(when('明天早上'), '2026-12-30 06:00');
+  assert.equal(when('後天下午三點半'), '2026-12-31 15:30');
+  assert.equal(when('今晚'), '2026-12-29 18:00');
+  assert.equal(when('今天下午'), '2026-12-29 15:20');
+  assert.equal(when('1/2 晚上8點'), '2027-01-02 20:00');
+  assert.equal(when('12/29 21:01'), '2026-12-29 21:01');
+  assert.equal(when('明天'), '2026-12-30 00:00');
+  const names = ['臺中', '臺中港', '新竹', '中壢', '左營', '新左營', '竹中'];
+  assert.deepEqual(parseStations('台中港到新左營', names), ['臺中港', '新左營']);
+  assert.deepEqual(parseStations('新竹中壢', names), ['新竹', '中壢']);
+  assert.deepEqual(parseStations('我在台中', names), ['臺中']);
+});
+
+test('火車分頁：同時查高鐵和台鐵，停駛與已開走的不列出', async () => {
+  const ask = (text) => createReply(sayAs('T', text));
+  assert.equal((await ask('台鐵高鐵')).text, RAIL_HELP);
+  assert.equal((await ask('台北到高雄')).text, RAIL_NOT_READY);
+  process.env.TDX_CLIENT_ID = 'id';
+  process.env.TDX_CLIENT_SECRET = 'secret';
+  const zh = (Zh_tw) => ({ Zh_tw });
+  const tra = (TrainNo, depart, arrive, SuspendedFlag = 0) => ({
+    TrainInfo: { TrainNo, TrainTypeName: zh('自強(3000)'), EndingStationName: zh('潮州'), SuspendedFlag },
+    StopTimes: [
+      { StationID: '1000', DepartureTime: depart, ArrivalTime: depart, SuspendedFlag: 0 },
+      { StationID: '4400', DepartureTime: arrive, ArrivalTime: arrive, SuspendedFlag: 0 },
+    ],
+  });
+  const calls = [];
+  mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push(String(url));
+    if (url.includes('/token')) return Response.json({ access_token: 'T', expires_in: 86400 });
+    assert.equal(options.headers.Authorization, 'Bearer T');
+    if (url.includes('THSR/Station')) return Response.json([{ StationID: '1000', StationName: zh('台北') }, { StationID: '1070', StationName: zh('左營') }]);
+    if (url.includes('TRA/Station')) {
+      return Response.json({ Stations: [['1000', '臺北'], ['4400', '高雄'], ['7000', '花蓮']].map(([StationID, name]) => ({ StationID, StationName: zh(name) })) });
+    }
+    if (url.includes('THSR/DailyTimetable')) {
+      return Response.json([{ DailyTrainInfo: { TrainNo: '0803', EndingStationName: zh('左營') }, OriginStopTime: { DepartureTime: '18:26' }, DestinationStopTime: { ArrivalTime: '20:00' } }]);
+    }
+    return Response.json({ TrainTimetables: [tra('9', '23:30', '00:40'), tra('1', '17:00', '22:00'), tra('5', '19:00', '23:50', 1)] });
+  });
+  try {
+    const reply = await ask('明天 台北到高雄 18:00');
+    const [thsr, traCard] = reply.contents.contents.map((bubble) => JSON.stringify(bubble));
+    assert.match(thsr, /高鐵 臺北 → 左營.*18:26 → 20:00.*1小時34分/);
+    assert.match(traCard, /台鐵 臺北 → 高雄.*23:30 → 00:40.*1小時10分/);
+    assert.doesNotMatch(traCard, /17:00|19:00/);
+    assert.ok(calls.some((url) => /THSR\/DailyTimetable\/OD\/1000\/to\/1070\/\d{4}-\d\d-\d\d\?/.test(url)));
+    assert.equal((await ask('明天 高鐵 台北到高雄')).contents.contents.length, 1);
+    assert.equal((await ask('台北到花蓮')).contents.contents.length, 1);
+    assert.match((await ask('高鐵 台北到花蓮')).text, /查不到/);
+    assert.equal((await ask('台北')).text, RAIL_HELP);
+    assert.equal(calls.filter((url) => url.includes('/token')).length, 1);
+  } finally {
+    delete process.env.TDX_CLIENT_ID;
+    delete process.env.TDX_CLIENT_SECRET;
+  }
 });

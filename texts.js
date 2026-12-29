@@ -15,11 +15,29 @@ export const HELP_KEYWORDS = ["說明", "怎麼用", "幫助", "help"];
 // ===== 兩個功能的切換 =====
 // 訊息剛好是這些字時切換功能（英文請用小寫，不要有空格）
 export const WEATHER_KEYWORDS = ["查天氣", "天氣模式"];
+export const RAIL_KEYWORDS = ["台鐵高鐵", "高鐵台鐵", "查火車", "火車", "台鐵", "臺鐵", "高鐵"];
+export const INVOICE_KEYWORDS = ["發票對獎", "對發票", "發票", "統一發票"];
 export const AI_KEYWORDS = ["ai問答", "ai模式", "ai"];
 
 // 在「查天氣」裡問了別的事情時的回覆
 export const WEATHER_ONLY =
-  "🌤️ 現在是「查天氣」，只能查縣市天氣，例如輸入「台中」或「台中一週」。\n\n想問其他問題，請先點「🤖 AI 問答」切換，再問一次。";
+  "🌤️ 現在是「查天氣」，只能查縣市天氣，例如輸入「台中」或「台中一週」。\n\n查車次、對發票或問其他問題，請先點選單上方的分頁切換，再問一次。";
+
+// 切換到「台鐵高鐵」時的說明，也是看不懂起訖站時的回覆
+export const RAIL_HELP =
+  "🚄 台鐵高鐵時刻，告訴我從哪到哪：\n・台北到台中\n・高鐵 板橋到左營 18:00\n・台鐵 台北到花蓮 明天早上\n・台中到台南 1/2 下午3點\n\n沒寫時間就從現在開始找，沒寫高鐵或台鐵就兩種都查。";
+export const RAIL_HELP_KEYWORDS = ["怎麼查車次"];
+export const RAIL_NOT_READY = "🚧 車次查詢還沒設定完成（缺少 TDX 金鑰），請先使用其他功能。";
+export const RAIL_ERROR = "🚧 目前無法取得車次資料，請稍後再試一次。";
+
+// 切換到「發票對獎」時的說明
+export const INVOICE_HELP =
+  "🧾 發票對獎，輸入發票號碼就幫你對：\n・末三碼，例如 168\n・一次對多張，例如 168 520 999\n・完整 8 碼，會告訴你中什麼獎\n\n會同時對所有還能領獎的期別，請看清楚發票上的月份。";
+export const INVOICE_NUMBERS_KEYWORDS = ["中獎號碼", "最新號碼"];
+export const INVOICE_PRIZE_KEYWORDS = ["獎金說明", "獎金"];
+export const INVOICE_PRIZES =
+  "💰 統一發票獎金\n・特別獎：1,000 萬元（8 碼全中）\n・特獎：200 萬元（8 碼全中）\n・頭獎：20 萬元（8 碼全中）\n・二獎：4 萬元（頭獎末 7 碼）\n・三獎：1 萬元（頭獎末 6 碼）\n・四獎：4,000 元（頭獎末 5 碼）\n・五獎：1,000 元（頭獎末 4 碼）\n・六獎：200 元（頭獎末 3 碼）\n\n雲端發票另外有專屬獎，這裡不會對，請用財政部的統一發票兌獎 App。";
+export const INVOICE_ERROR = "🚧 目前無法取得中獎號碼，請稍後再試一次。";
 
 // 切換到「AI 問答」時的說明
 export const AI_HELP =
@@ -109,6 +127,21 @@ export const MENU = [
   { icon: "🍖", label: "新竹", text: "新竹市天氣" },
   { icon: "🧋", label: "臺中", text: "臺中市天氣" },
   { icon: "🚢", label: "高雄", text: "高雄市天氣" },
+];
+
+// 「台鐵高鐵」的圖文選單，3～5 格，把 text 改成你常搭的路線，改完一樣要執行 npm run menu
+export const RAIL_MENU = [
+  { icon: "🚄", label: "台北→台中", text: "台北到台中" },
+  { icon: "🌴", label: "台北→高雄", text: "台北到高雄" },
+  { icon: "🚆", label: "台北→花蓮", text: "台北到花蓮" },
+  { icon: "❓", label: "怎麼查", text: "怎麼查車次" },
+];
+
+// 「發票對獎」的圖文選單，3～5 格
+export const INVOICE_MENU = [
+  { icon: "🧾", label: "中獎號碼", text: "中獎號碼" },
+  { icon: "💰", label: "獎金說明", text: "獎金說明" },
+  { icon: "❓", label: "怎麼對獎", text: "說明" },
 ];
 
 // 「AI 問答」的圖文選單，剛好 4 格，改完一樣要執行 npm run menu

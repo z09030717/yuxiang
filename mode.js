@@ -1,10 +1,17 @@
-// 負責：記住每個人現在使用哪個功能（查天氣或 AI 問答）
+// 負責：記住每個人現在使用哪個功能（查天氣、台鐵高鐵、發票對獎或 AI 問答）
 // 切換時會幫對方換上該功能的圖文選單；程式重新啟動後，從對方的選單就能知道是哪個功能
 import { LineBotClient } from '@line/bot-sdk';
 
 export const WEATHER = 'weather';
+export const RAIL = 'rail';
+export const INVOICE = 'invoice';
 export const AI = 'ai';
-export const MENU_NAMES = { [WEATHER]: '十三姨選單', [AI]: '十三姨選單-AI' };
+export const MENU_NAMES = {
+  [WEATHER]: '十三姨選單',
+  [RAIL]: '十三姨選單-火車',
+  [INVOICE]: '十三姨選單-發票',
+  [AI]: '十三姨選單-AI',
+};
 
 const modes = new Map();
 
@@ -13,9 +20,8 @@ function getClient() {
   return channelAccessToken ? LineBotClient.fromChannelAccessToken({ channelAccessToken }) : null;
 }
 
-async function findAiMenuId(client) {
-  const { richmenus } = await client.getRichMenuList();
-  return richmenus.find(({ name }) => name === MENU_NAMES[AI])?.richMenuId;
+async function getMenus(client) {
+  return (await client.getRichMenuList()).richmenus;
 }
 
 export async function getMode(userId) {
@@ -25,7 +31,8 @@ export async function getMode(userId) {
   if (client && userId) {
     try {
       const { richMenuId } = await client.getRichMenuIdOfUser(userId);
-      if (richMenuId === (await findAiMenuId(client))) mode = AI;
+      const menu = (await getMenus(client)).find((item) => item.richMenuId === richMenuId);
+      mode = Object.keys(MENU_NAMES).find((key) => MENU_NAMES[key] === menu?.name) ?? WEATHER;
     } catch {
       // 沒有個人選單（LINE 會回應 404），代表使用預設的查天氣
     }
@@ -42,7 +49,7 @@ export async function setMode(userId, mode) {
     if (mode === WEATHER) {
       await client.unlinkRichMenuIdFromUser(userId); // 換回預設選單
     } else {
-      const menuId = await findAiMenuId(client);
+      const menuId = (await getMenus(client)).find(({ name }) => name === MENU_NAMES[mode])?.richMenuId;
       if (menuId) await client.linkRichMenuIdToUser(userId, menuId);
     }
   } catch (err) {

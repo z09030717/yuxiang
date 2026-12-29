@@ -1,5 +1,5 @@
-// 製作並套用 LINE 圖文選單（聊天室最下方的大按鈕），內容在 texts.js 的 MENU 和 AI_MENU
-// npm run menu:preview  只產生圖片 richmenu.png 和 richmenu-ai.png，不會更動 LINE
+// 製作並套用 LINE 圖文選單（聊天室最下方的大按鈕），內容在 texts.js 的 MENU、RAIL_MENU、INVOICE_MENU 和 AI_MENU
+// npm run menu:preview  只產生 richmenu 開頭的四張圖片，不會更動 LINE
 // npm run menu          產生圖片並套用到 LINE
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -7,8 +7,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { LineBotClient } from '@line/bot-sdk';
-import { AI, MENU_NAMES, WEATHER } from './mode.js';
-import { AI_MENU, MENU, MENU_BAR } from './texts.js';
+import { AI, INVOICE, MENU_NAMES, RAIL, WEATHER } from './mode.js';
+import { AI_MENU, INVOICE_MENU, MENU, MENU_BAR, RAIL_MENU } from './texts.js';
 
 const WIDTH = 2500;
 const TAB_HEIGHT = 236;
@@ -22,10 +22,19 @@ const split = (count, y, height) =>
 
 const TABS = [
   { mode: WEATHER, icon: '🌤️', label: '查天氣', text: '查天氣' },
+  { mode: RAIL, icon: '🚄', label: '台鐵高鐵', text: '台鐵高鐵' },
+  { mode: INVOICE, icon: '🧾', label: '發票', text: '發票對獎' },
   { mode: AI, icon: '🤖', label: 'AI 問答', text: 'AI問答' },
 ];
 
-// 每張選單：上面是兩個功能的分頁，下面是各自的按鈕（areas 是每一格的位置與大小）
+// 只有一排按鈕的選單
+function smallMenu(mode, image, items) {
+  return { mode, image, height: 843, items, areas: split(items.length, 236, 607), styleOf: () => ['ask', '#1D3557'] };
+}
+
+const BACKGROUNDS = { [WEATHER]: '#FFF6EC', [RAIL]: '#FDF0E6', [INVOICE]: '#EAF6EE', [AI]: '#EAF2FB' };
+
+// 每張選單：上面是四個功能的分頁，下面是各自的按鈕（areas 是每一格的位置與大小）
 const MENUS = [
   {
     mode: WEATHER,
@@ -40,14 +49,9 @@ const MENUS = [
     ],
     styleOf: (i) => (i === 0 ? ['big', '#FFE9C2'] : i < 3 ? [`side side${i}`, '#3A1410'] : ['city', '#A3182B']),
   },
-  {
-    mode: AI,
-    image: 'richmenu-ai.png',
-    height: 843,
-    items: AI_MENU,
-    areas: split(AI_MENU.length, 236, 607),
-    styleOf: () => ['ask', '#1D3557'],
-  },
+  smallMenu(RAIL, 'richmenu-rail.png', RAIL_MENU),
+  smallMenu(INVOICE, 'richmenu-invoice.png', INVOICE_MENU),
+  smallMenu(AI, 'richmenu-ai.png', AI_MENU),
 ];
 
 const escapeHtml = (text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
@@ -67,7 +71,7 @@ async function buildHtml({ mode, height, items, areas, styleOf }) {
   const icons = await Promise.all(items.map(({ icon }, i) => iconHtml(icon, styleOf(i)[1])));
   const box = ({ x, y, width, height: h }, kind, content) =>
     `<div class="cell" style="left:${x}px;top:${y}px;width:${width}px;height:${h}px"><div class="${kind}">${content}</div></div>`;
-  const tabs = split(2, 0, TAB_HEIGHT).map((area, i) =>
+  const tabs = split(TABS.length, 0, TAB_HEIGHT).map((area, i) =>
     box(area, `tab ${TABS[i].mode === mode ? `on-${mode}` : ''}`, `<i>${TABS[i].icon}</i><b>${TABS[i].label}</b>`),
   );
   const cells = items.map(({ label, note }, i) =>
@@ -80,16 +84,18 @@ async function buildHtml({ mode, height, items, areas, styleOf }) {
   return `<!doctype html><meta charset="utf-8"><style>
     * { box-sizing: border-box; margin: 0; }
     body { width: ${WIDTH}px; height: ${height}px; position: relative; overflow: hidden;
-      background: ${mode === AI ? '#EAF2FB' : '#FFF6EC'}; font-family: "Microsoft JhengHei", sans-serif; }
+      background: ${BACKGROUNDS[mode]}; font-family: "Microsoft JhengHei", sans-serif; }
     .cell { position: absolute; padding: 20px; }
     .cell > div { width: 100%; height: 100%; display: flex; flex-direction: column;
       align-items: center; justify-content: center; border-radius: 48px; white-space: nowrap; }
     i { font-style: normal; font-family: "Segoe UI Emoji"; line-height: 1.2; }
     i img { display: block; width: 1em; height: 1em; margin: 0.1em 0; }
     b { font-weight: 700; }
-    .tab { flex-direction: row !important; gap: 30px; background: #DAD5CE; color: #4A4540; }
-    .tab i { font-size: 110px; } .tab b { font-size: 100px; }
+    .tab { flex-direction: row !important; gap: 20px; background: #DAD5CE; color: #4A4540; }
+    .tab i { font-size: 100px; } .tab b { font-size: 96px; }
     .on-weather { background: #A3182B; color: #FFF6EC; }
+    .on-rail { background: #B8480E; color: #FFFFFF; }
+    .on-invoice { background: #1E6B45; color: #FFFFFF; }
     .on-ai { background: #1D4E89; color: #FFFFFF; }
     .ask { background: #FFFFFF; color: #1D3557; }
     .ask i { font-size: 220px; } .ask b { font-size: 104px; margin-top: 30px; }
@@ -142,7 +148,7 @@ async function createMenu(client, menu, png) {
     name: MENU_NAMES[menu.mode],
     chatBarText: MENU_BAR,
     areas: [
-      ...split(2, 0, TAB_HEIGHT).map((bounds, i) => toArea(bounds, TABS[i])),
+      ...split(TABS.length, 0, TAB_HEIGHT).map((bounds, i) => toArea(bounds, TABS[i])),
       ...menu.items.map((item, i) => toArea(menu.areas[i], item)),
     ],
   });
@@ -172,8 +178,11 @@ async function applyMenus(images) {
 try {
   if (MENU.length < 7 || MENU.length > 11) throw new Error(`MENU 要有 7～11 格，現在是 ${MENU.length} 格`);
   if (AI_MENU.length !== 4) throw new Error(`AI_MENU 要剛好 4 格，現在是 ${AI_MENU.length} 格`);
+  for (const [name, items] of Object.entries({ RAIL_MENU, INVOICE_MENU })) {
+    if (items.length < 3 || items.length > 5) throw new Error(`${name} 要有 3～5 格，現在是 ${items.length} 格`);
+  }
   const images = await Promise.all(MENUS.map(renderImage));
-  console.log('圖片已產生：richmenu.png、richmenu-ai.png');
+  console.log('圖片已產生：' + MENUS.map(({ image }) => image).join('、'));
   if (!process.argv.includes('--preview')) {
     if (!process.env.LINE_CHANNEL_ACCESS_TOKEN) throw new Error('請先在 .env 填入 LINE_CHANNEL_ACCESS_TOKEN');
     await applyMenus(images);

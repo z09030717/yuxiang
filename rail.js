@@ -1,0 +1,176 @@
+// 負責：用交通部 TDX 查台鐵和高鐵時刻表（表定時刻，不含誤點）
+const TOKEN_URL = 'https://tdx.transportdata.tw/auth/realms/TDXConnect/protocol/openid-connect/token';
+const API_URL = 'https://tdx.transportdata.tw/api/basic';
+const MINUTE = 60 * 1000;
+const TIMETABLE_CACHE = 30 * MINUTE;
+const STATION_CACHE = 24 * 60 * MINUTE;
+const SHOW = 6; // 一次列出幾班車
+
+// 大家習慣的講法 → 實際站名
+const SYSTEMS = {
+  thsr: { name: '高鐵', words: /高鐵/, alias: { 高雄: '左營', 新左營: '左營' } },
+  tra: { name: '台鐵', words: /臺鐵|火車|自強|莒光|區間|普悠瑪|太魯閣/, alias: { 左營: '新左營', 舊城: '左營' } },
+};
+
+// 統一寫法：全形轉半形、台→臺、「左營(舊城)」→「左營」
+const normalize = (text) => text.normalize('NFKC').replaceAll('台', '臺');
+const stationKey = (name) => normalize(name).replace(/\(.*\)/, '').trim();
+
+export const hasRailKey = () => Boolean(process.env.TDX_CLIENT_ID && process.env.TDX_CLIENT_SECRET);
+
+let token = { value: '', expires: 0 };
+let pendingToken = null; // 同時有好幾個查詢時，只要一次金鑰
+const cache = new Map();
+
+function getToken() {
+  if (Date.now() < token.expires) return token.value;
+  pendingToken ??= requestToken().finally(() => {
+    pendingToken = null;
+  });
+  return pendingToken;
+}
+
+async function requestToken() {
+  const res = await fetch(TOKEN_URL, {
+    method: 'POST',
+    body: new URLSearchParams({
+      grant_type: 'client_credentials',
+      client_id: process.env.TDX_CLIENT_ID,
+      client_secret: process.env.TDX_CLIENT_SECRET,
+    }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!res.ok) throw new Error(`TDX 金鑰驗證失敗：${res.status}，請檢查 TDX_CLIENT_ID 和 TDX_CLIENT_SECRET`);
+  const data = await res.json();
+  token = { value: data.access_token, expires: Date.now() + (data.expires_in - 60) * 1000 };
+  return token.value;
+}
+
+async function callTdx(path, cacheMs) {
+  const now = Date.now();
+  for (const [key, saved] of cache) if (now > saved.expires) cache.delete(key);
+  if (cache.has(path)) return cache.get(path).data;
+
+  const res = await fetch(`${API_URL}${path}?%24format=JSON`, {
+    headers: { Authorization: `Bearer ${await getToken()}` },
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (res.status === 401) token = { value: '', expires: 0 }; // 下次重新取得
+  if (!res.ok) throw new Error(`TDX 回應錯誤：${res.status}`);
+  const data = await res.json();
+  cache.set(path, { data, expires: now + cacheMs });
+  return data;
+}
+
+// 回傳 { 站名: 站代碼 }
+async function getStations(system) {
+  const path = system === 'thsr' ? '/v2/Rail/THSR/Station' : '/v3/Rail/TRA/Station';
+  const data = await callTdx(path, STATION_CACHE);
+  return Object.fromEntries(
+    (data.Stations ?? data).map((station) => [stationKey(station.StationName.Zh_tw), station.StationID]),
+  );
+}
+
+const DIGITS = { 十二: 12, 十一: 11, 十: 10, 兩: 2, 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+const pad = (number) => String(number).padStart(2, '0');
+
+// 從文字找出日期和時間，例如「明天下午3點半」→ { date: '2026-12-30', time: '15:30' }
+export function parseWhen(input, now = Date.now()) {
+  const text = normalize(input).replace(/(十二|十一|十|[兩一二三四五六七八九])(?=點)/g, (word) => DIGITS[word]);
+  const today = new Date(now + 8 * 60 * MINUTE); // 用 getUTC… 讀出來就是臺灣時間
+  const day = new Date(today);
+  const written = /(\d{1,2})(?:\/|月)(\d{1,2})/.exec(text);
+  if (written) {
+    day.setUTCMonth(written[1] - 1, Number(written[2]));
+    if (day < today) day.setUTCFullYear(day.getUTCFullYear() + 1); // 12 月查 1/2，是指明年
+  } else {
+    const offset = /大後天/.test(text) ? 3 : /後天/.test(text) ? 2 : /明[天早晚]|明日/.test(text) ? 1 : 0;
+    day.setUTCDate(day.getUTCDate() + offset);
+  }
+  const date = day.toISOString().slice(0, 10);
+  const isToday = date === today.toISOString().slice(0, 10);
+
+  const afternoon = /下午|傍晚|晚/.test(text);
+  const clock = /(\d{1,2}):(\d{2})/.exec(text) ?? /(\d{1,2})點(半|\d{1,2})?/.exec(text);
+  let time = isToday ? today.toISOString().slice(11, 16) : '00:00';
+  if (clock) {
+    const hour = Number(clock[1]) + (afternoon && clock[1] < 12 ? 12 : 0);
+    const minute = clock[2] === '半' ? 30 : Number(clock[2] ?? 0);
+    if (hour < 24 && minute < 60) time = `${pad(hour)}:${pad(minute)}`;
+  } else {
+    const start = /晚/.test(text) ? '18:00' : /下午|傍晚|中午/.test(text) ? '12:00' : /早|上午/.test(text) ? '06:00' : null;
+    if (start && !(isToday && start < time)) time = start;
+  }
+  return { date, time };
+}
+
+// 找出文字裡的前兩個站名；names 是所有認得的站名
+export function parseStations(input, names) {
+  const pattern = new RegExp([...names].sort((a, b) => b.length - a.length).join('|'), 'g');
+  return (normalize(input).match(pattern) ?? []).slice(0, 2);
+}
+
+const toMinutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
+// 把兩種時刻表整理成同樣的格式，依發車時間排序
+export function parseTrains(system, data, from, to) {
+  const trains =
+    system === 'thsr'
+      ? data.map((train) => ({
+          no: train.DailyTrainInfo.TrainNo,
+          type: '車次',
+          towards: train.DailyTrainInfo.EndingStationName.Zh_tw,
+          depart: train.OriginStopTime.DepartureTime,
+          arrive: train.DestinationStopTime.ArrivalTime,
+        }))
+      : (data.TrainTimetables ?? []).flatMap(({ TrainInfo: info, StopTimes: stops }) => {
+          const start = stops.find((stop) => stop.StationID === from);
+          const end = stops.find((stop) => stop.StationID === to);
+          // 停駛的車次不列出
+          if (!start || !end || info.SuspendedFlag || start.SuspendedFlag || end.SuspendedFlag) return [];
+          return {
+            no: info.TrainNo,
+            type: info.TrainTypeName.Zh_tw.replace(/\(.*$/, ''),
+            towards: info.EndingStationName.Zh_tw,
+            depart: start.DepartureTime,
+            arrive: end.ArrivalTime,
+          };
+        });
+  return trains
+    .map((train) => ({ ...train, minutes: (toMinutes(train.arrive) - toMinutes(train.depart) + 1440) % 1440 }))
+    .sort((a, b) => a.depart.localeCompare(b.depart));
+}
+
+async function searchSystem(system, stations, [from, to], { date, time }) {
+  const { name, alias } = SYSTEMS[system];
+  const start = alias[from] ?? from;
+  const end = alias[to] ?? to;
+  if (!stations[start] || !stations[end] || start === end) return null; // 這兩站之間沒有這種車
+  const base = system === 'thsr' ? '/v2/Rail/THSR/DailyTimetable' : '/v3/Rail/TRA/DailyTrainTimetable';
+  const data = await callTdx(`${base}/OD/${stations[start]}/to/${stations[end]}/${date}`, TIMETABLE_CACHE);
+  const trains = parseTrains(system, data, stations[start], stations[end]).filter(({ depart }) => depart >= time);
+  return { system, name, from: start, to: end, trains: trains.slice(0, SHOW), hasMore: trains.length > SHOW };
+}
+
+// 回傳 { from, to, date, time, results }；看不出起訖站時回傳 null
+export async function searchTrains(text) {
+  const input = normalize(text);
+  const wanted = Object.keys(SYSTEMS).filter((system) => SYSTEMS[system].words.test(input));
+  const systems = wanted.length ? wanted : Object.keys(SYSTEMS);
+
+  const [thsr, tra] = await Promise.all([getStations('thsr'), getStations('tra')]);
+  const stations = { thsr, tra };
+  const names = Object.keys({ ...thsr, ...tra, ...SYSTEMS.thsr.alias, ...SYSTEMS.tra.alias });
+  const pair = parseStations(input, names);
+  if (pair.length < 2 || pair[0] === pair[1]) return null;
+
+  const when = parseWhen(input);
+  const searches = await Promise.allSettled(
+    systems.map((system) => searchSystem(system, stations[system], pair, when)),
+  );
+  const failed = searches.filter(({ reason }) => reason);
+  for (const { reason } of failed) console.error('查詢車次失敗：', reason.message);
+  const results = searches.map(({ value }) => value).filter(Boolean);
+  if (results.length === 0 && failed.length > 0) throw failed[0].reason;
+  return { from: pair[0], to: pair[1], ...when, results };
+}
