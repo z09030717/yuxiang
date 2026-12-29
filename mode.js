@@ -13,6 +13,10 @@ export const MENU_NAMES = {
   [AI]: '十三姨選單-AI',
 };
 
+// 分頁按鈕用這個代號切換選單，LINE 切換後會用同一個代號通知機器人（只能用英文、數字、- 和 _）
+export const menuAlias = (mode) => `menu-${mode}`;
+export const modeOfAlias = (alias) => Object.keys(MENU_NAMES).find((mode) => menuAlias(mode) === alias);
+
 const modes = new Map();
 
 function getClient() {
@@ -46,10 +50,12 @@ export async function setMode(userId, mode) {
   const client = getClient();
   if (!client || !userId) return;
   try {
+    const menus = await getMenus(client);
+    if (modes.get(userId) !== mode) return; // 等待時又切到別的分頁了，不要把選單換回來
     if (mode === WEATHER) {
       await client.unlinkRichMenuIdFromUser(userId); // 換回預設選單
     } else {
-      const menuId = (await getMenus(client)).find(({ name }) => name === MENU_NAMES[mode])?.richMenuId;
+      const menuId = menus.find(({ name }) => name === MENU_NAMES[mode])?.richMenuId;
       if (menuId) await client.linkRichMenuIdToUser(userId, menuId);
     }
   } catch (err) {

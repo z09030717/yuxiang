@@ -2,7 +2,7 @@
 // 一對一聊天分成四個互不相通的功能：查天氣（預設）、台鐵高鐵、發票對獎和 AI 問答；群組裡只能查天氣
 import { chatWithAI, forget } from './ai.js';
 import { checkNumber, getInvoices } from './invoice.js';
-import { AI, getMode, INVOICE, RAIL, setMode, WEATHER } from './mode.js';
+import { AI, getMode, INVOICE, modeOfAlias, RAIL, setMode, WEATHER } from './mode.js';
 import { hasRailKey, searchTrains } from './rail.js';
 import {
   AI_HELP,
@@ -120,6 +120,12 @@ async function replyInAiMode(userId, text) {
 // 回傳要回覆的訊息；不需要回覆時回傳 null
 export async function createReply(event) {
   if (event.type === 'follow' || event.type === 'join') return helpMessage();
+  if (event.type === 'postback') {
+    // 點了選單上方的分頁：LINE 已經換好選單，這裡只要跟著切換功能，不回覆訊息
+    const mode = modeOfAlias(event.postback.params?.newRichMenuAliasId);
+    if (mode && event.source.type === 'user') await setMode(event.source.userId, mode);
+    return null;
+  }
   if (event.type !== 'message' || event.message.type !== 'text') return null;
 
   const text = event.message.text.trim();

@@ -11,7 +11,7 @@ import { createReply } from './bot.js';
 import { checkNumber, claimable, parseInvoice } from './invoice.js';
 import { downloadStations, parseStations, parseWhen } from './rail.js';
 import { toPlainText } from './ai.js';
-import { AI, setMode } from './mode.js';
+import { AI, INVOICE, menuAlias, RAIL, setMode, WEATHER } from './mode.js';
 import { AI_BUSY, AI_HELP, CARE, CHATS, INVOICE_HELP, RAIL_HELP, RAIL_NOT_READY, WEATHER_ONLY } from './texts.js';
 
 const say = (text, type = 'user') => ({
@@ -266,6 +266,23 @@ test('查天氣與 AI 問答互不相通', async () => {
   await createReply(sayAs('H', '查天氣'));
   assert.equal((await createReply(sayAs('H', '屏東'))).type, 'flex');
   assert.equal((await createReply(sayAs('J', '台北平均薪資'))).text, WEATHER_ONLY);
+});
+
+test('點分頁會切換功能，但不回覆訊息', async () => {
+  const tap = (mode, status = 'SUCCESS') => createReply({
+    type: 'postback', source: { type: 'user', userId: 'T' },
+    postback: { data: mode, params: status === 'SUCCESS' ? { newRichMenuAliasId: menuAlias(mode), status } : { status } },
+  });
+  assert.equal(await tap(INVOICE), null);
+  assert.equal((await createReply(sayAs('T', '你好'))).text, INVOICE_HELP);
+  assert.equal(await tap(AI), null);
+  assert.equal((await createReply(sayAs('T', '說明'))).text, AI_HELP);
+  assert.equal(await tap(RAIL), null);
+  assert.equal((await createReply(sayAs('T', '說明'))).text, RAIL_HELP);
+  assert.equal(await tap(INVOICE, 'FAILED'), null); // LINE 沒切換成功，功能也不切換
+  assert.equal((await createReply(sayAs('T', '說明'))).text, RAIL_HELP);
+  assert.equal(await tap(WEATHER), null);
+  assert.equal((await createReply(sayAs('T', '台北平均薪資'))).text, WEATHER_ONLY);
 });
 
 test('搜尋失敗時改用一般回答', async () => {

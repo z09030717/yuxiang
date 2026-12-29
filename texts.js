@@ -12,8 +12,8 @@ export const HELP = [
 // 訊息剛好是這些字時，回覆說明
 export const HELP_KEYWORDS = ["說明", "怎麼用", "幫助", "help"];
 
-// ===== 兩個功能的切換 =====
-// 訊息剛好是這些字時切換功能（英文請用小寫，不要有空格）
+// ===== 四個功能的切換 =====
+// 點選單的分頁會直接切換，不會送出文字；自己打字時，訊息剛好是這些字也會切換（英文請用小寫，不要有空格）
 export const WEATHER_KEYWORDS = ["查天氣", "天氣模式"];
 export const RAIL_KEYWORDS = [
   "台鐵高鐵",
@@ -98,6 +98,7 @@ export const CARE =
 // 2～4 格，一排平均分配
 // icon 是圖示（表情符號，或 Iconify 名稱如 solar:add-circle-outline），label 是圖上的字，text 是按下後會傳出的訊息
 export const MENU_BAR = "點我點我"; // 選單下方那條字，最多 14 個字
+export const AI_MENU_BAR = "請勿輸入個人資料"; // 「AI 問答」分頁下方那條字，因為問題會送到 Google 和 Tavily
 export const MENU = [
   { icon: "🌤️", label: "查詢天氣", note: "選縣市，看一週天氣", page: "?type=weather" }, // 打開上拉視窗
   { icon: "⭐", label: "偷人真過癮", note: "下雨天，偷人天", text: "偷人" },

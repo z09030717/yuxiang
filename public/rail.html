@@ -6,49 +6,49 @@
 <title>十三姨小幫手</title>
 <style>
   * { box-sizing: border-box; margin: 0; }
-  body { font: 16px/1.5 system-ui, "PingFang TC", "Microsoft JhengHei", sans-serif; background: #FDF0E6; color: #2B2320; }
+  body { font: 16px/1.5 system-ui, "PingFang TC", "Microsoft JhengHei", sans-serif; background: #17181A; color: #FFF; }
+  /* 背景照片放在 public 資料夾，想換照片就換掉同名的檔案；shade 是蓋在照片上的深色，數字越大越暗 */
+  body.weather { --photo: url(bg-weather.jpg); --shade: .66; }
+  body.rail { --photo: url(bg-rail.webp); --shade: .25; }
+  body.invoice { --photo: url(bg-invoice.jpg); --shade: .5; }
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(rgb(10 14 26 / var(--shade)), rgb(10 14 26 / var(--shade))), var(--photo) center / cover no-repeat; }
   [hidden] { display: none !important; }
   main { max-width: 480px; margin: 0 auto; padding: 12px 14px 20px; display: grid; gap: 10px; }
   .types { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .types label { position: relative; text-align: center; font-weight: 700; padding: 11px; border-radius: 12px; background: #E4DBD2; }
+  .types label { position: relative; text-align: center; font-weight: 700; padding: 11px; border-radius: 12px; background: rgb(10 14 26 / .6); }
   .types input { position: absolute; inset: 0; opacity: 0; }
-  .types label:has(:checked) { background: #1F4E8C; color: #FFF; }
-  .types label:has([value="thsr"]:checked) { background: #B8480E; }
-  .types label:has(:focus-visible), select:focus-visible, button:focus-visible { outline: 3px solid #E0A83C; outline-offset: 2px; }
-  fieldset { border: 0; padding: 10px 12px; border-radius: 14px; background: #FFF; min-width: 0; }
+  .types label:has(:checked) { background: #FFCC00; color: #17181A; }
+  .types label:has(:focus-visible), select:focus-visible, button:focus-visible { outline: 3px solid #FFF; outline-offset: 2px; }
+  fieldset { border: 0; padding: 10px 12px; border-radius: 14px; background: rgb(10 14 26 / .6); min-width: 0; }
   legend { float: left; width: 44px; font-weight: 700; line-height: 46px; }
   .pair { margin-left: 44px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  select { width: 100%; min-width: 0; height: 46px; padding: 0 6px; font-size: 16px; color: #2B2320; background: #FFF; border: 1px solid #B9ACA2; border-radius: 10px; }
+  select { width: 100%; min-width: 0; height: 46px; padding: 0 6px; font-size: 16px; color: #FFF; background: #262A35; border: 1px solid #6B7280; border-radius: 10px; }
   button { font: inherit; font-weight: 700; border: 0; border-radius: 12px; cursor: pointer; }
-  #swap { justify-self: center; padding: 5px 18px; font-size: 14px; background: #E4DBD2; color: #2B2320; }
-  body.weather { background: #202124; color: #E8EAED; }
-  .weather #status { color: #FDD663; }
-  .weather select { background: #303134; color: #E8EAED; border-color: #5F6368; font-weight: 700; }
+  #swap { justify-self: center; padding: 5px 18px; font-size: 14px; background: rgb(10 14 26 / .6); color: #FFF; }
+  #city { font-weight: 700; }
   #now { display: flex; align-items: center; gap: 10px; min-height: 76px; }
   #icon { font-size: 40px; } #temp { font-size: 42px; font-weight: 400; min-width: 64px; }
-  #details, #when { font-size: 13px; color: #BDC1C6; }
+  #details, #when { font-size: 13px; color: #E8EAED; }
   #details { white-space: nowrap; }
   #chart:focus { outline: none; }
   #chart:focus-visible { outline: 1px solid #5F6368; outline-offset: 2px; border-radius: 8px; }
   #when { margin-left: auto; text-align: right; }
   #when b { display: block; font-size: 16px; color: #FFF; }
   #chart { width: 100%; display: block; touch-action: pan-y; cursor: ew-resize; user-select: none; -webkit-user-select: none; }
-  #hint { text-align: center; font-size: 12px; color: #9AA0A6; }
+  #hint { text-align: center; font-size: 12px; color: #E8EAED; }
   #days { display: grid; grid-template-columns: repeat(7, 1fr); }
-  #days button { padding: 8px 0; background: none; color: #BDC1C6; font-size: 13px; font-weight: 400; line-height: 1.5; }
-  #days button[aria-pressed="true"] { background: #3C4043; }
+  #days button { padding: 8px 0; background: none; color: #E8EAED; font-size: 13px; font-weight: 400; line-height: 1.5; }
+  #days button[aria-pressed="true"] { background: rgb(255 255 255 / .22); }
   #days b { display: block; color: #E8EAED; } #days i { display: block; font-style: normal; font-size: 22px; }
-  #days small { display: block; color: #8AB4F8; }
-  .weather #askWeather { padding: 10px; background: #3C4043; color: #E8EAED; }
-  #search, #check { padding: 14px; font-size: 18px; background: #A3182B; color: #FFF; }
+  #days small { display: block; color: #A8CBFF; }
+  #askWeather { padding: 10px; background: rgb(10 14 26 / .6); color: #FFF; }
+  #search, #check { padding: 14px; font-size: 18px; background: #FFCC00; color: #17181A; }
   button:disabled { opacity: .5; }
-  body.invoice { background: #EAF6EE; }
-  .invoice .types label:has(:checked) { background: #1E6B45; }
-  #number { width: 100%; height: 58px; font-size: 28px; letter-spacing: 6px; text-align: center; color: #2B2320; border: 2px solid #1E6B45; border-radius: 12px; }
-  #number::placeholder { font-size: 16px; letter-spacing: 0; color: #6B5F58; }
+  #number { width: 100%; height: 58px; font-size: 28px; letter-spacing: 6px; text-align: center; color: #FFF; background: #262A35; border: 2px solid #FFCC00; border-radius: 12px; }
+  #number::placeholder { font-size: 16px; letter-spacing: 0; color: #C4C9D4; }
   #list { display: flex; flex-wrap: wrap; gap: 8px; min-height: 38px; }
-  #list button { padding: 6px 12px; background: #FFF; color: #1E6B45; border: 1px solid #1E6B45; }
-  #status { min-height: 24px; font-size: 14px; text-align: center; color: #A3182B; }
+  #list button { padding: 6px 12px; background: #262A35; color: #FFF; border: 1px solid #FFCC00; }
+  #status { min-height: 24px; font-size: 14px; text-align: center; color: #FFD84D; text-shadow: 0 1px 4px #000; }
 </style>
 </head>
 <body>
@@ -292,7 +292,7 @@ function showPoint(i) {
     return `<text x="${pointX(n)}" y="150">${taiwanTime(item.time).getUTCHours()}時</text><text x="${pointX(n)}" y="${y(item.temp) - 9}" fill="#E8EAED">${item.temp}°</text>`;
   }).join('');
   const x = pointX(i);
-  $('chart').innerHTML = `<g font-size="11" text-anchor="middle" fill="#9AA0A6">
+  $('chart').innerHTML = `<g font-size="11" text-anchor="middle" fill="#E8EAED">
     ${trend ? `<path d="${path(lows)}" fill="none" stroke="#8AB4F8" stroke-width="2"/>` : `<path d="${temps} L342,132 L18,132 Z" fill="#FFCC00" fill-opacity=".25"/>`}
     <path d="${temps}" fill="none" stroke="#FFCC00" stroke-width="2"/>${labels}
     <line x1="${x}" x2="${x}" y1="14" y2="132" stroke="#E8EAED" stroke-dasharray="3 3"/>
@@ -404,24 +404,23 @@ async function startLiff() {
 }
 
 async function start() {
-  const res = await fetch('/rail/options');
-  if (!res.ok) throw new Error(await res.text());
-  options = await res.json();
   // 用 LIFF 打開時，網址的參數會放在 liff.state 裡
   const params = new URLSearchParams(location.search);
   const query = params.has('type') ? params : new URLSearchParams((params.get('liff.state') ?? '').split('?')[1]);
   const wanted = query.get('type');
+  document.body.className = ['weather', 'invoice'].includes(wanted) ? wanted : 'rail'; // 決定背景照片
+  const res = await fetch('/rail/options');
+  if (!res.ok) throw new Error(await res.text());
+  options = await res.json();
   await startLiff(); // 可能會重新載入網頁，所以要在顯示表單之前
   $('status').textContent = '';
   if (wanted === 'invoice') {
-    document.body.className = 'invoice';
     $('invoice').hidden = false;
     showNumbers();
     $('number').focus();
     return;
   }
   if (wanted === 'weather') {
-    document.body.className = 'weather';
     $('weather').hidden = false;
     await showWeather(query.get('city'));
     return;

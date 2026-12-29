@@ -7,9 +7,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { LineBotClient } from '@line/bot-sdk';
-import { AI, INVOICE, MENU_NAMES, RAIL, WEATHER } from './mode.js';
+import { AI, INVOICE, menuAlias, MENU_NAMES, RAIL, WEATHER } from './mode.js';
 import { spaceSvg } from './space.js';
-import { AI_MENU, INVOICE_MENU, LIFF_ID, MENU, MENU_BAR } from './texts.js';
+import { AI_MENU, AI_MENU_BAR, INVOICE_MENU, LIFF_ID, MENU, MENU_BAR } from './texts.js';
 
 const WIDTH = 2500;
 const TAB_HEIGHT = 236;
@@ -21,11 +21,12 @@ const split = (count, y, height) =>
     return { x, y, width: Math.round((WIDTH * (i + 1)) / count) - x, height };
   });
 
+// 分頁：點了會直接切換選單，不會在聊天室送出文字
 const TABS = [
-  { mode: WEATHER, icon: '🌤️', label: '查天氣', text: '查天氣' },
-  { mode: RAIL, icon: '🚄', label: '台鐵高鐵', text: '台鐵高鐵' },
-  { mode: INVOICE, icon: '🧾', label: '發票', text: '發票對獎' },
-  { mode: AI, icon: '🤖', label: 'AI 問答', text: 'AI問答' },
+  { mode: WEATHER, icon: '🌤️', label: '查天氣' },
+  { mode: RAIL, icon: '🚄', label: '台鐵高鐵' },
+  { mode: INVOICE, icon: '🧾', label: '發票' },
+  { mode: AI, icon: '🤖', label: 'AI 問答' },
 ];
 
 // 每張選單：上面是四個功能的分頁，下面是一排按鈕（areas 是每一格的位置與大小）
@@ -130,6 +131,11 @@ async function pageBase(client) {
   return new URL('/rail.html', endpoint).href;
 }
 
+const tabArea = (bounds, { mode, label }) => ({
+  bounds,
+  action: { type: 'richmenuswitch', label, richMenuAliasId: menuAlias(mode), data: mode },
+});
+
 async function createMenu(client, menu, photo) {
   const base = menu.items.some((item) => item.page) && (await pageBase(client));
   const toArea = (bounds, item) => ({
@@ -142,9 +148,9 @@ async function createMenu(client, menu, photo) {
     size: { width: WIDTH, height: menu.height },
     selected: true, // 打開聊天室時自動展開
     name: MENU_NAMES[menu.mode],
-    chatBarText: MENU_BAR,
+    chatBarText: menu.mode === AI ? AI_MENU_BAR : MENU_BAR,
     areas: [
-      ...split(TABS.length, 0, TAB_HEIGHT).map((bounds, i) => toArea(bounds, TABS[i])),
+      ...split(TABS.length, 0, TAB_HEIGHT).map((bounds, i) => tabArea(bounds, TABS[i])),
       ...menu.items.map((item, i) => toArea(menu.areas[i], item)),
     ],
   });
@@ -160,11 +166,21 @@ async function applyMenus(images) {
   const ids = [];
   try {
     for (const [i, menu] of MENUS.entries()) ids.push(await createMenu(client, menu, images[i]));
-    await client.setDefaultRichMenu(ids[0]); // 預設是查天氣
   } catch (err) {
     for (const id of ids) await client.deleteRichMenu(id);
     throw err;
   }
+  // 把分頁的代號指向新選單
+  const { aliases } = await client.getRichMenuAliasList();
+  for (const [i, { mode }] of MENUS.entries()) {
+    const richMenuAliasId = menuAlias(mode);
+    if (aliases.some((item) => item.richMenuAliasId === richMenuAliasId)) {
+      await client.updateRichMenuAlias(richMenuAliasId, { richMenuId: ids[i] });
+    } else {
+      await client.createRichMenuAlias({ richMenuAliasId, richMenuId: ids[i] });
+    }
+  }
+  await client.setDefaultRichMenu(ids[0]); // 預設是查天氣
   // 新選單成功後，才刪除這支程式以前建立的舊選單
   for (const old of oldMenus.filter(({ name }) => Object.values(MENU_NAMES).includes(name))) {
     await client.deleteRichMenu(old.richMenuId);
