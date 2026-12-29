@@ -19,6 +19,7 @@ import {
   INVOICE_NUMBERS_KEYWORDS,
   INVOICE_PRIZE_KEYWORDS,
   INVOICE_PRIZES,
+  NEWS_DONE,
   NEWS_KEYWORDS,
   RAIL_ERROR,
   RAIL_HELP,
@@ -36,6 +37,7 @@ import {
   helpMessage,
   invoiceNumbersText,
   invoiceResultText,
+  NEWS_MORE,
   newsMessage,
   railMessage,
   textMessage,
@@ -109,6 +111,20 @@ async function replyInInvoiceMode(text) {
   }
 }
 
+// 今日新聞：每次給這個人還沒看過的一批；抓不到時回傳 null
+async function replyNews(userId) {
+  try {
+    const page = await getNews(userId);
+    if (page.news.length === 0) return textMessage(NEWS_DONE);
+    // 記住這幾則，對方才能接著問「第 2 則詳細說明」
+    remember(userId, '今日新聞', page.news.map(({ no, title, summary }) => `${no}. ${title}：${summary}`).join('\n'));
+    return newsMessage(page);
+  } catch (err) {
+    console.error('今日新聞失敗：', err.message);
+    return null;
+  }
+}
+
 async function replyInAiMode(userId, text) {
   if (isCommand(text, HELP_KEYWORDS)) return textMessage(AI_HELP);
   if (isCommand(text, FORGET_KEYWORDS)) {
@@ -116,14 +132,8 @@ async function replyInAiMode(userId, text) {
     return textMessage(FORGET_DONE);
   }
   if (isCommand(text, NEWS_KEYWORDS)) {
-    try {
-      const today = await getNews();
-      // 記住這幾則，對方才能接著問「第 2 則詳細說明」
-      remember(userId, text, today.news.map(({ title, summary }, i) => `${i + 1}. ${title}：${summary}`).join('\n'));
-      return newsMessage(today);
-    } catch (err) {
-      console.error('今日新聞失敗，改用上網搜尋：', err.message);
-    }
+    const news = await replyNews(userId);
+    if (news) return news; // 失敗時改用下面的上網搜尋
   }
   const answer = await chatWithAI(userId, text);
   if (answer) return textMessage(answer);
@@ -134,6 +144,8 @@ async function replyInAiMode(userId, text) {
 export async function createReply(event) {
   if (event.type === 'follow' || event.type === 'join') return helpMessage();
   if (event.type === 'postback') {
+    // 新聞卡片下面的「換一批」
+    if (event.postback.data === NEWS_MORE) return (await replyNews(event.source.userId)) ?? busyMessage();
     // 點了選單上方的分頁：LINE 已經換好選單，這裡只要跟著切換功能，不回覆訊息
     const mode = modeOfAlias(event.postback.params?.newRichMenuAliasId);
     if (mode && event.source.type === 'user') await setMode(event.source.userId, mode);

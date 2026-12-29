@@ -15,7 +15,7 @@ import { parseFeed } from './news.js';
 import { addDetails } from './tmdb.js';
 import { toPlainText } from './ai.js';
 import { AI, INVOICE, menuAlias, RAIL, setMode, WEATHER } from './mode.js';
-import { AI_BUSY, AI_HELP, CARE, CHATS, INVOICE_HELP, RAIL_HELP, RAIL_NOT_READY, WEATHER_ONLY } from './texts.js';
+import { AI_BUSY, AI_HELP, CARE, CHATS, INVOICE_HELP, NEWS_DONE, RAIL_HELP, RAIL_NOT_READY, WEATHER_ONLY } from './texts.js';
 
 const say = (text, type = 'user') => ({
   type: 'message', message: { type: 'text', text }, source: { type },
@@ -320,24 +320,34 @@ test('票房排行：只算最近上映的電影，依累計票房排序', () =>
   assert.deepEqual(films.map(({ title }) => title), ['大片', '小片']);
 });
 
-test('今日新聞：抓中央社、由 AI 挑選，標題用原文，同時間共用結果', async () => {
+test('今日新聞：抓中央社、由 AI 挑選，標題用原文，每次換一批沒看過的', async () => {
   process.env.GEMINI_API_KEY = 'test';
   const item = (title, id, hours = 1) => `<item><title>${title}</title><link>https://www.cna.com.tw/news/${id}.aspx</link><pubDate>${new Date(Date.now() - hours * 36e5).toUTCString()}</pubDate><description><![CDATA[（中央社記者某某新北29日電）內容${id}]]></description></item>`;
   let asked = 0;
   mock.method(globalThis, 'fetch', async (url, options) => {
-    if (String(url).includes('rsscna/social')) return new Response(item('潑飲料　A &amp; B', 1) + item('昨天的舊聞', 2, 30));
+    if (String(url).includes('rsscna/social')) return new Response(item('潑飲料　A &amp; B', 1) + item('昨天的舊聞', 2, 30) + Array.from({ length: 9 }, (_, i) => item(`新聞${i + 1}`, 10 + i)).join(''));
     if (String(url).includes('rsscna')) return new Response(item('潑飲料　A &amp; B', 1));
     if (String(url).includes('news.google')) return new Response('壞掉', { status: 500 });
     asked += 1;
     assert.doesNotMatch(JSON.parse(options.body).contents[0].parts[0].text, /舊聞|中央社記者/);
-    return aiReply('[{"id":0,"summary":"店員被潑飲料"},{"id":0,"summary":"重複"},{"id":99,"summary":"不存在"}]');
+    return aiReply(JSON.stringify([{ id: 0, summary: '店員被潑飲料' }, { id: 0, summary: '重複' }, { id: 99, summary: '不存在' }, ...Array.from({ length: 9 }, (_, i) => ({ id: i + 1, summary: '摘要' }))]));
   });
   await Promise.all([setMode('N', AI), setMode('O', AI)]);
   const card = JSON.stringify(await createReply(sayAs('N', '今日新聞')));
   assert.match(card, /潑飲料 A & B/);
   assert.match(card, /店員被潑飲料/);
   assert.doesNotMatch(card, /重複|不存在/);
-  await createReply(sayAs('O', '今日新聞'));
+  assert.match(card, /新聞7/);
+  assert.doesNotMatch(card, /新聞8/);
+  // 換一批：只有沒看過的，編號接著算；看完會提醒，再按就從頭開始
+  const more = () => createReply({ type: 'postback', source: { type: 'user', userId: 'N' }, postback: { data: 'news-more' } });
+  const second = JSON.stringify(await more());
+  assert.match(second, /"text":"9".*新聞8.*"text":"10".*新聞9/);
+  assert.doesNotMatch(second, /新聞7|潑飲料/);
+  assert.equal((await more()).text, NEWS_DONE);
+  assert.match(JSON.stringify(await more()), /潑飲料/);
+  // 別人看過的不影響自己，也不用再問一次 AI
+  assert.match(JSON.stringify(await createReply(sayAs('O', '今日新聞'))), /潑飲料/);
   assert.equal(asked, 1);
   assert.equal(parseFeed('<html>').length, 0);
 });

@@ -305,10 +305,12 @@ export function railMessage({ from, to, date, time, results }) {
 }
 
 // ===== 今日新聞 =====
-// 一則一列：標題和一句話摘要，點了會打開中央社的原文
+// 一則一列：標題和一句話摘要，點了會打開中央社的原文；「換一批」不會在聊天室送出文字
+export const NEWS_MORE = 'news-more';
+
 export function newsMessage({ news, time }) {
   const [date, clock] = new Date(time + 8 * 60 * 60 * 1000).toISOString().split('T'); // 臺灣時間
-  const rows = news.map(({ title, url, summary }, i) => ({
+  const rows = news.map(({ no, title, url, summary }) => ({
     type: 'box',
     layout: 'horizontal',
     spacing: 'md',
@@ -316,7 +318,7 @@ export function newsMessage({ news, time }) {
     paddingBottom: '10px',
     action: { type: 'uri', label: '看原文', uri: url },
     contents: [
-      { type: 'text', text: `${i + 1}`, size: 'lg', weight: 'bold', color: '#FFCC00', flex: 0 },
+      { type: 'text', text: `${no}`, size: 'lg', weight: 'bold', color: '#FFCC00', flex: 0 },
       {
         type: 'box',
         layout: 'vertical',
@@ -348,7 +350,14 @@ export function newsMessage({ news, time }) {
             ],
           },
           ...rows.flatMap((row) => [{ type: 'separator', color: '#3C4043', margin: 'sm' }, row]),
-          smallText('點標題看原文｜新聞：中央社，摘要：AI 整理', { size: 'xxs', align: 'center', color: '#9AA0A6' }),
+          {
+            type: 'button',
+            style: 'primary',
+            color: '#3C4043',
+            height: 'sm',
+            action: { type: 'postback', label: '🔄 換一批', data: NEWS_MORE },
+          },
+          smallText('點標題看原文｜新聞：中央社，摘要：AI 整理', { size: 'xxs', align: 'center', color: '#9AA0A6', margin: 'md' }),
         ],
       },
     },

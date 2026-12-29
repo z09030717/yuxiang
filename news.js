@@ -9,7 +9,8 @@ const feedUrl = (name) => `https://feeds.feedburner.com/rsscna/${name}`;
 const HOT_URL = 'https://news.google.com/rss?hl=zh-TW&gl=TW&ceid=TW:zh-Hant';
 const DAY = 24 * 60 * 60 * 1000;
 const CACHE_MS = 20 * 60 * 1000; // 挑好的新聞 20 分鐘內大家共用，不用每次問 AI
-const MAX_NEWS = 8;
+const MAX_NEWS = 32; // 一次請 AI 挑幾則起來放
+const PAGE_SIZE = 8; // 每按一次給幾則
 
 const ENTITIES = { '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&apos;': "'", '&amp;': '&' };
 
@@ -77,12 +78,30 @@ async function pickNews() {
 
 let saved = { expires: 0, request: null };
 
-// 回傳 { news: [{ title, url, summary }], time }
-export function getNews() {
+function getPool() {
   if (Date.now() > saved.expires) {
     const current = { expires: Date.now() + CACHE_MS, request: pickNews() };
     saved = current;
     current.request.catch(() => { current.expires = 0; }); // 失敗時下次重新抓
   }
   return saved.request;
+}
+
+const seen = new Map(); // 每個人今天看過哪些，程式重新啟動後會重新計算
+
+// 回傳這個人還沒看過的下一批：{ news: [{ no, title, url, summary }], time }；全部看完時 news 是空的
+export async function getNews(userId) {
+  const { news, time } = await getPool();
+  const today = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10); // 臺灣日期
+  for (const [id, { day }] of seen) if (day !== today) seen.delete(id);
+  const urls = seen.get(userId)?.urls ?? new Set();
+  const page = news.filter(({ url }) => !urls.has(url)).slice(0, PAGE_SIZE);
+  if (page.length === 0) {
+    seen.delete(userId); // 下次從頭開始
+    return { news: [], time };
+  }
+  const numbered = page.map((item, i) => ({ ...item, no: urls.size + i + 1 }));
+  for (const { url } of page) urls.add(url);
+  seen.set(userId, { day: today, urls });
+  return { news: numbered, time };
 }
