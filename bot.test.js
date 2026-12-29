@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { findCity, findDate, isWeatherQuestion, isWeekQuestion, next24Hours, parseHourly, parseWeek } from './weather.js';
+import { findCity, findDate, hoursOfDay, isWeatherQuestion, next24Hours, parseHourly, parseWeek } from './weather.js';
 import { commentType, videoMessage, weatherIcon } from './messages.js';
-import { chartPng, chartSvg } from './chart.js';
+import { chartSvg, toPng, weekSvg } from './chart.js';
 import { createReply } from './bot.js';
 import { checkNumber, claimable, parseInvoice } from './invoice.js';
 import { downloadStations, parseStations, parseWhen } from './rail.js';
@@ -14,28 +14,6 @@ import { toPlainText } from './ai.js';
 import { AI, setMode } from './mode.js';
 import { AI_BUSY, AI_HELP, CARE, CHATS, INVOICE_HELP, RAIL_HELP, RAIL_NOT_READY, WEATHER_ONLY } from './texts.js';
 
-const element = (elementName, ...values) => ({
-  elementName,
-  time: values.map((parameterName, i) => ({
-    startTime: `2026-12-2${8 + i} 18:00:00`,
-    endTime: `2026-12-2${9 + i} 06:00:00`,
-    parameter: { parameterName },
-  })),
-});
-const fakeData = (locationName) => ({
-  records: {
-    location: [{
-      locationName,
-      weatherElement: [
-        element('Wx', '多雲短暫雨', '晴時多雲'),
-        element('PoP', '70', '10'),
-        element('MinT', '15', '16'),
-        element('CI', '稍有寒意', '舒適'),
-        element('MaxT', '19', '24'),
-      ],
-    }],
-  },
-});
 const say = (text, type = 'user') => ({
   type: 'message', message: { type: 'text', text }, source: { type },
 });
@@ -69,18 +47,6 @@ test('天氣圖示', () => {
   assert.equal(weatherIcon('晴天'), '☀️');
   assert.equal(weatherIcon('晴時多雲'), '⛅');
   assert.equal(weatherIcon('多雲短暫陣雨或雷雨'), '⛈️');
-});
-
-test('查詢縣市會回覆預報卡片，且第二次使用快取', async () => {
-  const fetchMock = mock.method(globalThis, 'fetch', async () => Response.json(fakeData('臺中市')));
-  const reply = await createReply(say('台中'));
-  await createReply(say('台中'));
-  assert.equal(fetchMock.mock.callCount(), 1);
-  assert.equal(reply.type, 'flex');
-  assert.equal(reply.altText, '臺中市：多雲短暫雨，15～19°C，降雨機率 70%');
-  assert.equal(reply.contents.contents.length, 2);
-  assert.match(JSON.stringify(reply.contents.contents[0]), /記得帶傘/);
-  assert.doesNotMatch(JSON.stringify(reply.contents.contents[1]), /記得帶傘/);
 });
 
 const weekElement = (ElementName, key, values) => ({
@@ -126,68 +92,76 @@ test('逐時預報只取未來 24 小時，並畫成 PNG', () => {
   assert.ok(hourly.temps[0].time <= Date.now());
   assert.deepEqual(hourly.now, { temp: 17, rain: 30, weather: '短暫雨', humidity: '82', wind: '1' });
   assert.doesNotMatch(chartSvg(hourly), /NaN|undefined/);
-  assert.equal(chartPng(hourly).subarray(1, 4).toString(), 'PNG');
+  assert.equal(toPng(chartSvg(hourly)).subarray(1, 4).toString(), 'PNG');
   assert.throws(() => next24Hours({ temps: [], rains: [] }), /不足/);
+
+  // 指定日期：要有 0 點到 24 點的資料才畫，不夠時改畫一週最高、最低溫
+  const begin = Date.parse('2026-12-30T00:00:00+08:00');
+  const temps = Array.from({ length: 30 }, (_, i) => ({ time: begin + i * hour, value: 20 }));
+  assert.equal(hoursOfDay({ temps, rains: [] }, '2026-12-30').temps.length, 25);
+  assert.equal(hoursOfDay({ temps, rains: [] }, '2026-12-31'), null);
+  assert.equal(hoursOfDay(undefined, '2026-12-30'), null);
+  const svg = weekSvg(parseWeek(fakeWeek).days, '2026-12-30');
+  assert.match(svg, />24°<.*>9°<.*>12\/30</s);
+  assert.doesNotMatch(svg, /NaN|undefined/);
 });
 
-test('有公開網址時回覆曲線圖，逐時資料失敗時改用原本的卡片', async () => {
+test('天氣卡片：一則訊息放一週，左右滑動換天', async () => {
   process.env.RENDER_EXTERNAL_URL = 'https://example.com';
+  mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-29T20:30:00+08:00') });
   try {
     let hourlyOk = true;
-    mock.method(globalThis, 'fetch', async (url) => {
+    const fetchMock = mock.method(globalThis, 'fetch', async (url) => {
       if (url.includes('F-D0047-091')) return Response.json(fakeWeek);
-      if (!url.includes('F-D0047-089')) return Response.json(fakeData('花蓮縣'));
       return hourlyOk ? Response.json(fakeHourly()) : new Response('', { status: 500 });
     });
     const reply = await createReply(say('花蓮'));
-    assert.match(reply.contents.hero.url, /^https:\/\/example\.com\/chart\/%E8%87%BA%E5%8D%97.*\.png\?v=dark\d+$/);
-    assert.match(reply.altText, /短暫雨，目前約 17°C/);
-    assert.match(JSON.stringify(reply), /降雨機率 30%.*濕度 82%.*風力 1 級/);
+    await createReply(say('花蓮', 'group'));
+    assert.equal(fetchMock.mock.callCount(), 2); // 第二次使用快取
+    const cards = reply.contents.contents;
+    assert.equal(cards.length, 3);
+    assert.match(cards[0].hero.url, /^https:\/\/example\.com\/chart\/%E8%87%BA%E5%8D%97.*\.png\?v=\d+$/); // fakeWeek 是臺南市
+    assert.match(JSON.stringify(cards[0]), /17°.*降雨機率 30%.*濕度 82%.*風力 1 級/);
+    assert.match(cards[1].hero.url, /\?day=2026-12-30&v=/);
+    assert.match(JSON.stringify(cards[1]), /24°.*降雨機率 60%.*12\/30 週三.*晴時多雲，晚雨/);
+    // 點卡片是打開互動版，不會送出文字
+    assert.doesNotMatch(JSON.stringify(reply.contents), /"type":"message"/);
+    assert.match(cards[0].action.uri, /^https:\/\/liff\.line\.me\/.*\?type=weather&city=%E8/);
+
+    // 指定日期：從那一天開始；超出範圍就從今天開始
+    const day = await createReply(say('花蓮 12/30 天氣'));
+    assert.equal(day.contents.contents.length, 2);
+    assert.match(day.altText, /12\/30：晴時多雲，晚雨，9～24°C/);
+    assert.equal((await createReply(say('花蓮 1/20'))).contents.contents.length, 3);
+
+    // 逐時資料失敗時，仍然顯示一週預報
     hourlyOk = false;
-    assert.equal((await createReply(say('宜蘭'))).contents.type, 'carousel');
+    assert.equal((await createReply(say('宜蘭'))).contents.contents.length, 3);
   } finally {
+    mock.timers.reset();
     delete process.env.RENDER_EXTERNAL_URL;
   }
 });
 
 test('一週預報整理成一天一筆', () => {
   const days = parseWeek(fakeWeek).days;
-  assert.deepEqual(days[1].parts.map(({ name, rain, max }) => [name, rain, max]), [['白天', 0, 24], ['晚上', 60, 20]]);
-  assert.deepEqual(days.map(({ uv, parts, ...day }) => day), [
+  assert.deepEqual(days.map(({ uv, feels, humidity, ...day }) => day), [
     { date: '2026-12-29', nightOnly: true, weather: '多雲', rain: 10, min: 15, max: 18 },
     { date: '2026-12-30', nightOnly: false, weather: '晴時多雲，晚雨', rain: 60, min: 9, max: 24 },
     { date: '2027-01-02', nightOnly: false, weather: '晴天', rain: null, min: 12, max: 22 },
   ]);
 });
 
-test('問一週、週末、後天時回覆一週預報，其他維持原本的卡片', async () => {
-  for (const text of ['台南一週', '台南這週天氣', '台南週末', '台南星期六會下雨嗎', '台南未來七天', '台南後天', '台南下週呢']) {
-    assert.equal(isWeekQuestion(text) && isWeatherQuestion(text, '臺南市'), true, text);
+test('看懂一週和指定日期的問法', () => {
+  for (const text of ['台南一週', '台南這週天氣', '台南週末', '台南星期六會下雨嗎', '台南未來七天', '台南後天', '台南下週呢', '台南 12/30']) {
+    assert.equal(isWeatherQuestion(text, '臺南市'), true, text);
   }
-  for (const text of ['台南', '台南明天', '台南今天天氣']) assert.equal(isWeekQuestion(text), false, text);
   for (const text of ['台南週末美食', '台南一週行程']) assert.equal(isWeatherQuestion(text, '臺南市'), false, text);
-
-  const fetchMock = mock.method(globalThis, 'fetch', async () => Response.json(fakeWeek));
-  const reply = await createReply(say('台南一週'));
-  await createReply(say('台南一週', 'group'));
-  assert.equal(fetchMock.mock.callCount(), 1);
-  assert.equal(reply.altText, '臺南市一週預報：9～24°C');
-  assert.match(JSON.stringify(reply), /週六 1\/2/);
-
-  // 指定日期：顯示當天卡片；超出範圍顯示整週
   const now = Date.parse('2026-12-29T10:00:00+08:00');
   assert.equal(findDate('台南明天', now), '2026-12-30');
   assert.equal(findDate('臺南市 1/2 天氣', now), '2027-01-02');
   assert.equal(findDate('台南 12/29', now), null);
   assert.equal(findDate('台南', now), null);
-  assert.equal(isWeatherQuestion('台南 12/30', '臺南市'), true);
-  mock.timers.enable({ apis: ['Date'], now });
-  try {
-    assert.match((await createReply(say('臺南市 12/30 天氣'))).altText, /臺南市 週三 12\/30：晴時多雲，晚雨，9～24°C/);
-    assert.match((await createReply(say('臺南市 1/20 天氣'))).altText, /一週預報/);
-  } finally {
-    mock.timers.reset();
-  }
 });
 
 test('API 失敗時回覆道歉訊息', async () => {
@@ -272,7 +246,7 @@ test('查天氣與 AI 問答互不相通', async () => {
   process.env.GEMINI_API_KEY = 'test';
   const asked = [];
   mock.method(globalThis, 'fetch', async (url, options) => {
-    if (String(url).includes('cwa.gov.tw')) return Response.json(fakeData('屏東縣'));
+    if (String(url).includes('cwa.gov.tw')) return Response.json(fakeWeek);
     asked.push(JSON.parse(options.body).contents);
     return aiReply('回答');
   });

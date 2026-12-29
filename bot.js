@@ -26,21 +26,18 @@ import {
   WEATHER_KEYWORDS,
   WEATHER_ONLY,
 } from './texts.js';
-import { findCity, findDate, getForecast, getHourly, getWeekForecast, isWeatherQuestion, isWeekQuestion } from './weather.js';
+import { findCity, findDate, getHourly, getWeekForecast, isWeatherQuestion } from './weather.js';
 import {
   busyMessage,
-  chartMessage,
-  dayMessage,
   chatMessage,
   errorMessage,
-  forecastMessage,
   helpMessage,
   invoiceNumbersText,
   invoiceResultText,
   plainMessage,
   railMessage,
   textMessage,
-  weekMessage,
+  weatherMessage,
 } from './messages.js';
 
 // 整句剛好是關鍵字才算，忽略空格和大小寫
@@ -52,22 +49,12 @@ const needsCare = (text) => CARE_KEYWORDS.some((word) => text.includes(word));
 
 async function weatherCard(city, text) {
   try {
-    const date = findDate(text);
-    if (date || isWeekQuestion(text)) {
-      const week = await getWeekForecast(city);
-      const day = week.days.find((item) => item.date === date);
-      return day ? dayMessage(city, day) : weekMessage(week); // 超出 7 天就顯示整週
-    }
-    // 曲線圖需要公開網址；沒有網址或抓不到資料時，改用三張簡單的卡片
-    if (process.env.RENDER_EXTERNAL_URL) {
-      try {
-        const [week, hourly] = await Promise.all([getWeekForecast(city), getHourly(city)]);
-        return chartMessage(week, hourly);
-      } catch (err) {
-        console.error('曲線圖資料失敗：', err.message);
-      }
-    }
-    return forecastMessage(await getForecast(city));
+    const [week, hourly] = await Promise.all([
+      getWeekForecast(city),
+      // 沒有逐時資料時，還是可以顯示一週預報
+      getHourly(city).catch((err) => console.error('逐時預報失敗：', err.message)),
+    ]);
+    return weatherMessage(week, hourly, findDate(text));
   } catch (err) {
     console.error('查詢天氣失敗：', err.message);
     return errorMessage();

@@ -1,7 +1,6 @@
 // 負責：判斷縣市名稱、向中央氣象署開放資料平臺取得天氣預報
 
 const API_URL = 'https://opendata.cwa.gov.tw/api/v1/rest/datastore';
-const DATASET_36H = 'F-C0032-001'; // 一般天氣預報－今明 36 小時天氣預報
 const DATASET_HOURLY = 'F-D0047-089'; // 全臺各縣市未來 3 天逐時天氣預報
 const DATASET_WEEK = 'F-D0047-091'; // 全臺各縣市未來 1 週天氣預報
 const CACHE_MS = 10 * 60 * 1000; // 同一縣市 10 分鐘內不重複呼叫 API
@@ -22,7 +21,7 @@ function normalize(text) {
 // 句子裡有這些字，就算是在問天氣
 const WEATHER_WORDS =
   /天氣|氣象|氣溫|溫度|幾度|預報|下雨|降雨|雨嗎|帶傘|出太陽|[會很好]冷|[會很好]熱|冷嗎|熱嗎|冷不冷|熱不熱|穿什麼|穿多少/;
-// 句子裡有這些字，就給一週預報（後天超出 36 小時，所以也算）
+// 說到一週、週末、星期幾也算在問天氣，例如「台中這週」
 const WEEK_WORDS =
   /(?:未來|這|本|下|一)?(?:個)?(?:[週周][一二三四五六日天末]|星期[一二三四五六日天]|禮拜[一二三四五六日天]|[週周]|星期|禮拜)|(?:未來)?[七7]天|後天/;
 // 去掉縣市後只剩這些字，也算是在問天氣，例如「台中明天」「高雄怎麼樣」
@@ -35,11 +34,6 @@ export function isWeatherQuestion(text, city) {
   if (WEATHER_WORDS.test(input)) return true;
   const rest = input.replace(new RegExp(`${city.slice(0, 2)}[市縣]?`, 'g'), '');
   return rest.replace(new RegExp(WEEK_WORDS, 'g'), '').replace(FILLER_WORDS, '') === '';
-}
-
-// 是不是要看一週預報，例如「台中一週」「高雄週末天氣」
-export function isWeekQuestion(text) {
-  return WEEK_WORDS.test(normalize(text));
 }
 
 // 找出文字裡指定的日期（明天、後天、大後天或 12/31），回傳 2026-12-31；沒有指定或就是今天時回傳 null
@@ -67,29 +61,6 @@ export function findCity(text) {
     CITIES.find((city) => input.includes(city.slice(0, 2))) ??
     null
   );
-}
-
-// 把氣象署的 JSON 整理成好用的格式
-export function parseForecast(data) {
-  const location = data?.records?.location?.[0];
-  if (!location) throw new Error('氣象署回傳的資料中沒有這個縣市');
-
-  const elements = Object.fromEntries(
-    location.weatherElement.map((element) => [element.elementName, element.time]),
-  );
-
-  return {
-    city: location.locationName,
-    periods: elements.Wx.map((wx, i) => ({
-      start: wx.startTime, // 例：2026-12-28 18:00:00（臺灣時間）
-      end: wx.endTime,
-      weather: wx.parameter.parameterName, // 天氣現象
-      rain: elements.PoP[i].parameter.parameterName, // 降雨機率 %
-      min: elements.MinT[i].parameter.parameterName, // 最低溫
-      max: elements.MaxT[i].parameter.parameterName, // 最高溫
-      comfort: elements.CI[i].parameter.parameterName, // 舒適度
-    })),
-  };
 }
 
 // 把一週預報（每 12 小時一段）整理成一天一筆
@@ -128,16 +99,10 @@ export function parseWeek(data) {
         min: Math.min(...starts.map((start) => Number(min.get(start)))),
         max: Math.max(...starts.map((start) => Number(max.get(start)))),
         uv: uv.get(daytime) ?? null,
-        // 白天、晚上分開的資料，給單日卡片用
-        parts: starts.map((start) => ({
-          name: isNight(start) ? '晚上' : Number(start.slice(11, 13)) < 6 ? '凌晨' : '白天',
-          weather: weather.get(start),
-          rain: /^\d+$/.test(rain.get(start)) ? Number(rain.get(start)) : null,
-          min: Number(min.get(start)),
-          max: Number(max.get(start)),
-          feels: feelsMin.has(start) ? `${feelsMin.get(start)}～${feelsMax.get(start)}°` : null,
-          humidity: humidity.get(start) ?? null,
-        })),
+        humidity: humidity.get(daytime ?? night) ?? null,
+        feels: feelsMin.size
+          ? `${Math.min(...starts.map((start) => Number(feelsMin.get(start))))}～${Math.max(...starts.map((start) => Number(feelsMax.get(start))))}°`
+          : null,
       };
     }),
   };
@@ -189,6 +154,15 @@ export function next24Hours({ temps, rains, ...others }, now = Date.now()) {
   return result;
 }
 
+// 取出某一天 0 點到 24 點的逐時資料；氣象署只提供約 3 天，資料不夠時回傳 null
+export function hoursOfDay(hourly, date) {
+  const begin = Date.parse(`${date}T00:00:00+08:00`);
+  const finish = begin + 24 * 3_600_000;
+  const temps = hourly?.temps.filter(({ time }) => time >= begin && time <= finish) ?? [];
+  if (temps.length < 8 || temps[0].time !== begin || temps.at(-1).time < finish - 3 * 3_600_000) return null;
+  return { temps, rains: hourly.rains.filter(({ start, end }) => end > begin && start < finish) };
+}
+
 async function fetchForecast(dataset, query, parse) {
   const key = `${dataset} ${Object.values(query)[0]}`;
   const cached = cache.get(key);
@@ -204,14 +178,10 @@ async function fetchForecast(dataset, query, parse) {
   return forecast;
 }
 
-export function getForecast(city) {
-  return fetchForecast(DATASET_36H, { locationName: city }, parseForecast);
-}
-
 export function getWeekForecast(city) {
   return fetchForecast(DATASET_WEEK, { LocationName: city }, parseWeek);
 }
 
-export async function getHourly(city) {
-  return next24Hours(await fetchForecast(DATASET_HOURLY, { LocationName: city }, parseHourly));
+export function getHourly(city) {
+  return fetchForecast(DATASET_HOURLY, { LocationName: city }, parseHourly);
 }

@@ -53,7 +53,7 @@ export function chartSvg({ temps, rains }) {
 
   temps.forEach(({ time, value }, i) => {
     const date = taiwan(time);
-    if (date.getUTCHours() === 0) {
+    if (date.getUTCHours() === 0 && i > 0 && i < temps.length - 1) {
       // 跨日的分隔線
       parts.push(
         `<line x1="${points[i].x}" x2="${points[i].x}" y1="44" y2="${AREA_BOTTOM}" stroke="#5F6368" stroke-width="2" stroke-dasharray="6 6"/>`,
@@ -77,7 +77,34 @@ ${parts.join('\n')}
 </svg>`;
 }
 
-export function chartPng(hourly) {
+// 一週最高溫（黃線）和最低溫（藍線），並標出 date 那一天
+export function weekSvg(days, date) {
+  const x = (i) => 90 + (i * 820) / (days.length - 1);
+  const all = days.flatMap(({ min, max }) => [min, max]);
+  const low = Math.min(...all);
+  const range = Math.max(Math.max(...all) - low, 6);
+  const y = (value) => 270 - ((value - low) / range) * 180;
+  const line = (key, color) =>
+    `<path d="${curve(days.map((day, i) => ({ x: x(i), y: y(day[key]) })))}" fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round"/>`;
+  const parts = days.flatMap((day, i) => {
+    const active = day.date === date;
+    return [
+      text(x(i), y(day.max) - 18, `${day.max}°`, active ? 38 : 30, active ? '#FFCC00' : '#E8EAED'),
+      text(x(i), y(day.min) + 40, `${day.min}°`, active ? 38 : 30, active ? '#8AB4F8' : '#9AA0A6'),
+      text(x(i), 368, `${Number(day.date.slice(5, 7))}/${Number(day.date.slice(8))}`, 26, active ? '#FFFFFF' : '#9AA0A6'),
+    ];
+  });
+  const active = days.findIndex((day) => day.date === date);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" font-family="DejaVu Sans">
+<rect width="100%" height="100%" fill="#202124"/>
+${active < 0 ? '' : `<rect x="${x(active) - 58}" y="20" width="116" height="364" rx="16" fill="#3C4043"/>`}
+${line('max', '#FFCC00')}
+${line('min', '#8AB4F8')}
+${parts.join('\n')}
+</svg>`;
+}
+
+export function toPng(svg) {
   const font = { fontFiles: [FONT], loadSystemFonts: false, defaultFontFamily: 'DejaVu Sans' };
-  return new Resvg(chartSvg(hourly), { font }).render().asPng();
+  return new Resvg(svg, { font }).render().asPng();
 }

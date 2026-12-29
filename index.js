@@ -3,10 +3,10 @@ import { join } from 'node:path';
 import express from 'express';
 import { LineBotClient, middleware, SignatureValidationFailed, JSONParseError } from '@line/bot-sdk';
 import { createReply } from './bot.js';
-import { chartPng } from './chart.js';
+import { chartSvg, toPng, weekSvg } from './chart.js';
 import { hasRailKey, STATIONS } from './rail.js';
 import { LIFF_ID } from './texts.js';
-import { CITIES, getHourly } from './weather.js';
+import { CITIES, getHourly, getWeekForecast, hoursOfDay, next24Hours } from './weather.js';
 
 const { LINE_CHANNEL_SECRET, LINE_CHANNEL_ACCESS_TOKEN, PORT = 3000 } = process.env;
 
@@ -28,16 +28,46 @@ app.use(express.static(join(import.meta.dirname, 'public')));
 
 app.get('/', (req, res) => res.send('LINE 天氣機器人運作中'));
 
-// 天氣卡片裡的曲線圖，例如 /chart/臺中市.png
+// 天氣卡片裡的曲線圖：/chart/臺中市.png 是未來 24 小時，加上 ?day=2026-12-31 是那一天
+const charts = new Map(); // 畫好的圖留 10 分鐘，很多人看同一張時不用重畫
+
+async function drawChart(city, day) {
+  const hourly = await getHourly(city).catch(() => null);
+  if (!day) return chartSvg(next24Hours(hourly));
+  const hours = hoursOfDay(hourly, day);
+  return hours ? chartSvg(hours) : weekSvg((await getWeekForecast(city)).days.slice(0, 7), day);
+}
+
 app.get('/chart/:file', async (req, res) => {
   const city = CITIES.find((name) => req.params.file === `${name}.png`);
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(req.query.day) ? req.query.day : '';
   if (!city) return res.sendStatus(404);
   try {
-    const png = chartPng(await getHourly(city));
-    res.set('Cache-Control', 'public, max-age=600').type('png').send(png);
+    const now = Date.now();
+    for (const [key, chart] of charts) if (now > chart.expires) charts.delete(key);
+    const key = city + day;
+    if (!charts.has(key)) {
+      const png = toPng(await drawChart(city, day));
+      if (charts.size < 300) charts.set(key, { png, expires: now + 10 * 60 * 1000 });
+      return res.set('Cache-Control', 'public, max-age=600').type('png').send(png);
+    }
+    res.set('Cache-Control', 'public, max-age=600').type('png').send(charts.get(key).png);
   } catch (err) {
     console.error('曲線圖失敗：', err.message);
     res.sendStatus(503);
+  }
+});
+
+// 上拉視窗的互動天氣：一週預報加逐時預報
+app.get('/weather/:city', async (req, res) => {
+  const { city } = req.params;
+  if (!CITIES.includes(city)) return res.sendStatus(404);
+  try {
+    const [week, hourly] = await Promise.all([getWeekForecast(city), getHourly(city).catch(() => null)]);
+    res.json({ days: week.days.slice(0, 7), hourly });
+  } catch (err) {
+    console.error('互動天氣失敗：', err.message);
+    res.status(503).type('text').send('🚧 目前無法取得天氣資料，請稍後再試一次。');
   }
 });
 

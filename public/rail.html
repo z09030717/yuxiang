@@ -21,9 +21,26 @@
   select { width: 100%; min-width: 0; height: 46px; padding: 0 6px; font-size: 16px; color: #2B2320; background: #FFF; border: 1px solid #B9ACA2; border-radius: 10px; }
   button { font: inherit; font-weight: 700; border: 0; border-radius: 12px; cursor: pointer; }
   #swap { justify-self: center; padding: 5px 18px; font-size: 14px; background: #E4DBD2; color: #2B2320; }
-  .pair.one { grid-template-columns: 1fr; }
-  body.weather { background: #EAF3FB; }
-  #search, #check, #askWeather { padding: 14px; font-size: 18px; background: #A3182B; color: #FFF; }
+  body.weather { background: #202124; color: #E8EAED; }
+  .weather #status { color: #FDD663; }
+  .weather select { background: #303134; color: #E8EAED; border-color: #5F6368; font-weight: 700; }
+  #now { display: flex; align-items: center; gap: 10px; min-height: 76px; }
+  #icon { font-size: 40px; } #temp { font-size: 42px; font-weight: 400; min-width: 64px; }
+  #details, #when { font-size: 13px; color: #BDC1C6; }
+  #details { white-space: nowrap; }
+  #chart:focus { outline: none; }
+  #chart:focus-visible { outline: 1px solid #5F6368; outline-offset: 2px; border-radius: 8px; }
+  #when { margin-left: auto; text-align: right; }
+  #when b { display: block; font-size: 16px; color: #FFF; }
+  #chart { width: 100%; display: block; touch-action: pan-y; cursor: ew-resize; user-select: none; -webkit-user-select: none; }
+  #hint { text-align: center; font-size: 12px; color: #9AA0A6; }
+  #days { display: grid; grid-template-columns: repeat(7, 1fr); }
+  #days button { padding: 8px 0; background: none; color: #BDC1C6; font-size: 13px; font-weight: 400; line-height: 1.5; }
+  #days button[aria-pressed="true"] { background: #3C4043; }
+  #days b { display: block; color: #E8EAED; } #days i { display: block; font-style: normal; font-size: 22px; }
+  #days small { display: block; color: #8AB4F8; }
+  .weather #askWeather { padding: 10px; background: #3C4043; color: #E8EAED; }
+  #search, #check { padding: 14px; font-size: 18px; background: #A3182B; color: #FFF; }
   button:disabled { opacity: .5; }
   body.invoice { background: #EAF6EE; }
   .invoice .types label:has(:checked) { background: #1E6B45; }
@@ -37,9 +54,16 @@
 <body>
 <!-- 這個網頁有三個視窗，用網址分辨：?type=weather 查天氣，?type=tra 或 thsr 查車次，?type=invoice 發票對獎 -->
 <main id="weather" hidden>
-  <fieldset><legend>地點</legend><div class="pair one"><select id="city" aria-label="縣市"></select></div></fieldset>
-  <fieldset><legend>日期</legend><div class="pair one"><select id="day" aria-label="日期"></select></div></fieldset>
-  <button type="button" id="askWeather">查詢</button>
+  <select id="city" aria-label="縣市"></select>
+  <div id="now">
+    <span id="icon"></span><strong id="temp"></strong>
+    <div id="details"></div>
+    <div id="when"></div>
+  </div>
+  <svg id="chart" viewBox="0 0 360 160" role="slider" tabindex="0" aria-label="拖曳看不同時間的天氣"></svg>
+  <p id="hint"></p>
+  <div id="days"></div>
+  <button type="button" id="askWeather">傳到聊天室</button>
 </main>
 <main id="rail" hidden>
   <div class="types" role="radiogroup" aria-label="車種">
@@ -162,20 +186,164 @@ async function send(text, button) {
   location.href = `https://line.me/R/oaMessage/${encodeURIComponent(options.basicId)}/?${encodeURIComponent(text)}`;
 }
 
-// ===== 查天氣 =====
-function showWeather() {
+// ===== 查天氣（互動版）：在曲線上拖曳看每小時，點下面的日期換天 =====
+const HOUR = 60 * 60 * 1000;
+const taiwanTime = (time) => new Date(time + 8 * HOUR); // 用 getUTC… 讀出來就是臺灣時間
+const weekdayOf = (date) => '週' + '日一二三四五六'[new Date(date).getUTCDay()];
+const forecasts = {}; // 查過的縣市不用再抓
+let view; // { days, day, points, trend }，points 是曲線上的每一點
+
+function iconOf(weather) {
+  if (weather.includes('雷')) return '⛈️';
+  if (weather.includes('雪')) return '❄️';
+  if (weather.includes('雨')) return '🌧️';
+  if (weather.includes('晴')) return weather.includes('雲') ? '⛅' : '☀️';
+  return '☁️';
+}
+
+// 某個時間的資料：取那個時間以前最近的一筆
+const at = (list, time) => (list.findLast((item) => item.time <= time) ?? list[0])?.value;
+
+// 這一天的逐時資料；今天從現在開始算 24 小時。資料不夠時回傳 null
+function hourPoints(hourly, date, isToday) {
+  if (!hourly) return null;
+  const begin = isToday ? Math.floor(Date.now() / HOUR) * HOUR : Date.parse(`${date}T00:00:00+08:00`);
+  const temps = hourly.temps.filter(({ time }) => time >= begin && time <= begin + 24 * HOUR);
+  if (temps.length < 8 || temps[0].time - begin > 3 * HOUR || temps.at(-1).time < begin + 21 * HOUR) return null;
+  return temps.map(({ time, value }) => ({
+    time,
+    temp: value,
+    weather: at(hourly.weather, time) ?? '',
+    rain: hourly.rains.find(({ start, end }) => time >= start && time < end)?.value,
+    humidity: at(hourly.humidity, time),
+    wind: at(hourly.wind, time)?.replace(/\D/g, ''),
+  }));
+}
+
+const todayText = () => taiwanTime(Date.now()).toISOString().slice(0, 10);
+
+function showDay(index) {
+  const { days, hourly } = forecasts[$('city').value];
+  const day = days[index];
+  const isToday = day.date === todayText();
+  const hours = hourPoints(hourly, day.date, isToday);
+  // 只有前幾天有逐時資料，後面的日子改畫一週最高、最低溫
+  view = { days, index, trend: !hours, points: hours ?? days.map((item) => ({ ...item, temp: item.max })) };
+  $('hint').textContent = hours ? '👆 在曲線上左右拖曳，看每個時間的天氣' : '這天還沒有逐時資料，顯示一週最高溫和最低溫';
+  $('days').replaceChildren(...days.map((item, i) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.setAttribute('aria-pressed', i === index);
+    const add = (tag, text) => button.append(Object.assign(document.createElement(tag), { textContent: text }));
+    add('b', item.date === todayText() ? '今天' : weekdayOf(item.date));
+    add('i', iconOf(item.weather));
+    add('span', `${item.max}° `);
+    add('span', `${item.min}°`);
+    add('small', item.rain === null ? '－' : `${item.rain}%`);
+    button.onclick = () => showDay(i);
+    return button;
+  }));
+  const noon = view.points.findIndex(({ time }) => time && taiwanTime(time).getUTCHours() === 12);
+  showPoint(view.trend ? index : isToday ? 0 : Math.max(noon, 0));
+}
+
+// 曲線上第 i 點的位置
+const pointX = (i) => {
+  const { points, trend } = view;
+  const ratio = trend ? i / (points.length - 1) : (points[i].time - points[0].time) / (points.at(-1).time - points[0].time);
+  return 18 + ratio * 324;
+};
+
+function showPoint(i) {
+  const { points, trend } = view;
+  const point = points[i];
+  view.selected = i;
+
+  // 上面的數字
+  $('icon').textContent = iconOf(point.weather);
+  $('temp').textContent = `${point.temp}°`;
+  const lines = [
+    point.rain != null && `降雨 ${point.rain}%`,
+    point.humidity && `濕度 ${point.humidity}%`,
+    point.wind && `風力 ${point.wind} 級`,
+    trend && point.feels && `體感 ${point.feels}`,
+  ].filter(Boolean);
+  $('details').replaceChildren(...lines.map((text) => Object.assign(document.createElement('div'), { textContent: text })));
+  const date = trend ? point.date : taiwanTime(point.time).toISOString().slice(0, 10);
+  const hour = trend ? '' : ` ${String(taiwanTime(point.time).getUTCHours()).padStart(2, '0')}:00`;
+  const label = `${Number(date.slice(5, 7))}/${Number(date.slice(8))} ${weekdayOf(date)}${hour}`;
+  $('when').replaceChildren(Object.assign(document.createElement('b'), { textContent: label }), point.weather);
+
+  // 曲線
+  const lows = trend ? points.map(({ min }) => min) : [];
+  const values = [...points.map(({ temp }) => temp), ...lows];
+  const low = Math.min(...values);
+  const range = Math.max(Math.max(...values) - low, 6);
+  const y = (value) => 108 - ((value - low) / range) * 66;
+  const path = (list) => list.reduce((d, value, n) => {
+    if (n === 0) return `M${pointX(0)},${y(value)}`;
+    const middle = (pointX(n - 1) + pointX(n)) / 2;
+    return `${d} C${middle},${y(list[n - 1])} ${middle},${y(value)} ${pointX(n)},${y(value)}`;
+  }, '');
+  const temps = path(points.map(({ temp }) => temp));
+  const labels = points.map((item, n) => {
+    if (trend) return `<text x="${pointX(n)}" y="150">${Number(item.date.slice(5, 7))}/${Number(item.date.slice(8))}</text>`;
+    if ((item.time - points[0].time) % (3 * HOUR)) return '';
+    return `<text x="${pointX(n)}" y="150">${taiwanTime(item.time).getUTCHours()}時</text><text x="${pointX(n)}" y="${y(item.temp) - 9}" fill="#E8EAED">${item.temp}°</text>`;
+  }).join('');
+  const x = pointX(i);
+  $('chart').innerHTML = `<g font-size="11" text-anchor="middle" fill="#9AA0A6">
+    ${trend ? `<path d="${path(lows)}" fill="none" stroke="#8AB4F8" stroke-width="2"/>` : `<path d="${temps} L342,132 L18,132 Z" fill="#FFCC00" fill-opacity=".25"/>`}
+    <path d="${temps}" fill="none" stroke="#FFCC00" stroke-width="2"/>${labels}
+    <line x1="${x}" x2="${x}" y1="14" y2="132" stroke="#E8EAED" stroke-dasharray="3 3"/>
+    <circle cx="${x}" cy="${y(point.temp)}" r="6" fill="#FFCC00" stroke="#202124" stroke-width="2"/></g>`;
+  $('chart').setAttribute('aria-valuetext', `${label} ${point.temp}°`);
+}
+
+function dragChart(event) {
+  if (!view || (event.type === 'pointermove' && !event.buttons)) return;
+  const box = $('chart').getBoundingClientRect();
+  const x = ((event.clientX - box.left) / box.width) * 360;
+  const distances = view.points.map((_, i) => Math.abs(pointX(i) - x));
+  const nearest = distances.indexOf(Math.min(...distances));
+  if (event.type === 'pointerdown') $('chart').setPointerCapture(event.pointerId);
+  if (nearest === view.selected) return;
+  if (view.trend) showDay(nearest);
+  else showPoint(nearest);
+}
+
+async function showCity() {
+  const city = $('city').value;
+  try { localStorage.setItem('weather-city', city); } catch {}
+  $('status').textContent = forecasts[city] ? '' : '天氣載入中…';
+  try {
+    if (!forecasts[city]) {
+      const res = await fetch(`/weather/${encodeURIComponent(city)}`);
+      if (!res.ok) throw new Error(await res.text());
+      forecasts[city] = await res.json();
+    }
+    if (city !== $('city').value) return; // 載入時又換了縣市
+    $('status').textContent = '';
+    showDay(0);
+  } catch (err) {
+    $('status').textContent = err.message;
+  }
+}
+
+async function showWeather(wantedCity) {
   fill($('city'), options.cities.map((city) => [city, city]));
   let saved = '臺北市';
   try { saved = localStorage.getItem('weather-city') ?? saved; } catch {}
-  if (options.cities.includes(saved)) $('city').value = saved;
-  // 今天顯示未來 24 小時曲線圖，其他天顯示當天預報
-  const days = nextDays(7).map(({ label, text }, i) => (i ? [label, ` ${text} `] : ['今天（未來 24 小時）', '']));
-  fill($('day'), [...days, ['未來一週', '一週']]);
+  $('city').value = [wantedCity, saved].find((city) => options.cities.includes(city)) ?? options.cities[0];
+  await showCity();
 }
 
+// 把目前看的縣市和日期傳到聊天室，機器人會回覆卡片
 async function askWeather() {
-  try { localStorage.setItem('weather-city', $('city').value); } catch {}
-  await send(`${$('city').value}${$('day').value}天氣`, $('askWeather'));
+  if (!view) return;
+  const { date } = view.days[view.index];
+  const day = date === todayText() ? '' : ` ${Number(date.slice(5, 7))}/${Number(date.slice(8))} `;
+  await send(`${$('city').value}${day}天氣`, $('askWeather'));
 }
 
 // ===== 發票對獎 =====
@@ -241,7 +409,8 @@ async function start() {
   options = await res.json();
   // 用 LIFF 打開時，網址的參數會放在 liff.state 裡
   const params = new URLSearchParams(location.search);
-  const wanted = params.get('type') ?? new URLSearchParams((params.get('liff.state') ?? '').split('?')[1]).get('type');
+  const query = params.has('type') ? params : new URLSearchParams((params.get('liff.state') ?? '').split('?')[1]);
+  const wanted = query.get('type');
   await startLiff(); // 可能會重新載入網頁，所以要在顯示表單之前
   $('status').textContent = '';
   if (wanted === 'invoice') {
@@ -253,8 +422,8 @@ async function start() {
   }
   if (wanted === 'weather') {
     document.body.className = 'weather';
-    showWeather();
     $('weather').hidden = false;
+    await showWeather(query.get('city'));
     return;
   }
   if (!options.stations) throw new Error('車次查詢還沒設定完成，請稍後再試。');
@@ -273,6 +442,13 @@ $('date').onchange = fillTimes;
 $('swap').onclick = () => { if (options) { const { from, to } = choice(); apply({ from: to, to: from }); } };
 $('search').onclick = search;
 $('askWeather').onclick = askWeather;
+$('city').onchange = showCity;
+$('chart').onpointerdown = dragChart;
+$('chart').onpointermove = dragChart;
+$('chart').onkeydown = ({ key }) => {
+  const next = view && view.selected + ({ ArrowLeft: -1, ArrowRight: 1 }[key] ?? 0);
+  if (view?.points[next] && next !== view.selected) view.trend ? showDay(next) : showPoint(next);
+};
 $('number').oninput = readNumber;
 $('check').onclick = checkInvoices;
 for (const input of document.querySelectorAll('[name=digits]')) input.onchange = () => { $('number').value = ''; showNumbers(); $('number').focus(); };
