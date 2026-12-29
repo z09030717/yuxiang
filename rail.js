@@ -4,7 +4,7 @@ import { CITIES } from './weather.js';
 const TOKEN_URL = 'https://tdx.transportdata.tw/auth/realms/TDXConnect/protocol/openid-connect/token';
 const API_URL = 'https://tdx.transportdata.tw/api/basic';
 const MINUTE = 60 * 1000;
-const TIMETABLE_CACHE = 30 * MINUTE;
+const TIMETABLE_CACHE = 2 * 60 * MINUTE; // TDX 免費會員每分鐘只能查 5 次，同路線同日期 2 小時內不重查
 const STATION_CACHE = 24 * 60 * MINUTE;
 const SHOW = 6; // 一次列出幾班車
 

@@ -28,7 +28,7 @@ export const RAIL_HELP =
   "🚄 台鐵高鐵時刻\n點下面的表單選車站，或直接打字：\n・台北到台中\n・高鐵 板橋到左營 18:00\n・台鐵 台北到花蓮 明天早上\n・台中到台南 1/2 下午3點\n\n沒寫時間就從現在開始找，沒寫高鐵或台鐵就兩種都查。";
 export const RAIL_HELP_KEYWORDS = ["怎麼查車次"];
 export const RAIL_NOT_READY = "🚧 車次查詢還沒設定完成（缺少 TDX 金鑰），請先使用其他功能。";
-export const RAIL_ERROR = "🚧 目前無法取得車次資料，請稍後再試一次。";
+export const RAIL_ERROR = "🚧 目前無法取得車次資料，可能是查詢太頻繁，請過一分鐘再試一次。";
 
 // 切換到「發票對獎」時的說明
 export const INVOICE_HELP =
