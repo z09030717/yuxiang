@@ -427,11 +427,11 @@ async function checkInvoices() {
   await send(numbers.join(' '), $('check'));
 }
 
-// 最新兩期的中獎號碼，左右各一期，末三碼用黃色標出來
+// 最新兩期的中獎號碼，左邊是上一期、右邊是最新一期，末三碼用黃色標出來
 async function showPeriods() {
   const res = await fetch('/invoices');
   if (!res.ok) throw new Error(await res.text());
-  $('periods').replaceChildren(...(await res.json()).map(({ name, deadline, open, special, grand, first }) => {
+  $('periods').replaceChildren(...(await res.json()).reverse().map(({ name, deadline, open, special, grand, first }) => {
     const box = document.createElement('section');
     const add = (tag, text) => box.appendChild(Object.assign(document.createElement(tag), { textContent: text }));
     add('h2', name);
