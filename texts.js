@@ -224,11 +224,11 @@ export const AI_MENU = [
     page: "?type=movie",
   },
   {
-    icon: "ph:eraser-fill",
+    icon: "ph:keyboard-fill",
     color: "#6FE3C4",
-    label: "清除記憶",
-    text: "清除記憶",
-  },
+    label: "輸入問題",
+    keyboard: true,
+  }, // 打開鍵盤
 ];
 
 // 抓不到天氣資料時的回覆

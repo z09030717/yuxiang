@@ -41,7 +41,7 @@ const MENUS = [
   menuOf(INVOICE, 'richmenu-invoice.jpg', INVOICE_MENU),
   // AI 問答：上面多一條輸入框，點了會打開鍵盤
   {
-    ...menuOf(AI, 'richmenu-ai.jpg', [{ ...AI_INPUT, keyboard: true }, ...AI_MENU]),
+    ...menuOf(AI, 'richmenu-ai.jpg', [{ ...AI_INPUT, keyboard: true, bar: true }, ...AI_MENU]),
     areas: [{ x: 0, y: 236, width: WIDTH, height: 214 }, ...split(AI_MENU.length, 450, 393)],
     small: true,
   },
@@ -77,8 +77,8 @@ async function buildHtml({ mode, height, items, areas, small }) {
     `<div class="tab ${TABS[i].mode === mode ? 'on' : ''}" style="${place(area)}"><span>${TABS[i].label}</span></div>`,
   );
   const size = small ? 'small' : items.length === 2 ? 'large' : '';
-  const cells = await Promise.all(items.map(async ({ icon, label, note, keyboard, color = '#FFFFFF' }, i) =>
-    `<div class="${keyboard ? 'input' : `cell ${size}`} ${areas[i].x > 0 ? 'line' : ''}" style="${place(areas[i])};--color:${color}">${await iconHtml(icon, color)}<b>${escapeHtml(label)}</b>${note ? `<small>${escapeHtml(note)}</small>` : ''}</div>`,
+  const cells = await Promise.all(items.map(async ({ icon, label, note, bar, color = '#FFFFFF' }, i) =>
+    `<div class="${bar ? 'input' : `cell ${size}`} ${areas[i].x > 0 ? 'line' : ''}" style="${place(areas[i])};--color:${color}">${await iconHtml(icon, color)}<b>${escapeHtml(label)}</b>${note ? `<small>${escapeHtml(note)}</small>` : ''}</div>`,
   ));
   return `<!doctype html><meta charset="utf-8"><style>
     * { box-sizing: border-box; margin: 0; }
