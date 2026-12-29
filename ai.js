@@ -145,7 +145,7 @@ async function answerQuestion(userId, history, message) {
     try {
       const results = await searchWeb(userId, first.query);
       if (results.length > 0) {
-        const { text } = await ask(withSearchResults(message, results), { thinkingLevel: 'medium' });
+        const { text } = await ask(withSearchResults(message, results), { thinkingLevel: 'low' });
         return { text, sources: sourceList(results) };
       }
     } catch (err) {
