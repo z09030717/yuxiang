@@ -7,8 +7,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { LineBotClient } from '@line/bot-sdk';
+import { ART, artSvg, PLAIN } from './art.js';
 import { AI, INVOICE, menuAlias, MENU_NAMES, RAIL, WEATHER } from './mode.js';
-import { spaceSvg } from './space.js';
 import { AI_INPUT, AI_MENU, AI_MENU_BAR, INVOICE_MENU, LIFF_ID, MENU, MENU_BAR } from './texts.js';
 
 const WIDTH = 2500;
@@ -23,10 +23,10 @@ const split = (count, y, height) =>
 
 // 分頁：點了會直接切換選單，不會在聊天室送出文字
 const TABS = [
-  { mode: WEATHER, icon: '🌤️', label: '查天氣' },
-  { mode: RAIL, icon: '🚄', label: '台鐵高鐵' },
-  { mode: INVOICE, icon: '🧾', label: '發票' },
-  { mode: AI, icon: '🤖', label: 'AI 問答' },
+  { mode: WEATHER, label: '查天氣' },
+  { mode: RAIL, label: '台鐵高鐵' },
+  { mode: INVOICE, label: '發票' },
+  { mode: AI, label: 'AI 問答' },
 ];
 
 // 每張選單：上面是四個功能的分頁，下面是一排按鈕（areas 是每一格的位置與大小）
@@ -36,8 +36,8 @@ const MENUS = [
   menuOf(WEATHER, 'richmenu.jpg', MENU),
   // 台鐵高鐵：點下去會打開選站視窗 public/rail.html
   menuOf(RAIL, 'richmenu-rail.jpg', [
-    { icon: '🚆', label: '查台鐵', note: '選車站、時間', page: '?type=tra' },
-    { icon: '🚄', label: '查高鐵', note: '選車站、時間', page: '?type=thsr' },
+    { icon: 'art:tra', label: '查台鐵', note: '選車站、時間', page: '?type=tra' },
+    { icon: 'art:thsr', label: '查高鐵', note: '選車站、時間', page: '?type=thsr' },
   ]),
   menuOf(INVOICE, 'richmenu-invoice.jpg', INVOICE_MENU),
   // AI 問答：上面多一條輸入框，點了會打開鍵盤
@@ -48,59 +48,68 @@ const MENUS = [
   },
 ];
 
-// 四張選單共用的配色；星空和星球的顏色在 space.js。button 最後的數字越小，按鈕越透明
-const COLORS = { dark: '#17181A', button: 'rgba(8, 12, 28, 0.36)', text: '#FFFFFF', muted: '#E3E7F0', accent: '#FFCC00' };
+// 分頁列的配色；每一格的底色和圖案在 art.js
+const COLORS = { ink: '#1D1B19', paper: '#FFFFFF', muted: '#CFCBC2' };
 
 const escapeHtml = (text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
 
-// icon 可以是表情符號，或 Iconify 圖示名稱（例如 solar:add-circle-outline）
+// icon 可以是 art.js 裡的圖案（例如 art:sun）、表情符號，或 Iconify 圖示名稱（例如 solar:add-circle-outline）
 async function iconHtml(icon, color) {
   const match = /^([a-z0-9-]+):([a-z0-9-]+)$/.exec(icon);
-  if (!match) return `<i>${escapeHtml(icon)}</i>`;
+  if (!match) return `<i class="plain">${escapeHtml(icon)}</i>`;
+  if (match[1] === 'art') {
+    if (!ART[match[2]]) throw new Error(`art.js 裡沒有這個圖案：${match[2]}`);
+    return `<i>${artSvg(match[2])}</i>`;
+  }
   const url = `https://api.iconify.design/${match[1]}/${match[2]}.svg?color=${encodeURIComponent(color)}`;
   const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
   if (!res.ok) throw new Error(`找不到圖示：${icon}`);
   const svg = Buffer.from(await res.arrayBuffer()).toString('base64');
-  return `<i><img src="data:image/svg+xml;base64,${svg}"></i>`;
+  return `<i class="plain"><img src="data:image/svg+xml;base64,${svg}"></i>`;
+}
+
+// 兩格之間像票券的撕線：上下各一個半圓缺口，中間一排圓點
+function tearLine({ x, y, height }) {
+  const dots = Array.from({ length: Math.floor((height - 100) / 40) }, (_, i) => `<circle cx="${x}" cy="${y + 70 + i * 40}" r="8"/>`);
+  return `<path d="M${x - 34} ${y}a34 34 0 0 0 68 0z"/>${dots.join('')}<circle cx="${x}" cy="${y + height}" r="34"/>`;
 }
 
 async function buildHtml({ mode, height, items, areas, small }) {
-  const icons = await Promise.all(items.map(({ icon }) => iconHtml(icon, COLORS.text)));
-  const box = ({ x, y, width, height: h }, kind, content) =>
-    `<div class="cell" style="left:${x}px;top:${y}px;width:${width}px;height:${h}px"><div class="${kind}">${content}</div></div>`;
+  const place = ({ x, y, width, height: h }) => `left:${x}px;top:${y}px;width:${width}px;height:${h}px`;
   const tabs = split(TABS.length, 0, TAB_HEIGHT).map((area, i) =>
-    box(area, `tab ${TABS[i].mode === mode ? 'on' : ''}`, `<i>${TABS[i].icon}</i><b>${TABS[i].label}</b>`),
+    `<div class="tab ${TABS[i].mode === mode ? 'on' : ''}" style="${place(area)}">${TABS[i].label}</div>`,
   );
-  const cells = items.map(({ label, note, keyboard }, i) =>
-    box(
-      areas[i],
-      keyboard ? 'input' : `button ${small ? 'small' : items.length === 2 ? 'large' : ''}`,
-      `${icons[i]}<b>${escapeHtml(label)}</b>${note ? `<small>${escapeHtml(note)}</small>` : ''}`,
-    ),
-  );
+  const size = small ? 'small' : items.length === 2 ? 'large' : '';
+  const cells = await Promise.all(items.map(async ({ icon, label, note, keyboard }, i) => {
+    if (keyboard) return `<div class="input" style="${place(areas[i])}"><span></span>${escapeHtml(label)}</div>`;
+    const { back, text } = ART[icon.replace('art:', '')] ?? PLAIN[i % PLAIN.length];
+    return `<div class="cell ${size}" style="${place(areas[i])};background:${back};color:${text}">${await iconHtml(icon, text)}<b>${escapeHtml(label)}</b>${note ? `<small>${escapeHtml(note)}</small>` : ''}</div>`;
+  }));
+  const tears = areas.filter(({ x }) => x > 0).map(tearLine).join('');
   return `<!doctype html><meta charset="utf-8"><style>
     * { box-sizing: border-box; margin: 0; }
-    body { width: ${WIDTH}px; height: ${height}px; position: relative; overflow: hidden;
-      font-family: "Microsoft JhengHei", sans-serif; }
-    .cell { position: absolute; padding: 20px; }
-    .cell > div { width: 100%; height: 100%; display: flex; flex-direction: column;
-      align-items: center; justify-content: center; border-radius: 48px; white-space: nowrap; }
-    i { font-style: normal; font-family: "Segoe UI Emoji"; line-height: 1.2; }
-    i img { display: block; width: 1em; height: 1em; margin: 0.1em 0; }
-    b { font-weight: 700; }
-    .tab { flex-direction: row !important; gap: 20px; background: ${COLORS.button}; color: ${COLORS.muted}; }
-    .tab i { font-size: 92px; } .tab b { font-size: 92px; }
-    .on { background: ${COLORS.accent}; color: ${COLORS.dark}; }
-    .button { background: ${COLORS.button}; color: ${COLORS.text}; border: 4px solid rgba(255, 255, 255, 0.28);
-      text-shadow: 0 4px 18px rgba(0, 0, 0, 0.9); }
-    .button i { font-size: 200px; } .button b { font-size: 104px; margin-top: 30px; }
-    .button small { font-size: 68px; margin-top: 12px; color: ${COLORS.muted}; }
-    .large b { font-size: 130px; margin-top: 10px; }
-    .small i { font-size: 140px; } .small b { font-size: 96px; margin-top: 10px; }
-    .input { flex-direction: row !important; justify-content: flex-start !important; gap: 36px; padding: 0 60px;
-      background: rgba(255, 255, 255, 0.94); color: #5A5F6B; }
-    .input i { font-size: 96px; } .input b { font-size: 92px; font-weight: 400; }
-  </style>${spaceSvg(mode, WIDTH, height)}${tabs.join('')}${cells.join('')}`;
+    body { width: ${WIDTH}px; height: ${height}px; position: relative; overflow: hidden; background: ${COLORS.ink};
+      font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+    body > * { position: absolute; }
+    .tab { display: flex; align-items: center; justify-content: center; font-size: 92px; font-weight: 700; color: ${COLORS.muted}; }
+    .on { background: ${COLORS.paper}; color: ${COLORS.ink}; }
+    .cell { overflow: hidden; padding: 44px 60px; white-space: nowrap; }
+    .cell b { position: relative; display: block; font: 900 128px/1.25 "Noto Serif TC", "Microsoft JhengHei", serif; }
+    .cell small { position: relative; display: block; margin-top: 10px; font-size: 64px; font-weight: 500; }
+    .cell i { position: absolute; right: 0; bottom: -30px; width: 400px; height: 400px; font-style: normal; }
+    .cell svg { display: block; width: 100%; height: 100%; font-family: "Noto Serif TC", serif; font-weight: 900; }
+    .cell .plain { display: flex; align-items: flex-end; justify-content: flex-end; bottom: 40px; right: 50px; font: 220px/1.1 "Segoe UI Emoji"; }
+    .cell .plain img { width: 1em; height: 1em; }
+    .large b { font-size: 156px; }
+    .large i { right: 0; bottom: -30px; width: 440px; height: 440px; }
+    .small { padding: 26px 44px; }
+    .small b { font-size: 104px; }
+    .small i { right: 12px; bottom: -24px; width: 230px; height: 230px; }
+    .small .plain { bottom: 24px; right: 40px; font-size: 140px; }
+    .input { display: flex; align-items: center; gap: 28px; padding: 0 60px; background: ${COLORS.paper}; color: #6A665F; font-size: 92px; border-bottom: 14px solid ${COLORS.ink}; }
+    .input span { width: 10px; height: 104px; background: #C8322B; }
+    .tears { left: 0; top: 0; fill: ${COLORS.ink}; }
+  </style>${tabs.join('')}${cells.join('')}<svg class="tears" width="${WIDTH}" height="${height}">${tears}</svg>`;
 }
 
 async function renderImage(menu) {
