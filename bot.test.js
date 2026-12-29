@@ -9,7 +9,7 @@ import { commentType, videoMessage, weatherIcon } from './messages.js';
 import { chartPng, chartSvg } from './chart.js';
 import { createReply } from './bot.js';
 import { checkNumber, claimable, parseInvoice } from './invoice.js';
-import { listStations, parseStations, parseWhen } from './rail.js';
+import { downloadStations, parseStations, parseWhen } from './rail.js';
 import { toPlainText } from './ai.js';
 import { AI, setMode } from './mode.js';
 import { AI_BUSY, AI_HELP, CARE, CHATS, INVOICE_HELP, RAIL_HELP, RAIL_NOT_READY, WEATHER_ONLY } from './texts.js';
@@ -401,7 +401,7 @@ test('火車分頁：同時查高鐵和台鐵，停駛與已開走的不列出',
   process.env.TDX_CLIENT_SECRET = 'secret';
   const zh = (Zh_tw) => ({ Zh_tw });
   const tra = (TrainNo, depart, arrive, SuspendedFlag = 0) => ({
-    TrainInfo: { TrainNo, TrainTypeName: zh('自強(3000)'), EndingStationName: zh('潮州'), SuspendedFlag },
+    TrainInfo: { TrainNo, TrainTypeName: zh('自強(3000)'), TrainTypeCode: '3', Direction: 1, SuspendedFlag },
     StopTimes: [
       { StationID: '1000', DepartureTime: depart, ArrivalTime: depart, SuspendedFlag: 0 },
       { StationID: '4400', DepartureTime: arrive, ArrivalTime: arrive, SuspendedFlag: 0 },
@@ -412,6 +412,12 @@ test('火車分頁：同時查高鐵和台鐵，停駛與已開走的不列出',
     calls.push(String(url));
     if (url.includes('/token')) return Response.json({ access_token: 'T', expires_in: 86400 });
     assert.equal(options.headers.Authorization, 'Bearer T');
+    const fare = (Price, CabinClass = 1, FareClass = 1) => ({ TicketType: 1, FareClass, CabinClass, Price });
+    if (url.includes('THSR/ODFare')) return Response.json([{ Fares: [fare(745, 1, 9), fare(1490), fare(1445, 3)] }]);
+    if (url.includes('TRA/ODFare')) {
+      if (url.includes('/7000')) return new Response('', { status: 429 });
+      return Response.json({ ODFares: [{ TrainType: 3, Direction: 0, Fares: [fare(9999)] }, { TrainType: 3, Direction: 1, Fares: [fare(421, 1, 3), fare(843)] }] });
+    }
     if (url.includes('THSR/Station')) return Response.json([{ StationID: '1000', StationName: zh('台北') }, { StationID: '1070', StationName: zh('左營') }]);
     if (url.includes('TRA/Station')) {
       return Response.json({ Stations: [['4400', '高雄', '807高雄市三民區'], ['4350', '左營(舊城)', '813高雄市左營區'], ['4340', '新左營', '813高雄市左營區'], ['1000', '臺北', '100台北市中正區'], ['7000', '花蓮', '970花蓮縣花蓮市']].map(([StationID, name, StationAddress]) => ({ StationID, StationName: zh(name), StationAddress })) });
@@ -424,22 +430,24 @@ test('火車分頁：同時查高鐵和台鐵，停駛與已開走的不列出',
   try {
     const reply = await ask('明天 台北到高雄 18:00');
     const [thsr, traCard] = reply.contents.contents.map((bubble) => JSON.stringify(bubble));
-    assert.match(thsr, /高鐵 臺北 → 左營.*18:26 → 20:00.*1小時34分/);
-    assert.match(traCard, /台鐵 臺北 → 高雄.*23:30 → 00:40.*1小時10分/);
+    assert.match(thsr, /高鐵 臺北 → 左營.*18:26→20:00.*1:34.*\$1490.*自由座 \$1445/);
+    assert.match(traCard, /台鐵 臺北 → 高雄.*自強 9.*23:30→00:40.*1:10.*\$843/);
     assert.doesNotMatch(traCard, /17:00|19:00/);
     assert.ok(calls.some((url) => /THSR\/DailyTimetable\/OD\/1000\/to\/1070\/\d{4}-\d\d-\d\d\?/.test(url)));
     assert.equal((await ask('明天 高鐵 台北到高雄')).contents.contents.length, 1);
+    assert.equal(reply.quickReply, undefined);
+    // 票價查不到時仍然顯示卡片
     assert.equal((await ask('台北到花蓮')).contents.contents.length, 1);
     assert.match((await ask('高鐵 台北到花蓮')).text, /查不到/);
     assert.equal((await ask('台北')).text, RAIL_HELP);
     // 選站網頁：依縣市排列；選「左營(舊城)」要查到舊城站，不是新左營
-    const stations = await listStations('tra');
+    const stations = await downloadStations('tra');
     assert.deepEqual(stations.map(({ city }) => city), ['臺北市', '高雄市', '高雄市', '高雄市', '花蓮縣']);
     assert.equal(stations.find(({ name }) => name === '左營(舊城)').text, '舊城');
     await ask('台鐵 臺北到舊城 08:00');
-    assert.match(calls.at(-1), /OD\/1000\/to\/4350/);
+    assert.ok(calls.some((url) => /Timetable\/OD\/1000\/to\/4350/.test(url)));
     await ask('台鐵 臺北到左營');
-    assert.match(calls.at(-1), /OD\/1000\/to\/4340/);
+    assert.ok(calls.some((url) => /Timetable\/OD\/1000\/to\/4340/.test(url)));
     assert.equal(calls.filter((url) => url.includes('/token')).length, 1);
   } finally {
     delete process.env.TDX_CLIENT_ID;

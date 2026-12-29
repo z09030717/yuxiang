@@ -9,6 +9,7 @@
     "dev": "node --watch --env-file-if-exists=.env index.js",
     "test": "node --test",
     "weather": "node --env-file-if-exists=.env cli.js",
+    "stations": "node --env-file-if-exists=.env stations.js",
     "menu": "node --env-file-if-exists=.env richmenu.js",
     "menu:preview": "node richmenu.js --preview"
   },

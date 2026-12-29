@@ -1,11 +1,13 @@
-// 負責：用交通部 TDX 查台鐵和高鐵時刻表（表定時刻，不含誤點）
+// 負責：用交通部 TDX 查台鐵和高鐵時刻表和票價（表定時刻，不含誤點）
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { CITIES } from './weather.js';
 
 const TOKEN_URL = 'https://tdx.transportdata.tw/auth/realms/TDXConnect/protocol/openid-connect/token';
 const API_URL = 'https://tdx.transportdata.tw/api/basic';
 const MINUTE = 60 * 1000;
 const TIMETABLE_CACHE = 2 * 60 * MINUTE; // TDX 免費會員每分鐘只能查 5 次，同路線同日期 2 小時內不重查
-const STATION_CACHE = 24 * 60 * MINUTE;
+const FARE_CACHE = 24 * 60 * MINUTE;
 const SHOW = 6; // 一次列出幾班車
 
 // 大家習慣的講法 → 實際站名
@@ -64,34 +66,30 @@ async function callTdx(path, cacheMs) {
   return data;
 }
 
-async function fetchStations(system) {
-  const path = system === 'thsr' ? '/v2/Rail/THSR/Station' : '/v3/Rail/TRA/Station';
-  const data = await callTdx(path, STATION_CACHE);
-  return data.Stations ?? data;
-}
+// 車站清單存在 stations.json，格式是 { tra: [{ id, city, name, text }], thsr: [...] }
+// 車站很少變動，存成檔案可以省下 TDX 的查詢次數；有新車站時執行 npm run stations 更新
+export const STATIONS_FILE = join(import.meta.dirname, 'stations.json');
+export const STATIONS = JSON.parse(readFileSync(STATIONS_FILE, 'utf8'));
 
-// 回傳 { 站名: 站代碼 }
-async function getStations(system) {
-  const stations = await fetchStations(system);
-  return Object.fromEntries(
-    stations.map((station) => [stationKey(station.StationName.Zh_tw), station.StationID]),
-  );
-}
-
-// 選站網頁用的車站清單，依縣市由北到南排列；text 是送到聊天室的站名
-export async function listStations(system) {
+// 從 TDX 下載車站清單，依縣市由北到南排列；name 是顯示的站名，text 是查詢時使用的站名
+export async function downloadStations(system) {
   const { alias } = SYSTEMS[system];
-  const stations = (await fetchStations(system)).map((station) => {
+  const data = await callTdx(system === 'thsr' ? '/v2/Rail/THSR/Station' : '/v3/Rail/TRA/Station', 0);
+  const stations = (data.Stations ?? data).map((station) => {
     const name = normalize(station.StationName.Zh_tw);
     const key = stationKey(name);
-    // 「左營」會被當成新左營，所以真正的左營站要送出別名「舊城」
+    // 「左營」會被當成新左營，所以真正的左營站要用別名「舊城」
     const text = alias[key] ? Object.keys(alias).find((word) => alias[word] === key) : key;
     const place = normalize(`${station.LocationCity ?? ''} ${station.StationAddress ?? ''}`);
-    return { city: CITIES.find((city) => place.includes(city)) ?? '其他', name, text };
+    return { id: station.StationID, city: CITIES.find((city) => place.includes(city)) ?? '其他', name, text };
   });
   const order = [...CITIES, '其他'];
   return stations.sort((a, b) => order.indexOf(a.city) - order.indexOf(b.city));
 }
+
+// 回傳 { 站名: 站代碼 }
+const stationIds = (system) =>
+  Object.fromEntries(STATIONS[system].map(({ name, id }) => [stationKey(name), id]));
 
 const DIGITS = { 十二: 12, 十一: 11, 十: 10, 兩: 2, 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
 const pad = (number) => String(number).padStart(2, '0');
@@ -140,8 +138,7 @@ export function parseTrains(system, data, from, to) {
     system === 'thsr'
       ? data.map((train) => ({
           no: train.DailyTrainInfo.TrainNo,
-          type: '車次',
-          towards: train.DailyTrainInfo.EndingStationName.Zh_tw,
+          type: '高鐵',
           depart: train.OriginStopTime.DepartureTime,
           arrive: train.DestinationStopTime.ArrivalTime,
         }))
@@ -153,7 +150,7 @@ export function parseTrains(system, data, from, to) {
           return {
             no: info.TrainNo,
             type: info.TrainTypeName.Zh_tw.replace(/\(.*$/, ''),
-            towards: info.EndingStationName.Zh_tw,
+            fareKey: `${info.TrainTypeCode}-${info.Direction}`, // 台鐵票價依車種和方向計算
             depart: start.DepartureTime,
             arrive: end.ArrivalTime,
           };
@@ -163,15 +160,41 @@ export function parseTrains(system, data, from, to) {
     .sort((a, b) => a.depart.localeCompare(b.depart));
 }
 
+// 全票票價：高鐵回傳 { standard, free }，台鐵回傳 { '車種-方向': 價格 }
+export function parseFares(system, data) {
+  const price = (fares, cabin) =>
+    fares?.find((fare) => fare.TicketType === 1 && fare.FareClass === 1 && fare.CabinClass === cabin)?.Price ?? null;
+  if (system === 'thsr') return { standard: price(data[0]?.Fares, 1), free: price(data[0]?.Fares, 3) };
+  return Object.fromEntries(
+    (data.ODFares ?? []).map((fare) => [`${fare.TrainType}-${fare.Direction}`, price(fare.Fares, 1)]),
+  );
+}
+
+// 查不到票價時，還是要能顯示車次
+async function getFares(system, from, to) {
+  const base = system === 'thsr' ? '/v2/Rail/THSR/ODFare' : '/v3/Rail/TRA/ODFare';
+  try {
+    return parseFares(system, await callTdx(`${base}/${from}/to/${to}`, FARE_CACHE));
+  } catch (err) {
+    console.error('查詢票價失敗：', err.message);
+    return {};
+  }
+}
+
 async function searchSystem(system, stations, [from, to], { date, time }) {
   const { name, alias } = SYSTEMS[system];
   const start = alias[from] ?? from;
   const end = alias[to] ?? to;
   if (!stations[start] || !stations[end] || start === end) return null; // 這兩站之間沒有這種車
   const base = system === 'thsr' ? '/v2/Rail/THSR/DailyTimetable' : '/v3/Rail/TRA/DailyTrainTimetable';
-  const data = await callTdx(`${base}/OD/${stations[start]}/to/${stations[end]}/${date}`, TIMETABLE_CACHE);
-  const trains = parseTrains(system, data, stations[start], stations[end]).filter(({ depart }) => depart >= time);
-  return { system, name, from: start, to: end, trains: trains.slice(0, SHOW), hasMore: trains.length > SHOW };
+  const [data, fares] = await Promise.all([
+    callTdx(`${base}/OD/${stations[start]}/to/${stations[end]}/${date}`, TIMETABLE_CACHE),
+    getFares(system, stations[start], stations[end]),
+  ]);
+  const trains = parseTrains(system, data, stations[start], stations[end])
+    .filter(({ depart }) => depart >= time)
+    .map((train) => ({ ...train, price: (system === 'thsr' ? fares.standard : fares[train.fareKey]) ?? null }));
+  return { system, name, from: start, to: end, freeSeat: fares.free ?? null, trains: trains.slice(0, SHOW), hasMore: trains.length > SHOW };
 }
 
 // 回傳 { from, to, date, time, results }；看不出起訖站時回傳 null
@@ -180,9 +203,8 @@ export async function searchTrains(text) {
   const wanted = Object.keys(SYSTEMS).filter((system) => SYSTEMS[system].words.test(input));
   const systems = wanted.length ? wanted : Object.keys(SYSTEMS);
 
-  const [thsr, tra] = await Promise.all([getStations('thsr'), getStations('tra')]);
-  const stations = { thsr, tra };
-  const names = Object.keys({ ...thsr, ...tra, ...SYSTEMS.thsr.alias, ...SYSTEMS.tra.alias });
+  const stations = { thsr: stationIds('thsr'), tra: stationIds('tra') };
+  const names = Object.keys({ ...stations.thsr, ...stations.tra, ...SYSTEMS.thsr.alias, ...SYSTEMS.tra.alias });
   const pair = parseStations(input, names);
   if (pair.length < 2 || pair[0] === pair[1]) return null;
 

@@ -4,7 +4,7 @@ import express from 'express';
 import { LineBotClient, middleware, SignatureValidationFailed, JSONParseError } from '@line/bot-sdk';
 import { createReply } from './bot.js';
 import { chartPng } from './chart.js';
-import { hasRailKey, listStations } from './rail.js';
+import { hasRailKey, STATIONS } from './rail.js';
 import { LIFF_ID, RAIL_ERROR, RAIL_NOT_READY } from './texts.js';
 import { CITIES, getHourly } from './weather.js';
 
@@ -46,14 +46,10 @@ let basicId; // 官方帳號的 ID（@ 開頭），用來回到聊天室
 app.get('/rail/options', async (req, res) => {
   if (!hasRailKey()) return res.status(503).type('text').send(RAIL_NOT_READY);
   try {
-    const [tra, thsr] = await Promise.all([
-      listStations('tra'),
-      listStations('thsr'),
-      (async () => (basicId ??= (await client.getBotInfo()).basicId))(),
-    ]);
-    res.json({ liffId: LIFF_ID, basicId, stations: { tra, thsr } });
+    basicId ??= (await client.getBotInfo()).basicId;
+    res.json({ liffId: LIFF_ID, basicId, stations: STATIONS });
   } catch (err) {
-    console.error('車站清單失敗：', err.message);
+    console.error('選站網頁失敗：', err.message);
     res.status(503).type('text').send(RAIL_ERROR);
   }
 });

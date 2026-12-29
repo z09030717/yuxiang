@@ -303,51 +303,68 @@ export function weekMessage({ city, days }) {
 // 「2026-12-30」→「12/30」
 const monthDay = (date) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
 
-function duration(minutes) {
-  const hours = Math.floor(minutes / 60);
-  return hours ? `${hours}小時${minutes % 60}分` : `${minutes}分`;
-}
+// 107 分鐘 → 1:47
+const duration = (minutes) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
 
-function trainRow({ no, type, towards, depart, arrive, minutes }) {
+// 一班車一行：車次、時間、車程、票價
+function trainRow(texts, style = {}, cellStyles = []) {
+  const flex = [19, 20, 8, 10];
   return {
     type: 'box',
-    layout: 'vertical',
-    contents: [
-      {
-        type: 'box',
-        layout: 'horizontal',
-        contents: [
-          { type: 'text', text: `${depart} → ${arrive}`, size: 'md', weight: 'bold', color: '#222222', flex: 3 },
-          { type: 'text', text: duration(minutes), size: 'sm', color: '#444444', align: 'end', flex: 2 },
-        ],
-      },
-      { type: 'text', text: `${type} ${no}・往${towards}`, size: 'xs', color: '#666666', wrap: true },
-    ],
+    layout: 'horizontal',
+    spacing: 'sm',
+    paddingAll: '8px',
+    cornerRadius: 'sm',
+    ...style,
+    contents: texts.map((text, i) => ({
+      type: 'text',
+      text,
+      size: 'sm',
+      color: '#333333',
+      flex: flex[i],
+      align: i < 2 ? 'start' : 'end',
+      gravity: 'center',
+      adjustMode: 'shrink-to-fit',
+      ...cellStyles[i],
+    })),
   };
 }
 
-function railBubble({ system, name, from, to, trains, hasMore }, { date, time }) {
+function railBubble({ system, name, from, to, trains, hasMore, freeSeat }, { date, time }) {
   const last = trains.at(-1);
+  const color = system === 'thsr' ? '#B8480E' : '#1F4E8C';
+  const headings = Array(4).fill({ size: 'xs', color: '#777777' });
   const contents = trains.length
-    ? trains.map(trainRow)
-    : [{ type: 'text', text: '這個時間以後沒有班次了，可以點下面的「隔天」再查。', size: 'sm', color: '#444444', wrap: true }];
-  const note = { type: 'text', text: '表定時刻，不含誤點｜資料來源：交通部 TDX', size: 'xxs', color: '#666666', align: 'end', wrap: true };
+    ? [
+        trainRow(['車次', '時間', '車程', '全票'], { paddingAll: '4px', paddingStart: '8px', paddingEnd: '8px' }, headings),
+        ...trains.map(({ type, no, depart, arrive, minutes, price }, i) =>
+          trainRow(
+            [`${type} ${no}`, `${depart}→${arrive}`, duration(minutes), price === null ? '－' : `$${price}`],
+            i % 2 ? {} : { backgroundColor: '#F3F6FA' },
+            [{}, { weight: 'bold', color: '#111111' }, { color: '#666666' }, { weight: 'bold', color }],
+          ),
+        ),
+      ]
+    : [{ type: 'text', text: '這個時間以後沒有班次了，請改查隔天。', size: 'sm', color: '#444444', wrap: true, margin: 'md' }];
+  const seats = system === 'thsr' ? `票價為標準座${freeSeat ? `，自由座 $${freeSeat}` : ''}｜` : '';
+  const note = { type: 'text', text: `${seats}不含誤點｜資料：交通部 TDX`, size: 'xxs', color: '#777777', align: 'center', wrap: true };
   // 從最後一班的下一分鐘開始找
   const next = last && new Date(Date.parse(`${date}T${last.depart}:00Z`) + 60_000).toISOString().slice(11, 16);
   const later = { type: 'message', label: '更晚的班次', text: `${name} ${from}到${to} ${monthDay(date)} ${next}` };
   return {
     type: 'bubble',
-    size: 'mega',
+    size: 'giga', // LINE 最寬的卡片
     header: {
       type: 'box',
-      layout: 'vertical',
-      backgroundColor: system === 'thsr' ? '#B8480E' : '#1F4E8C',
+      layout: 'horizontal',
+      backgroundColor: color,
+      paddingAll: '14px',
       contents: [
-        { type: 'text', text: `${name} ${from} → ${to}`, color: '#FFFFFF', size: 'lg', weight: 'bold', wrap: true },
-        { type: 'text', text: `${monthDay(date)} ${time} 以後`, color: '#FFFFFF', size: 'sm' },
+        { type: 'text', text: `${name} ${from} → ${to}`, color: '#FFFFFF', size: 'md', weight: 'bold', flex: 3, adjustMode: 'shrink-to-fit' },
+        { type: 'text', text: `${monthDay(date)} ${time} 後`, color: '#FFFFFF', size: 'sm', align: 'end', gravity: 'center', flex: 2 },
       ],
     },
-    body: { type: 'box', layout: 'vertical', spacing: 'md', contents },
+    body: { type: 'box', layout: 'vertical', paddingAll: '8px', contents },
     footer: {
       type: 'box',
       layout: 'vertical',
@@ -365,17 +382,11 @@ export function railMessage({ from, to, date, time, results }) {
   if (results.length === 0) {
     return plainMessage(`查不到「${from}到${to}」可以直達的車種，請確認站名，或拿掉「高鐵」「台鐵」再查一次。`);
   }
-  const nextDay = new Date(Date.parse(date) + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const buttons = [
-    { label: '🔁 回程', text: `${to}到${from} ${monthDay(date)}` },
-    { label: '📅 隔天', text: `${from}到${to} ${monthDay(nextDay)}` },
-  ];
   const firsts = results.map(({ name, trains }) => `${name} ${trains[0]?.depart ?? '沒有班次'}`);
   return {
     type: 'flex',
     altText: `${from}到${to}：${firsts.join('、')}`,
     contents: { type: 'carousel', contents: results.map((result) => railBubble(result, { date, time })) },
-    quickReply: buildQuickReply(buttons),
   };
 }
 
