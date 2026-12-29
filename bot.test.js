@@ -185,9 +185,16 @@ test('卡片台詞依天氣決定', () => {
   assert.equal(type('多雲', '10', '20', '26'), 'normal');
 });
 
-test('聊天關鍵字會回覆對應台詞', async () => {
-  const thanks = CHATS.find((chat) => chat.keywords.includes('謝謝'));
-  assert.ok(thanks.replies.includes((await createReply(say('謝謝你'))).text));
+test('聊天關鍵字會回覆對應台詞，台詞空白時用基本回覆', async () => {
+  const chat = { keywords: ['測試台詞'], replies: ['收到'] };
+  CHATS.unshift(chat);
+  try {
+    assert.equal((await createReply(say('測試台詞'))).text, '收到');
+    chat.replies = [];
+    assert.equal((await createReply(say('測試台詞'))).text, WEATHER_ONLY);
+  } finally {
+    CHATS.shift();
+  }
 });
 
 test('影片與封面圖都存在時才產生影片訊息', () => {
@@ -263,7 +270,7 @@ test('查天氣與 AI 問答互不相通', async () => {
   // AI 問答：縣市和台詞關鍵字都交給 AI，也看不到剛才查的天氣
   assert.equal((await createReply(sayAs('H', 'AI 問答'))).text, AI_HELP);
   assert.equal((await createReply(sayAs('H', '屏東'))).text, '回答');
-  assert.equal((await createReply(sayAs('H', '偷人'))).text, '回答');
+  assert.equal((await createReply(sayAs('H', '看熊熊'))).text, '回答');
   assert.deepEqual(asked.map((contents) => contents.length), [1, 3]);
   await createReply(sayAs('H', '清除記憶'));
   await createReply(sayAs('H', '你好'));

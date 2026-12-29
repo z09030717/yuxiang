@@ -43,9 +43,11 @@ export function chatMessage(text) {
   const input = text.toLowerCase();
   const chat = CHATS.find(({ keywords }) => keywords.some((word) => input.includes(word)));
   if (!chat) return null;
+  // 台詞留空白時只傳影片；連影片都沒有就回傳 null
+  const line = pick(chat.replies);
+  const reply = line ? textMessage(line) : null;
   const video = chat.video ? videoMessage(chat.video) : null;
-  const reply = textMessage(pick(chat.replies));
-  return video ? [reply, video] : reply;
+  return reply && video ? [reply, video] : reply ?? video;
 }
 
 // 依照天氣狀況決定卡片下方那句話的種類
@@ -169,6 +171,7 @@ export function weatherMessage({ city, days: allDays }, hourly, start) {
           ],
         };
     const isHourly = isNow || hoursOfDay(hourly, day.date);
+    const comment = pick(COMMENTS[commentType({ ...day, rain: day.rain ?? 0 })]); // 留空白就不顯示
     const query = isNow ? `v=${version}` : `day=${day.date}&v=${version}`;
     return {
       type: 'bubble',
@@ -195,9 +198,7 @@ export function weatherMessage({ city, days: allDays }, hourly, start) {
         contents: [
           smallText(isHourly ? '黃線：氣溫　藍字：降雨機率' : '黃線：最高溫　藍線：最低溫', { size: 'xxs', align: 'center' }),
           weekStrip(days, day, today),
-          smallText(pick(COMMENTS[commentType({ ...day, rain: day.rain ?? 0 })]), {
-            size: 'sm', color: '#FDD663', align: 'center', wrap: true, margin: 'lg',
-          }),
+          ...(comment ? [smallText(comment, { size: 'sm', color: '#FDD663', align: 'center', wrap: true, margin: 'lg' })] : []),
           smallText('左右滑看其他天，點卡片看每小時｜中央氣象署', { size: 'xxs', align: 'center', color: '#9AA0A6', margin: 'md' }),
         ],
       },
