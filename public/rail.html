@@ -45,18 +45,20 @@
   #askWeather { padding: 10px; background: rgb(10 14 26 / .6); color: #FFF; }
   .three { grid-template-columns: repeat(3, 1fr); }
   #note { font-size: 13px; text-align: center; color: #DADCE0; }
-  #genres { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
-  #genres button { padding: 4px 12px; font-size: 14px; background: rgb(255 255 255 / .14); color: #FFF; }
+  /* 分類只有一排，左右拉動；負的 margin 讓按鈕可以滑到畫面邊緣 */
+  #genres { display: flex; gap: 6px; min-width: 0; margin: 0 -14px; padding: 0 14px; overflow-x: auto; scrollbar-width: none; }
+  #genres::-webkit-scrollbar { display: none; }
+  #genres button { flex: none; padding: 4px 12px; font-size: 14px; background: rgb(255 255 255 / .14); color: #FFF; }
   #genres button[aria-pressed="true"] { background: #FFCC00; color: #17181A; }
   #movies i, #credit { display: block; font-style: normal; font-size: 12px; color: #BDC1C6; }
   #credit { text-align: center; }
   #movies { padding: 0; list-style: none; border-radius: 14px; background: rgb(10 14 26 / .72); overflow: hidden; }
   #movies li + li { border-top: 1px solid rgb(255 255 255 / .12); }
-  #movies a, #movies summary { display: flex; align-items: center; gap: 10px; padding: 9px 12px; color: inherit; text-decoration: none; }
+  #movies summary, #movies .row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; }
   #movies summary { cursor: pointer; list-style: none; }
   #movies summary::-webkit-details-marker { display: none; }
-  #movies summary small::after { content: "▾"; }
-  #movies [open] summary small::after { content: "▴"; }
+  #movies summary small div:last-child::after { content: " ▾"; color: #FFCC00; }
+  #movies [open] summary small div:last-child::after { content: " ▴"; }
   #movies details p { padding: 0 14px 12px 48px; font-size: 14px; line-height: 1.6; color: #E8EAED; }
   #movies details p + p { font-size: 13px; color: #BDC1C6; }
   #movies b { flex: none; width: 26px; font-size: 20px; text-align: center; color: #FFCC00; }
@@ -123,7 +125,7 @@
   <div id="genres" role="group" aria-label="分類"></div>
   <p id="note"></p>
   <ol id="movies"></ol>
-  <p id="credit" hidden>片名與分類來自 TMDB。This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+  <p id="credit" hidden>片名、分類與簡介來自 TMDB。This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
 </main>
 <p id="status" role="status">載入中…</p>
 <script>
@@ -417,7 +419,7 @@ async function checkInvoices() {
   await send(numbers.join(' '), $('check'));
 }
 
-// ===== 電影排行：上面三個分頁和下面的分類都是當場切換，點 Netflix 的片名會打開 Netflix，點電影院的片名會往下展開介紹 =====
+// ===== 電影排行：上面三個分頁和下面的分類都是當場切換，有中文簡介的片點了會往下展開 =====
 let charts; // 伺服器給的 { netflix: { week, films, shows }, cinema: { until, films } 或 null }
 const shortDate = (date) => `${Number(date.slice(5, 7))}/${Number(date.slice(8))}`;
 const moneyText = (money) => (money >= 1e8 ? `${(money / 1e8).toFixed(2)} 億` : `${Math.round(money / 1e4).toLocaleString()} 萬`);
@@ -432,12 +434,14 @@ function showGenres(films) {
   if (!names.includes(genre)) genre = '';
   $('credit').hidden = names.length === 0;
   $('genres').hidden = names.length === 0;
+  const position = $('genres').scrollLeft; // 重畫按鈕後，留在原本拉到的位置
   $('genres').replaceChildren(...['', ...names].map((name) => {
     const button = Object.assign(document.createElement('button'), { type: 'button', textContent: name ? `${name} ${counts[name]}` : '全部' });
     button.setAttribute('aria-pressed', name === genre);
     button.onclick = () => { genre = name; showChart(); };
     return button;
   }));
+  $('genres').scrollLeft = position;
 }
 
 function showChart() {
@@ -457,33 +461,33 @@ function showChart() {
   const list = kind === 'cinema'
     ? cinema.films.map(({ title, date, money, genres, overview, country, company, theaters, tickets }, i) => ({
       rank: i + 1, title, genres, lines: [moneyText(money), `${shortDate(date)} 上映`],
-      about: [
-        overview || '目前沒有中文劇情簡介。',
+      about: overview && [
+        overview,
         [genres?.join('、'), country, theaters && `${theaters} 家戲院上映`, tickets && `${tickets.toLocaleString()} 人次`, company && `發行：${company}`].filter(Boolean).join('｜'),
       ],
     }))
-    : netflix[kind].map(({ rank, title, name, genres, season, weeks }) => ({
+    : netflix[kind].map(({ rank, title, name, genres, overview, season, weeks }) => ({
       rank, genres, title: [name || title, season].filter(Boolean).join(' '), original: name && name !== title ? title : '', lines: [weeks === 1 ? '新進榜' : `進榜 ${weeks} 週`],
-      url: `https://www.netflix.com/search?q=${encodeURIComponent(title)}`,
+      about: overview && [overview, genres.join('、')],
     }));
   const shown = list.filter(({ genres }) => !genre || genres?.includes(genre));
-  $('movies').append(...shown.map(({ rank, title, original, lines, url, about }) => {
+  $('movies').append(...shown.map(({ rank, title, original, lines, about }) => {
     const add = (parent, tag, text) => parent.appendChild(Object.assign(document.createElement(tag), { textContent: text ?? '' }));
     const item = document.createElement('li');
-    let link;
+    let row;
     if (about) {
       const details = add(item, 'details');
       details.name = 'about'; // 同一個 name 一次只會展開一部
-      link = add(details, 'summary');
-      for (const text of about) add(details, 'p', text);
+      row = add(details, 'summary');
+      for (const text of about.filter(Boolean)) add(details, 'p', text);
     } else {
-      link = add(item, 'a');
-      Object.assign(link, { href: url, target: '_blank', rel: 'noopener' });
+      row = add(item, 'div'); // 沒有簡介，只顯示文字
+      row.className = 'row';
     }
-    add(link, 'b', rank);
-    const middle = add(link, 'span', title);
+    add(row, 'b', rank);
+    const middle = add(row, 'span', title);
     if (original) add(middle, 'i', original);
-    const side = add(link, 'small');
+    const side = add(row, 'small');
     for (const line of lines) add(side, 'div', line);
     return item;
   }));
@@ -561,7 +565,7 @@ $('chart').onkeydown = ({ key }) => {
   const next = view && view.selected + ({ ArrowLeft: -1, ArrowRight: 1 }[key] ?? 0);
   if (view?.points[next] && next !== view.selected) view.trend ? showDay(next) : showPoint(next);
 };
-for (const input of document.querySelectorAll('[name=chart]')) input.onchange = showChart;
+for (const input of document.querySelectorAll('[name=chart]')) input.onchange = () => { $('genres').scrollLeft = 0; showChart(); };
 $('number').oninput = readNumber;
 $('check').onclick = checkInvoices;
 for (const input of document.querySelectorAll('[name=digits]')) input.onchange = () => { $('number').value = ''; showNumbers(); $('number').focus(); };
