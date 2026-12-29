@@ -15,24 +15,40 @@ const HEIGHT = 1686;
 const IMAGE = join(import.meta.dirname, 'richmenu.png');
 
 // 每一格的位置與大小（像素），順序和 MENU 相同
-const BOTTOM_X = [0, 417, 833, 1250, 1667, 2083, 2500];
+// 最下面一排會依照格數自動平均分配寬度
+const BOTTOM_COUNT = MENU.length - 3;
+const bottomX = (i) => Math.round((WIDTH * i) / BOTTOM_COUNT);
 const AREAS = [
   { x: 0, y: 0, width: 1640, height: 1086 },
   { x: 1640, y: 0, width: 860, height: 543 },
   { x: 1640, y: 543, width: 860, height: 543 },
-  ...BOTTOM_X.slice(0, 6).map((x, i) => ({
-    x, y: 1086, width: BOTTOM_X[i + 1] - x, height: 600,
+  ...MENU.slice(3).map((_, i) => ({
+    x: bottomX(i), y: 1086, width: bottomX(i + 1) - bottomX(i), height: 600,
   })),
 ];
 
 const escapeHtml = (text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
 
-function buildHtml() {
-  const cells = MENU.map(({ icon, label, note }, i) => {
+// icon 可以是表情符號，或 Iconify 圖示名稱（例如 solar:add-circle-outline）
+async function iconHtml(icon, color) {
+  const match = /^([a-z0-9-]+):([a-z0-9-]+)$/.exec(icon);
+  if (!match) return `<i>${escapeHtml(icon)}</i>`;
+  const url = `https://api.iconify.design/${match[1]}/${match[2]}.svg?color=${encodeURIComponent(color)}`;
+  const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+  if (!res.ok) throw new Error(`找不到圖示：${icon}`);
+  const svg = Buffer.from(await res.arrayBuffer()).toString('base64');
+  return `<i><img src="data:image/svg+xml;base64,${svg}"></i>`;
+}
+
+async function buildHtml() {
+  const icons = await Promise.all(
+    MENU.map(({ icon }, i) => iconHtml(icon, i === 0 ? '#FFE9C2' : i < 3 ? '#3A1410' : '#A3182B')),
+  );
+  const cells = MENU.map(({ label, note }, i) => {
     const { x, y, width, height } = AREAS[i];
     const kind = i === 0 ? 'big' : i < 3 ? `side side${i}` : 'city';
     return `<div class="cell" style="left:${x}px;top:${y}px;width:${width}px;height:${height}px">
-      <div class="${kind}"><i>${escapeHtml(icon)}</i><b>${escapeHtml(label)}</b>${
+      <div class="${kind}">${icons[i]}<b>${escapeHtml(label)}</b>${
         note ? `<small>${escapeHtml(note)}</small>` : ''
       }</div></div>`;
   }).join('');
@@ -44,6 +60,7 @@ function buildHtml() {
     .cell > div { width: 100%; height: 100%; display: flex; flex-direction: column;
       align-items: center; justify-content: center; border-radius: 48px; white-space: nowrap; }
     i { font-style: normal; font-family: "Segoe UI Emoji"; line-height: 1.2; }
+    i img { display: block; width: 1em; height: 1em; margin: 0.1em 0; }
     b { font-weight: 700; }
     .big { background: #A3182B; color: #FFE9C2; border: 14px solid #E0A83C; }
     .big i { font-size: 420px; } .big b { font-size: 200px; }
@@ -52,12 +69,12 @@ function buildHtml() {
     .side i { font-size: 200px; } .side b { font-size: 112px; }
     .side1 { background: #FFD166; } .side2 { background: #BFE3DD; }
     .city i { font-size: 210px; }
-    .city b { margin-top: 28px; width: 330px; padding: 14px 0; text-align: center;
+    .city b { margin-top: 28px; width: 100%; max-width: 330px; padding: 14px 0; text-align: center;
       font-size: 104px; color: #FFF6EC; background: #A3182B; border-radius: 40px; }
   </style>${cells}`;
 }
 
-function renderImage() {
+async function renderImage() {
   const browser = [
     'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
     'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
@@ -68,7 +85,7 @@ function renderImage() {
   const folder = mkdtempSync(join(tmpdir(), 'richmenu-'));
   try {
     const page = join(folder, 'menu.html');
-    writeFileSync(page, buildHtml());
+    writeFileSync(page, await buildHtml());
     execFileSync(browser, [
       '--headless', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1',
       `--user-data-dir=${join(folder, 'profile')}`, `--window-size=${WIDTH},${HEIGHT}`,
@@ -116,8 +133,8 @@ async function applyMenu(png) {
 }
 
 try {
-  if (MENU.length !== AREAS.length) throw new Error(`MENU 必須剛好有 ${AREAS.length} 格`);
-  const png = renderImage();
+  if (MENU.length < 7 || MENU.length > 11) throw new Error(`MENU 要有 7～11 格，現在是 ${MENU.length} 格`);
+  const png = await renderImage();
   console.log('圖片已產生：richmenu.png');
   if (!process.argv.includes('--preview')) {
     if (!process.env.LINE_CHANNEL_ACCESS_TOKEN) throw new Error('請先在 .env 填入 LINE_CHANNEL_ACCESS_TOKEN');
