@@ -46,7 +46,14 @@ export async function searchWeb(userId, query) {
       Authorization: `Bearer ${process.env.TAVILY_API_KEY}`,
     },
     signal: AbortSignal.timeout(8_000),
-    body: JSON.stringify({ query, search_depth: 'basic', max_results: 8, exclude_domains: EXCLUDE_DOMAINS }),
+    body: JSON.stringify({
+      query,
+      search_depth: 'basic',
+      max_results: 8,
+      exclude_domains: EXCLUDE_DOMAINS,
+      // 問今天的新聞時，只找最近一天的臺灣網站
+      ...(/(今天|今日).*新聞/.test(query) && { time_range: 'day', country: 'taiwan' }),
+    }),
   });
   if (!res.ok) throw new Error(`Tavily 回應錯誤：${res.status}`);
 

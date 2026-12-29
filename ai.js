@@ -6,6 +6,7 @@ import { PERSONA } from './texts.js';
 const MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 const API_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 const TIMEOUT_MS = 20_000; // 每次呼叫 Gemini 最多等多久
+const HEDGE_MS = 2_500; // 等超過這麼久就同時問備用模型
 const TOTAL_MS = 50_000; // 整則回覆的時間上限（LINE 的回覆期限約 1 分鐘）
 const DAILY_LIMIT = 100; // 每個人每天最多聊幾句，避免免費額度被用完
 const MAX_INPUT = 500; // 太長的訊息只取前面這些字
@@ -95,20 +96,39 @@ async function callGemini(model, contents, { tools, thinkingLevel, timeout }) {
   return { query, text };
 }
 
-// 依序嘗試每個模型，最後再重試一次第一個（忙線通常很快恢復），全部失敗才丟出錯誤
-async function askGemini(contents, deadline, options) {
-  let lastError = new Error('AI 回覆逾時');
-  for (const model of [...MODELS, MODELS[0]]) {
-    const timeout = Math.min(TIMEOUT_MS, deadline - Date.now());
-    if (timeout < 1000) break;
-    try {
-      return await callGemini(model, contents, { ...options, timeout });
-    } catch (err) {
-      lastError = err;
-      console.error(`AI 聊天失敗（${model}）：`, err.message);
-    }
-  }
-  throw lastError;
+// 先問第一個模型；失敗，或等了 HEDGE_MS 還沒好，就同時問下一個，誰先成功就用誰
+// 最後會再試一次第一個模型（忙線通常很快恢復），全部失敗才丟出錯誤
+function askGemini(contents, deadline, options) {
+  const queue = [...MODELS, MODELS[0]];
+  return new Promise((resolve, reject) => {
+    let running = 0;
+    let done = false;
+    let timer;
+    const next = () => {
+      clearTimeout(timer);
+      const timeout = Math.min(TIMEOUT_MS, deadline - Date.now());
+      if (done || queue.length === 0 || timeout < 1000) return false;
+      const model = queue.shift();
+      running += 1;
+      // 只因為慢而加問時，最多同時問兩個，避免浪費額度
+      if (running < 2) timer = setTimeout(next, HEDGE_MS);
+      callGemini(model, contents, { ...options, timeout }).then(
+        (answer) => {
+          done = true;
+          clearTimeout(timer);
+          resolve(answer);
+        },
+        (err) => {
+          running -= 1;
+          if (done) return;
+          console.error(`AI 問答失敗（${model}）：`, err.message);
+          if (!next() && running === 0) reject(err);
+        },
+      );
+      return true;
+    };
+    if (!next()) reject(new Error('AI 回覆逾時'));
+  });
 }
 
 function withSearchResults(message, results) {
@@ -133,6 +153,28 @@ function sourceList(results) {
 // 需要最新資料卻沒查到時，加在回答最前面
 const NO_RESULT_NOTICE = '⚠️ 這次沒有查到最新資料，以下是 AI 憑記憶的回答，可能過時或有誤。\n\n';
 
+// 句子裡有這些字，一定需要最新資料，直接搜尋，省下讓 AI 判斷的時間
+const SEARCH_WORDS =
+  /薪水|薪資|月薪|年薪|行情|股價|股市|台股|美股|大盤|匯率|油價|金價|房價|票價|新聞|選舉|當選|敗選|民調|比分|上映/;
+// 接續前面對話的問法，單看這句話搜尋不到東西，要交給 AI 判斷
+const FOLLOW_UP = /^(那|他|她|它|這|所以|然後|還有|剛剛|剛才|你)|詳細|多說|舉例|解釋|什麼意思|呢[?？]?$/;
+
+function directQuery(message) {
+  if (message.length > 60 || !SEARCH_WORDS.test(message) || FOLLOW_UP.test(message)) return null;
+  // 只問「今日新聞」「今天有什麼新聞」，沒有指定主題
+  if (/^(台灣|臺灣)?(今天|今日|最新)?(台灣|臺灣)?的?(有)?(什麼|甚麼|哪些)?(重大|重要)?的?新聞(嗎|呢)?[?？]?$/.test(message.trim())) {
+    return '台灣 今日新聞 頭條';
+  }
+  if (/20\d\d/.test(message)) return message;
+  const [year, month, day] = new Date()
+    .toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' })
+    .split('-')
+    .map(Number);
+  if (/今天|今日/.test(message)) return `${message} ${year}年${month}月${day}日`;
+  if (/股|大盤|行情|匯率|油價|金價|新聞|上映|最近|最新/.test(message)) return `${message} ${year}年${month}月`;
+  return `${message} ${year}`;
+}
+
 async function answerQuestion(userId, history, message) {
   const deadline = Date.now() + TOTAL_MS;
   const ask = (text, options) =>
@@ -140,10 +182,14 @@ async function answerQuestion(userId, history, message) {
 
   let notice = '';
   if (canSearch(userId)) {
-    const first = await ask(message, { tools: [SEARCH_TOOL], thinkingLevel: 'low' });
-    if (!first.query) return { text: first.text };
+    let query = directQuery(message);
+    if (!query) {
+      const first = await ask(message, { tools: [SEARCH_TOOL], thinkingLevel: 'low' });
+      if (!first.query) return { text: first.text };
+      query = first.query;
+    }
     try {
-      const results = await searchWeb(userId, first.query);
+      const results = await searchWeb(userId, query);
       if (results.length > 0) {
         const { text } = await ask(withSearchResults(message, results), { thinkingLevel: 'low' });
         return { text, sources: sourceList(results) };

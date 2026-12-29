@@ -150,11 +150,12 @@ test('需要最新資料時會上網搜尋並附上來源，閒聊不搜尋', as
     });
   });
   await Promise.all([setMode('E', AI), setMode('F', AI)]);
-  const { text } = await createReply(sayAs('E', '前端薪水多少'));
+  const { text } = await createReply(sayAs('E', '前端薪水多少')); // 有「薪水」就直接搜尋
   assert.match(text, /約 4 萬[\s\S]*參考資料[\s\S]*https:\/\/example\.com\/a/);
   assert.equal((await createReply(sayAs('E', '好累'))).text, '乖');
-  await createReply(sayAs('F', '薪水')); // 同樣的搜尋使用快取
-  assert.deepEqual(calls, ['decide', 'search', 'answer', 'decide', 'decide', 'answer']);
+  await createReply(sayAs('F', '前端薪水多少')); // 同樣的搜尋使用快取
+  await createReply(sayAs('E', '那後端的薪水呢')); // 接續前面的問題，由 AI 決定搜尋什麼
+  assert.deepEqual(calls, ['search', 'answer', 'decide', 'answer', 'decide', 'search', 'answer']);
 });
 
 test('查天氣與 AI 問答互不相通', async () => {
@@ -195,6 +196,19 @@ test('搜尋失敗時改用一般回答', async () => {
   });
   await setMode('G', AI);
   assert.match((await createReply(sayAs('G', '股價'))).text, /沒有查到最新資料[\s\S]*憑記憶回答/);
+});
+
+test('第一個模型太慢時改用先回答的備用模型', async () => {
+  process.env.GEMINI_API_KEY = 'test';
+  const models = [];
+  mock.method(globalThis, 'fetch', (url) => {
+    models.push(url);
+    return models.length === 1 ? new Promise((resolve) => setTimeout(resolve, 4000, aiReply('慢'))) : Promise.resolve(aiReply('快'));
+  });
+  await setMode('K', AI);
+  assert.equal((await createReply(sayAs('K', '在嗎'))).text, '快');
+  assert.equal(models.length, 2);
+  assert.notEqual(models[0], models[1]);
 });
 
 test('AI 回覆的 Markdown 會轉成 LINE 看得懂的純文字', () => {
