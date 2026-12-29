@@ -304,6 +304,57 @@ export function railMessage({ from, to, date, time, results }) {
   };
 }
 
+// ===== 今日新聞 =====
+// 一則一列：標題和一句話摘要，點了會打開中央社的原文
+export function newsMessage({ news, time }) {
+  const [date, clock] = new Date(time + 8 * 60 * 60 * 1000).toISOString().split('T'); // 臺灣時間
+  const rows = news.map(({ title, url, summary }, i) => ({
+    type: 'box',
+    layout: 'horizontal',
+    spacing: 'md',
+    paddingTop: '10px',
+    paddingBottom: '10px',
+    action: { type: 'uri', label: '看原文', uri: url },
+    contents: [
+      { type: 'text', text: `${i + 1}`, size: 'lg', weight: 'bold', color: '#FFCC00', flex: 0 },
+      {
+        type: 'box',
+        layout: 'vertical',
+        contents: [
+          { type: 'text', text: title, size: 'md', weight: 'bold', color: '#FFFFFF', wrap: true },
+          ...(summary ? [smallText(summary, { size: 'sm', wrap: true, margin: 'xs' })] : []),
+        ],
+      },
+    ],
+  }));
+  return {
+    type: 'flex',
+    altText: `今日重大新聞：${news[0].title}`.slice(0, 400),
+    contents: {
+      type: 'bubble',
+      size: 'giga',
+      body: {
+        type: 'box',
+        layout: 'vertical',
+        backgroundColor: DARK,
+        paddingAll: '14px',
+        contents: [
+          {
+            type: 'box',
+            layout: 'horizontal',
+            contents: [
+              { type: 'text', text: '今日重大新聞', size: 'lg', weight: 'bold', color: '#FFFFFF' },
+              smallText(`${monthDay(date)} ${clock.slice(0, 5)}`, { align: 'end', gravity: 'center' }),
+            ],
+          },
+          ...rows.flatMap((row) => [{ type: 'separator', color: '#3C4043', margin: 'sm' }, row]),
+          smallText('點標題看原文｜新聞：中央社，摘要：AI 整理', { size: 'xxs', align: 'center', color: '#9AA0A6' }),
+        ],
+      },
+    },
+  };
+}
+
 // ===== 發票對獎 =====
 const claimText = ({ deadline }) => `${Number(deadline.slice(0, 4)) - 1911}/${monthDay(deadline)} 前可領獎`;
 

@@ -11,6 +11,7 @@ import { createReply } from './bot.js';
 import { checkNumber, claimable, parseInvoice } from './invoice.js';
 import { downloadStations, parseStations, parseWhen } from './rail.js';
 import { netflixIsOld, parseCinema, parseNetflix } from './movies.js';
+import { parseFeed } from './news.js';
 import { toPlainText } from './ai.js';
 import { AI, INVOICE, menuAlias, RAIL, setMode, WEATHER } from './mode.js';
 import { AI_BUSY, AI_HELP, CARE, CHATS, INVOICE_HELP, RAIL_HELP, RAIL_NOT_READY, WEATHER_ONLY } from './texts.js';
@@ -316,6 +317,28 @@ test('票房排行：只算最近上映的電影，依累計票房排序', () =>
   ] });
   assert.equal(until, '2026-12-27');
   assert.deepEqual(films.map(({ title }) => title), ['大片', '小片']);
+});
+
+test('今日新聞：抓中央社、由 AI 挑選，標題用原文，同時間共用結果', async () => {
+  process.env.GEMINI_API_KEY = 'test';
+  const item = (title, id, hours = 1) => `<item><title>${title}</title><link>https://www.cna.com.tw/news/${id}.aspx</link><pubDate>${new Date(Date.now() - hours * 36e5).toUTCString()}</pubDate><description><![CDATA[（中央社記者某某新北29日電）內容${id}]]></description></item>`;
+  let asked = 0;
+  mock.method(globalThis, 'fetch', async (url, options) => {
+    if (String(url).includes('rsscna/social')) return new Response(item('潑飲料　A &amp; B', 1) + item('昨天的舊聞', 2, 30));
+    if (String(url).includes('rsscna')) return new Response(item('潑飲料　A &amp; B', 1));
+    if (String(url).includes('news.google')) return new Response('壞掉', { status: 500 });
+    asked += 1;
+    assert.doesNotMatch(JSON.parse(options.body).contents[0].parts[0].text, /舊聞|中央社記者/);
+    return aiReply('[{"id":0,"summary":"店員被潑飲料"},{"id":0,"summary":"重複"},{"id":99,"summary":"不存在"}]');
+  });
+  await Promise.all([setMode('N', AI), setMode('O', AI)]);
+  const card = JSON.stringify(await createReply(sayAs('N', '今日新聞')));
+  assert.match(card, /潑飲料 A & B/);
+  assert.match(card, /店員被潑飲料/);
+  assert.doesNotMatch(card, /重複|不存在/);
+  await createReply(sayAs('O', '今日新聞'));
+  assert.equal(asked, 1);
+  assert.equal(parseFeed('<html>').length, 0);
 });
 
 test('搜尋失敗時改用一般回答', async () => {

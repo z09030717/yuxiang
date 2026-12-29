@@ -65,18 +65,18 @@ const SEARCH_TOOL = {
   ],
 };
 
-async function callGemini(model, contents, { tools, thinkingLevel, timeout }) {
+async function callGemini(model, contents, { tools, thinkingLevel, timeout, system, schema }) {
   const today = new Date().toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei', dateStyle: 'full' });
   const res = await fetch(`${API_URL}/${model}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
     signal: AbortSignal.timeout(timeout),
     body: JSON.stringify({
-      systemInstruction: { parts: [{ text: `${PERSONA}\n今天是${today}。${tools ? SEARCH_RULE : ''}` }] },
+      systemInstruction: { parts: [{ text: `${system ?? PERSONA}\n今天是${today}。${tools ? SEARCH_RULE : ''}` }] },
       contents,
       ...(tools && { tools }),
       // 思考也會用到 token，所以上限要大一點
-      generationConfig: { maxOutputTokens: 5000, thinkingConfig: { thinkingLevel } },
+      generationConfig: { maxOutputTokens: 5000, thinkingConfig: { thinkingLevel }, ...(schema && { responseMimeType: 'application/json', responseSchema: schema }) },
       safetySettings: [
         { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
         { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
@@ -91,7 +91,8 @@ async function callGemini(model, contents, { tools, thinkingLevel, timeout }) {
   const data = await res.json();
   const parts = data.candidates?.[0]?.content?.parts ?? [];
   const query = parts.find((part) => part.functionCall?.name === 'web_search')?.functionCall.args?.query;
-  const text = toPlainText(parts.map((part) => (part.thought ? '' : (part.text ?? ''))).join(''));
+  const answer = parts.map((part) => (part.thought ? '' : (part.text ?? ''))).join('');
+  const text = schema ? answer : toPlainText(answer);
   if (!query && !text) throw new Error('Gemini 沒有回覆內容（可能被安全機制擋下）');
   return { query, text };
 }
@@ -129,6 +130,14 @@ function askGemini(contents, deadline, options) {
     };
     if (!next()) reject(new Error('AI 回覆逾時'));
   });
+}
+
+// 請 AI 照 system 的規則處理資料，並用 schema 規定的格式（JSON）回答
+export async function askJson(system, text, schema) {
+  if (!process.env.GEMINI_API_KEY) throw new Error('沒有設定 GEMINI_API_KEY');
+  const contents = [{ role: 'user', parts: [{ text }] }];
+  const answer = await askGemini(contents, Date.now() + 30_000, { system, schema, thinkingLevel: 'low' });
+  return JSON.parse(answer.text);
 }
 
 function withSearchResults(message, results) {
@@ -209,7 +218,7 @@ export function forget(userId) {
 }
 
 // 記住一問一答，讓下一句話可以接著問
-function remember(userId, message, reply) {
+export function remember(userId, message, reply) {
   const user = getUser(userId);
   user.history.push(
     { role: 'user', parts: [{ text: message.slice(0, MAX_INPUT) }] },

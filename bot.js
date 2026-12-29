@@ -1,8 +1,9 @@
 // 負責：依照收到的事件決定要回覆什麼
 // 一對一聊天分成四個互不相通的功能：查天氣（預設）、台鐵高鐵、發票對獎和 AI 問答；群組裡只能查天氣
-import { chatWithAI, forget } from './ai.js';
+import { chatWithAI, forget, remember } from './ai.js';
 import { checkNumber, getInvoices } from './invoice.js';
 import { AI, getMode, INVOICE, modeOfAlias, RAIL, setMode, WEATHER } from './mode.js';
+import { getNews } from './news.js';
 import { hasRailKey, searchTrains } from './rail.js';
 import {
   AI_HELP,
@@ -18,6 +19,7 @@ import {
   INVOICE_NUMBERS_KEYWORDS,
   INVOICE_PRIZE_KEYWORDS,
   INVOICE_PRIZES,
+  NEWS_KEYWORDS,
   RAIL_ERROR,
   RAIL_HELP,
   RAIL_HELP_KEYWORDS,
@@ -34,6 +36,7 @@ import {
   helpMessage,
   invoiceNumbersText,
   invoiceResultText,
+  newsMessage,
   railMessage,
   textMessage,
   weatherMessage,
@@ -111,6 +114,16 @@ async function replyInAiMode(userId, text) {
   if (isCommand(text, FORGET_KEYWORDS)) {
     forget(userId);
     return textMessage(FORGET_DONE);
+  }
+  if (isCommand(text, NEWS_KEYWORDS)) {
+    try {
+      const today = await getNews();
+      // 記住這幾則，對方才能接著問「第 2 則詳細說明」
+      remember(userId, text, today.news.map(({ title, summary }, i) => `${i + 1}. ${title}：${summary}`).join('\n'));
+      return newsMessage(today);
+    } catch (err) {
+      console.error('今日新聞失敗，改用上網搜尋：', err.message);
+    }
   }
   const answer = await chatWithAI(userId, text);
   if (answer) return textMessage(answer);
