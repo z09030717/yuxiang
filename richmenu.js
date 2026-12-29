@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { LineBotClient } from '@line/bot-sdk';
 import { AI, INVOICE, menuAlias, MENU_NAMES, RAIL, WEATHER } from './mode.js';
 import { spaceSvg } from './space.js';
-import { AI_MENU, AI_MENU_BAR, INVOICE_MENU, LIFF_ID, MENU, MENU_BAR } from './texts.js';
+import { AI_INPUT, AI_MENU, AI_MENU_BAR, INVOICE_MENU, LIFF_ID, MENU, MENU_BAR } from './texts.js';
 
 const WIDTH = 2500;
 const TAB_HEIGHT = 236;
@@ -40,7 +40,12 @@ const MENUS = [
     { icon: '🚄', label: '查高鐵', note: '選車站、時間', page: '?type=thsr' },
   ]),
   menuOf(INVOICE, 'richmenu-invoice.jpg', INVOICE_MENU),
-  menuOf(AI, 'richmenu-ai.jpg', AI_MENU),
+  // AI 問答：上面多一條輸入框，點了會打開鍵盤
+  {
+    ...menuOf(AI, 'richmenu-ai.jpg', [{ ...AI_INPUT, keyboard: true }, ...AI_MENU]),
+    areas: [{ x: 0, y: 236, width: WIDTH, height: 214 }, ...split(AI_MENU.length, 450, 393)],
+    small: true,
+  },
 ];
 
 // 四張選單共用的配色；星空和星球的顏色在 space.js。button 最後的數字越小，按鈕越透明
@@ -59,17 +64,17 @@ async function iconHtml(icon, color) {
   return `<i><img src="data:image/svg+xml;base64,${svg}"></i>`;
 }
 
-async function buildHtml({ mode, height, items, areas }) {
+async function buildHtml({ mode, height, items, areas, small }) {
   const icons = await Promise.all(items.map(({ icon }) => iconHtml(icon, COLORS.text)));
   const box = ({ x, y, width, height: h }, kind, content) =>
     `<div class="cell" style="left:${x}px;top:${y}px;width:${width}px;height:${h}px"><div class="${kind}">${content}</div></div>`;
   const tabs = split(TABS.length, 0, TAB_HEIGHT).map((area, i) =>
     box(area, `tab ${TABS[i].mode === mode ? 'on' : ''}`, `<i>${TABS[i].icon}</i><b>${TABS[i].label}</b>`),
   );
-  const cells = items.map(({ label, note }, i) =>
+  const cells = items.map(({ label, note, keyboard }, i) =>
     box(
       areas[i],
-      items.length === 2 ? 'button large' : 'button',
+      keyboard ? 'input' : `button ${small ? 'small' : items.length === 2 ? 'large' : ''}`,
       `${icons[i]}<b>${escapeHtml(label)}</b>${note ? `<small>${escapeHtml(note)}</small>` : ''}`,
     ),
   );
@@ -91,6 +96,10 @@ async function buildHtml({ mode, height, items, areas }) {
     .button i { font-size: 200px; } .button b { font-size: 104px; margin-top: 30px; }
     .button small { font-size: 68px; margin-top: 12px; color: ${COLORS.muted}; }
     .large b { font-size: 130px; margin-top: 10px; }
+    .small i { font-size: 140px; } .small b { font-size: 96px; margin-top: 10px; }
+    .input { flex-direction: row !important; justify-content: flex-start !important; gap: 36px; padding: 0 60px;
+      background: rgba(255, 255, 255, 0.94); color: #5A5F6B; }
+    .input i { font-size: 96px; } .input b { font-size: 92px; font-weight: 400; }
   </style>${spaceSvg(mode, WIDTH, height)}${tabs.join('')}${cells.join('')}`;
 }
 
@@ -124,7 +133,6 @@ async function renderImage(menu) {
   return photo;
 }
 
-// 按鈕是傳送文字，或打開 public 裡的網頁（有 page 時）
 async function pageBase(client) {
   if (LIFF_ID) return `https://liff.line.me/${LIFF_ID}`;
   const { endpoint } = await client.getWebhookEndpoint(); // 網頁和 Webhook 在同一個伺服器
@@ -138,12 +146,13 @@ const tabArea = (bounds, { mode, label }) => ({
 
 async function createMenu(client, menu, photo) {
   const base = menu.items.some((item) => item.page) && (await pageBase(client));
-  const toArea = (bounds, item) => ({
-    bounds,
-    action: item.page
-      ? { type: 'uri', label: item.label, uri: `${base}${item.page}` }
-      : { type: 'message', label: item.label, text: item.text },
-  });
+  // 按鈕有三種：打開鍵盤、打開 public 裡的網頁（有 page 時）、傳送文字
+  const actionOf = ({ label, text, page, keyboard }) => {
+    if (keyboard) return { type: 'postback', label, data: 'keyboard', inputOption: 'openKeyboard' };
+    if (page) return { type: 'uri', label, uri: `${base}${page}` };
+    return { type: 'message', label, text };
+  };
+  const toArea = (bounds, item) => ({ bounds, action: actionOf(item) });
   const { richMenuId } = await client.createRichMenu({
     size: { width: WIDTH, height: menu.height },
     selected: true, // 打開聊天室時自動展開

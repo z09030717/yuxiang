@@ -281,6 +281,9 @@ test('點分頁會切換功能，但不回覆訊息', async () => {
   assert.equal((await createReply(sayAs('T', '說明'))).text, RAIL_HELP);
   assert.equal(await tap(INVOICE, 'FAILED'), null); // LINE 沒切換成功，功能也不切換
   assert.equal((await createReply(sayAs('T', '說明'))).text, RAIL_HELP);
+  // 點 AI 分頁的輸入框只會打開鍵盤，不回覆也不換功能
+  assert.equal(await createReply({ type: 'postback', source: { type: 'user', userId: 'T' }, postback: { data: 'keyboard' } }), null);
+  assert.equal((await createReply(sayAs('T', '說明'))).text, RAIL_HELP);
   assert.equal(await tap(WEATHER), null);
   assert.equal((await createReply(sayAs('T', '台北平均薪資'))).text, WEATHER_ONLY);
 });

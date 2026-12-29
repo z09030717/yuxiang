@@ -117,6 +117,7 @@ export const INVOICE_MENU = [
 ];
 
 // 「AI 問答」的圖文選單，2～4 格，改完一樣要執行 npm run menu
+export const AI_INPUT = { icon: "✏️", label: "點這裡輸入問題" }; // 最上面那條輸入框，點了會打開鍵盤
 export const AI_MENU = [
   { icon: "📰", label: "今日新聞", text: "今天台灣有哪些重要新聞" },
   { icon: "📈", label: "台股行情", text: "台股最近行情如何" },
