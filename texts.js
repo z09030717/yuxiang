@@ -32,7 +32,7 @@ export const RAIL_ERROR = "🚧 目前無法取得車次資料，可能是查詢
 
 // 切換到「發票對獎」時的說明
 export const INVOICE_HELP =
-  "🧾 發票對獎，輸入發票號碼就幫你對：\n・末三碼，例如 168\n・一次對多張，例如 168 520 999\n・完整 8 碼，會告訴你中什麼獎\n\n會同時對所有還能領獎的期別，請看清楚發票上的月份。";
+  "🧾 發票對獎，點下面的「輸入號碼」，或直接打字：\n・末三碼，例如 168\n・一次對多張，例如 168 520 999\n・完整 8 碼，會告訴你中什麼獎\n\n會同時對所有還能領獎的期別，請看清楚發票上的月份。";
 export const INVOICE_NUMBERS_KEYWORDS = ["中獎號碼", "最新號碼"];
 export const INVOICE_PRIZE_KEYWORDS = ["獎金說明", "獎金"];
 export const INVOICE_PRIZES =
@@ -134,11 +134,11 @@ export const MENU = [
 // 空白時一樣能用，只是文字會填進輸入框，要自己按傳送。改完要上傳，並執行 npm run menu
 export const LIFF_ID = "2013476571-NTKRLpcy";
 
-// 「發票對獎」的圖文選單，3～5 格
+// 「發票對獎」的圖文選單，3～5 格；有 page 的那格會打開上拉視窗
 export const INVOICE_MENU = [
+  { icon: "✏️", label: "輸入號碼", page: "?type=invoice" },
   { icon: "🧾", label: "中獎號碼", text: "中獎號碼" },
   { icon: "💰", label: "獎金說明", text: "獎金說明" },
-  { icon: "❓", label: "怎麼對獎", text: "說明" },
 ];
 
 // 「AI 問答」的圖文選單，剛好 4 格，改完一樣要執行 npm run menu

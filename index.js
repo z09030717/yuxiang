@@ -5,7 +5,7 @@ import { LineBotClient, middleware, SignatureValidationFailed, JSONParseError } 
 import { createReply } from './bot.js';
 import { chartPng } from './chart.js';
 import { hasRailKey, STATIONS } from './rail.js';
-import { LIFF_ID, RAIL_ERROR, RAIL_NOT_READY } from './texts.js';
+import { LIFF_ID } from './texts.js';
 import { CITIES, getHourly } from './weather.js';
 
 const { LINE_CHANNEL_SECRET, LINE_CHANNEL_ACCESS_TOKEN, PORT = 3000 } = process.env;
@@ -41,16 +41,15 @@ app.get('/chart/:file', async (req, res) => {
   }
 });
 
-// 選站網頁 public/rail.html 需要的資料
+// 上拉視窗 public/rail.html（選車站、輸入發票）需要的資料
 let basicId; // 官方帳號的 ID（@ 開頭），用來回到聊天室
 app.get('/rail/options', async (req, res) => {
-  if (!hasRailKey()) return res.status(503).type('text').send(RAIL_NOT_READY);
   try {
     basicId ??= (await client.getBotInfo()).basicId;
-    res.json({ liffId: LIFF_ID, basicId, stations: STATIONS });
+    res.json({ liffId: LIFF_ID, basicId, stations: hasRailKey() ? STATIONS : null });
   } catch (err) {
-    console.error('選站網頁失敗：', err.message);
-    res.status(503).type('text').send(RAIL_ERROR);
+    console.error('上拉視窗失敗：', err.message);
+    res.status(503).type('text').send('🚧 目前無法使用，請稍後再試一次。');
   }
 });
 

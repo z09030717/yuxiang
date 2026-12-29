@@ -3,10 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>查台鐵高鐵</title>
+<title>十三姨小幫手</title>
 <style>
   * { box-sizing: border-box; margin: 0; }
   body { font: 16px/1.5 system-ui, "PingFang TC", "Microsoft JhengHei", sans-serif; background: #FDF0E6; color: #2B2320; }
+  [hidden] { display: none !important; }
   main { max-width: 480px; margin: 0 auto; padding: 12px 14px 20px; display: grid; gap: 10px; }
   .types { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .types label { position: relative; text-align: center; font-weight: 700; padding: 11px; border-radius: 12px; background: #E4DBD2; }
@@ -20,13 +21,20 @@
   select { width: 100%; min-width: 0; height: 46px; padding: 0 6px; font-size: 16px; color: #2B2320; background: #FFF; border: 1px solid #B9ACA2; border-radius: 10px; }
   button { font: inherit; font-weight: 700; border: 0; border-radius: 12px; cursor: pointer; }
   #swap { justify-self: center; padding: 5px 18px; font-size: 14px; background: #E4DBD2; color: #2B2320; }
-  #search { padding: 14px; font-size: 18px; background: #A3182B; color: #FFF; }
+  #search, #check { padding: 14px; font-size: 18px; background: #A3182B; color: #FFF; }
   button:disabled { opacity: .5; }
+  body.invoice { background: #EAF6EE; }
+  .invoice .types label:has(:checked) { background: #1E6B45; }
+  #number { width: 100%; height: 58px; font-size: 28px; letter-spacing: 6px; text-align: center; color: #2B2320; border: 2px solid #1E6B45; border-radius: 12px; }
+  #number::placeholder { font-size: 16px; letter-spacing: 0; color: #6B5F58; }
+  #list { display: flex; flex-wrap: wrap; gap: 8px; min-height: 38px; }
+  #list button { padding: 6px 12px; background: #FFF; color: #1E6B45; border: 1px solid #1E6B45; }
   #status { min-height: 24px; font-size: 14px; text-align: center; color: #A3182B; }
 </style>
 </head>
 <body>
-<main>
+<!-- 這個網頁有兩個視窗，用網址分辨：?type=tra 或 thsr 是查車次，?type=invoice 是發票對獎 -->
+<main id="rail" hidden>
   <div class="types" role="radiogroup" aria-label="車種">
     <label><input type="radio" name="type" value="tra" checked>台鐵</label>
     <label><input type="radio" name="type" value="thsr">高鐵</label>
@@ -44,12 +52,22 @@
     <select id="date" aria-label="日期"></select>
     <select id="time" aria-label="幾點以後"></select>
   </div></fieldset>
-  <button type="button" id="search" disabled>查詢</button>
-  <p id="status" role="status">車站載入中…</p>
+  <button type="button" id="search">查詢</button>
 </main>
+<main id="invoice" hidden>
+  <div class="types" role="radiogroup" aria-label="輸入方式">
+    <label><input type="radio" name="digits" value="3" checked>末三碼</label>
+    <label><input type="radio" name="digits" value="8">完整 8 碼</label>
+  </div>
+  <input id="number" inputmode="numeric" autocomplete="off" aria-label="發票號碼">
+  <div id="list" aria-label="已輸入的號碼，點一下可以刪除"></div>
+  <button type="button" id="check">對獎</button>
+</main>
+<p id="status" role="status">載入中…</p>
 <script>
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = 'rail-choice';
+const MAX_NUMBERS = 30; // 一次最多對幾張，和 bot.js 相同
 let options; // 伺服器給的 { liffId, basicId, stations: { tra: [{ city, name, text }], thsr: [...] } }
 let liffReady = false;
 
@@ -112,8 +130,12 @@ async function search() {
     return;
   }
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(choice())); } catch {}
-  const text = buildText();
-  $('search').disabled = true;
+  await send(buildText(), $('search'));
+}
+
+// 把文字送到聊天室，然後關掉視窗
+async function send(text, button) {
+  button.disabled = true;
   if (liffReady) {
     try {
       await liff.sendMessages([{ type: 'text', text }]);
@@ -125,8 +147,48 @@ async function search() {
   }
   // 回到聊天室並把文字填進輸入框，要自己按傳送
   $('status').textContent = '已幫你填好文字，回到聊天室按「傳送」就會查詢。';
-  $('search').disabled = false;
+  button.disabled = false;
   location.href = `https://line.me/R/oaMessage/${encodeURIComponent(options.basicId)}/?${encodeURIComponent(text)}`;
+}
+
+// ===== 發票對獎 =====
+let numbers = [];
+const digits = () => Number(document.querySelector('[name=digits]:checked').value);
+
+function showNumbers() {
+  $('list').replaceChildren(...numbers.map((number, i) => {
+    const button = Object.assign(document.createElement('button'), { type: 'button', textContent: `${number} ✕` });
+    button.onclick = () => { numbers.splice(i, 1); showNumbers(); };
+    return button;
+  }));
+  $('check').textContent = numbers.length ? `對獎（${numbers.length} 張）` : '對獎';
+  $('number').placeholder = digits() === 3 ? '打滿 3 碼會自動加入，可連續輸入' : '打滿 8 碼會自動加入，不用打英文';
+}
+
+// 打滿 3 碼（或 8 碼）就自動加到清單，不用按確定；一次貼上很多號碼也可以
+function readNumber() {
+  const size = digits();
+  let typed = $('number').value.normalize('NFKC').replace(/\D/g, '');
+  $('status').textContent = '';
+  while (typed.length >= size) {
+    const number = typed.slice(0, size);
+    typed = typed.slice(size);
+    if (numbers.includes(number)) $('status').textContent = `${number} 已經輸入過了`;
+    else if (numbers.length >= MAX_NUMBERS) $('status').textContent = `一次最多 ${MAX_NUMBERS} 張，請先對獎。`;
+    else numbers.push(number);
+  }
+  $('number').value = typed;
+  showNumbers();
+}
+
+async function checkInvoices() {
+  const left = $('number').value.length;
+  if (left || !numbers.length) {
+    $('status').textContent = left ? `最後一張還差 ${digits() - left} 碼` : '請先輸入發票號碼。';
+    $('number').focus();
+    return;
+  }
+  await send(numbers.join(' '), $('check'));
 }
 
 function loadScript(src) {
@@ -150,18 +212,26 @@ async function start() {
   const res = await fetch('/rail/options');
   if (!res.ok) throw new Error(await res.text());
   options = await res.json();
-  let saved = { type: 'tra', from: ['臺北市', '臺北'], to: ['臺中市', '臺中'] };
-  try { saved = JSON.parse(localStorage.getItem(SAVE_KEY)) ?? saved; } catch {}
-  // 選單可以指定車種（?type=thsr）；用 LIFF 打開時會放在 liff.state 裡
+  // 用 LIFF 打開時，網址的參數會放在 liff.state 裡
   const params = new URLSearchParams(location.search);
   const wanted = params.get('type') ?? new URLSearchParams((params.get('liff.state') ?? '').split('?')[1]).get('type');
+  await startLiff(); // 可能會重新載入網頁，所以要在顯示表單之前
+  $('status').textContent = '';
+  if (wanted === 'invoice') {
+    document.body.className = 'invoice';
+    $('invoice').hidden = false;
+    showNumbers();
+    $('number').focus();
+    return;
+  }
+  if (!options.stations) throw new Error('車次查詢還沒設定完成，請稍後再試。');
+  let saved = { type: 'tra', from: ['臺北市', '臺北'], to: ['臺中市', '臺中'] };
+  try { saved = JSON.parse(localStorage.getItem(SAVE_KEY)) ?? saved; } catch {}
   if (['tra', 'thsr'].includes(wanted)) saved.type = wanted;
   document.querySelector(`[name=type][value=${saved.type}]`).checked = true;
   apply(saved);
   fillWhen();
-  await startLiff();
-  $('status').textContent = '';
-  $('search').disabled = false;
+  $('rail').hidden = false;
 }
 
 for (const side of ['from', 'to']) $(side + 'City').onchange = () => fillStations(side);
@@ -169,6 +239,9 @@ for (const input of document.querySelectorAll('[name=type]')) input.onchange = (
 $('date').onchange = fillTimes;
 $('swap').onclick = () => { if (options) { const { from, to } = choice(); apply({ from: to, to: from }); } };
 $('search').onclick = search;
+$('number').oninput = readNumber;
+$('check').onclick = checkInvoices;
+for (const input of document.querySelectorAll('[name=digits]')) input.onchange = () => { $('number').value = ''; showNumbers(); $('number').focus(); };
 start().catch((err) => { $('status').textContent = err.message || '載入失敗，請稍後再試。'; });
 </script>
 </body>

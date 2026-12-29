@@ -59,7 +59,10 @@ const MENUS = [
     styleOf: (i) => (i === 0 ? ['big', '#FFE9C2'] : i < 3 ? [`side side${i}`, '#3A1410'] : ['city', '#A3182B']),
   },
   RAIL_MENU,
-  smallMenu(INVOICE, 'richmenu-invoice.png', INVOICE_MENU),
+  {
+    ...smallMenu(INVOICE, 'richmenu-invoice.png', INVOICE_MENU),
+    styleOf: (i) => (i === 0 ? ['ask main', '#FFFFFF'] : ['ask', '#1D3557']), // 第一格用綠色強調
+  },
   smallMenu(AI, 'richmenu-ai.png', AI_MENU),
 ];
 
@@ -108,6 +111,7 @@ async function buildHtml({ mode, height, items, areas, styleOf }) {
     .on-ai { background: #1D4E89; color: #FFFFFF; }
     .ask { background: #FFFFFF; color: #1D3557; }
     .ask i { font-size: 220px; } .ask b { font-size: 104px; margin-top: 30px; }
+    .main { background: #1E6B45; color: #FFFFFF; }
     .train { background: #1F4E8C; color: #FFFFFF; }
     .train i { font-size: 200px; } .train b { font-size: 130px; margin-top: 10px; }
     .train small { font-size: 72px; margin-top: 6px; }
