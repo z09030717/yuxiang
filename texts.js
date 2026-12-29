@@ -33,7 +33,7 @@ export const BUTTONS = [
 export const MENU_BAR = "點我點我"; // 選單下方那條字，最多 14 個字
 export const MENU = [
   {
-    icon: "solar:add-circle-outline",
+    icon: "⭐",
     label: "偷人真過癮",
     note: "下雨天，偷人天",
     text: "偷人",
