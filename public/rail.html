@@ -617,7 +617,7 @@ $('chart').onkeydown = ({ key }) => {
   const next = view && view.selected + ({ ArrowLeft: -1, ArrowRight: 1 }[key] ?? 0);
   if (view?.points[next] && next !== view.selected) view.trend ? showDay(next) : showPoint(next);
 };
-for (const input of document.querySelectorAll('[name=chart]')) input.onchange = () => { $('genres').scrollLeft = 0; showChart(); };
+for (const input of document.querySelectorAll('[name=chart]')) input.onchange = () => { genre = ''; $('genres').scrollLeft = 0; showChart(); }; // 換排行時，分類回到「全部」
 $('number').oninput = readNumber;
 $('check').onclick = checkInvoices;
 for (const input of document.querySelectorAll('[name=digits]')) input.onchange = () => {
