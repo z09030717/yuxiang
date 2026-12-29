@@ -32,23 +32,13 @@ function smallMenu(mode, image, items) {
   return { mode, image, height: 843, items, areas: split(items.length, 236, 607), styleOf: () => ['ask', '#1D3557'] };
 }
 
-// 台鐵高鐵的選單：畫成查詢表單的樣子。圖文選單只是圖片，不能直接選，點下去會打開選站網頁
-const field = (name) => `<span class="field">${name}<em>▼</em></span>`;
+// 台鐵高鐵的選單：兩個大按鈕，點下去會打開選站視窗 public/rail.html
 const RAIL_MENU = {
-  mode: RAIL,
-  image: 'richmenu-rail.png',
-  height: 843,
-  items: [
-    {
-      label: '查台鐵',
-      page: '?type=tra',
-      html: `<b>台鐵</b><div class="fields"><div>起${field('縣市')}${field('站點')}</div><div>到${field('縣市')}${field('站點')}</div></div><span class="go">查詢</span>`,
-    },
-    { icon: '🚄', label: '切換高鐵', page: '?type=thsr' },
-    { icon: '❓', label: '怎麼查', text: '怎麼查車次' },
-  ],
-  areas: [{ x: 0, y: 236, width: WIDTH, height: 400 }, ...split(2, 636, 207)],
-  styleOf: (i) => [['form', 'wide thsr', 'wide'][i], '#1D3557'],
+  ...smallMenu(RAIL, 'richmenu-rail.png', [
+    { icon: '🚆', label: '查台鐵', note: '選車站、時間', page: '?type=tra' },
+    { icon: '🚄', label: '查高鐵', note: '選車站、時間', page: '?type=thsr' },
+  ]),
+  styleOf: (i) => [['train', 'train thsr'][i], '#FFFFFF'],
 };
 
 const BACKGROUNDS = { [WEATHER]: '#FFF6EC', [RAIL]: '#FDF0E6', [INVOICE]: '#EAF6EE', [AI]: '#EAF2FB' };
@@ -87,17 +77,17 @@ async function iconHtml(icon, color) {
 }
 
 async function buildHtml({ mode, height, items, areas, styleOf }) {
-  const icons = await Promise.all(items.map(({ icon }, i) => (icon ? iconHtml(icon, styleOf(i)[1]) : '')));
+  const icons = await Promise.all(items.map(({ icon }, i) => iconHtml(icon, styleOf(i)[1])));
   const box = ({ x, y, width, height: h }, kind, content) =>
     `<div class="cell" style="left:${x}px;top:${y}px;width:${width}px;height:${h}px"><div class="${kind}">${content}</div></div>`;
   const tabs = split(TABS.length, 0, TAB_HEIGHT).map((area, i) =>
     box(area, `tab ${TABS[i].mode === mode ? `on-${mode}` : ''}`, `<i>${TABS[i].icon}</i><b>${TABS[i].label}</b>`),
   );
-  const cells = items.map(({ label, note, html }, i) =>
+  const cells = items.map(({ label, note }, i) =>
     box(
       areas[i],
       styleOf(i)[0],
-      html ?? `${icons[i]}<b>${escapeHtml(label)}</b>${note ? `<small>${escapeHtml(note)}</small>` : ''}`,
+      `${icons[i]}<b>${escapeHtml(label)}</b>${note ? `<small>${escapeHtml(note)}</small>` : ''}`,
     ),
   );
   return `<!doctype html><meta charset="utf-8"><style>
@@ -118,17 +108,10 @@ async function buildHtml({ mode, height, items, areas, styleOf }) {
     .on-ai { background: #1D4E89; color: #FFFFFF; }
     .ask { background: #FFFFFF; color: #1D3557; }
     .ask i { font-size: 220px; } .ask b { font-size: 104px; margin-top: 30px; }
-    .form { flex-direction: row !important; gap: 50px; background: #FFFFFF; color: #1D3557; padding: 0 40px; }
-    .form > b { font-size: 120px; color: #1F4E8C; }
-    .fields { display: grid; gap: 24px; font-size: 96px; font-weight: 700; }
-    .fields > div { display: flex; align-items: center; gap: 28px; }
-    .field { display: flex; justify-content: space-between; align-items: center; width: 600px; height: 144px; padding: 0 40px;
-      font-size: 84px; font-weight: 400; color: #5A6675; border: 6px solid #9AA8BA; border-radius: 28px; }
-    .field em { font-style: normal; font-size: 48px; color: #1F4E8C; }
-    .go { padding: 84px 60px; font-size: 110px; font-weight: 700; color: #FFFFFF; background: #A3182B; border-radius: 40px; }
-    .wide { flex-direction: row !important; gap: 30px; background: #FFFFFF; color: #1D3557; }
-    .wide i { font-size: 100px; } .wide b { font-size: 96px; }
-    .thsr { background: #B8480E; color: #FFFFFF; }
+    .train { background: #1F4E8C; color: #FFFFFF; }
+    .train i { font-size: 200px; } .train b { font-size: 130px; margin-top: 10px; }
+    .train small { font-size: 72px; margin-top: 6px; }
+    .thsr { background: #B8480E; }
     .big { background: #A3182B; color: #FFE9C2; border: 14px solid #E0A83C; }
     .big i { font-size: 340px; } .big b { font-size: 180px; }
     .big small { font-size: 80px; margin-top: 10px; }
