@@ -559,49 +559,55 @@ export function invoiceNumbersMessage(periods) {
 
 const prizeText = (amount) => (amount >= 1e4 ? `${(amount / 1e4).toLocaleString('en-US')} 萬元` : `${amount.toLocaleString('en-US')} 元`);
 
-// 一個中獎號碼一列：左邊號碼，右邊是獎項和一句提醒
-function winRow(number, { prize, amount, maybe, period }) {
-  const month = shortName(period);
-  let [title, note] = [`中${prize} ${prizeText(amount)}`, `${month}發票，${claimText(period)}`];
-  if (maybe && prize) [title, note] = [`至少中${prize} ${amount} 元`, `${month}發票，輸入 8 碼看有沒有更大獎`];
-  if (maybe && !prize) [title, note] = ['有機會中大獎', `${month}發票，要 8 碼全中，請輸入 8 碼`];
+// 同一種結果放一組：上面一句說明，下面一個號碼一行（號碼、獎項、期別）
+function prizeGroup(title, rows) {
   return {
     type: 'box',
-    layout: 'horizontal',
-    spacing: 'lg',
+    layout: 'vertical',
+    spacing: 'sm',
     contents: [
-      { type: 'text', text: number, size: 'xl', weight: 'bold', color: '#FFCC00', flex: 0, gravity: 'center' },
-      {
+      { type: 'text', text: title, size: 'sm', color: '#BDC1C6' },
+      ...rows.map(([number, prize, period]) => ({
         type: 'box',
-        layout: 'vertical',
+        layout: 'horizontal',
         contents: [
-          { type: 'text', text: `${maybe && !prize ? '👀' : '🎉'} ${title}`, size: 'md', weight: 'bold', color: '#FFFFFF' },
-          smallText(note, { adjustMode: 'shrink-to-fit' }),
+          { type: 'text', text: number, size: 'lg', weight: 'bold', color: '#FFCC00', flex: 6 },
+          { type: 'text', text: prize, size: 'sm', color: '#FFFFFF', flex: 8, gravity: 'center' },
+          { type: 'text', text: shortName(period), size: 'sm', color: '#FFFFFF', flex: 4, align: 'end', gravity: 'center' },
         ],
-      },
+      })),
     ],
   };
 }
 
-// results：[{ number, wins: [{ prize, amount, maybe, period }] }]；沒中的號碼合成一列
+// results：[{ number, wins: [{ prize, amount, maybe, period }] }]
 export function invoiceResultMessage(results, periods) {
-  const winners = results.filter(({ wins }) => wins.length > 0);
-  const losers = results.filter(({ wins }) => wins.length === 0).map(({ number }) => number);
-  const lost = {
-    type: 'box',
-    layout: 'horizontal',
-    spacing: 'lg',
-    contents: [
-      { type: 'text', text: '❌ 沒中', size: 'md', color: '#BDC1C6', flex: 0 },
-      { type: 'text', text: losers.join('、'), size: 'md', color: '#FFFFFF', wrap: true },
-    ],
-  };
+  const wins = results.flatMap(({ number, wins: list }) => list.map((win) => ({ number, ...win })));
+  const losers = results.filter((result) => result.wins.length === 0).map(({ number }) => number);
+  const row = ({ number, prize, amount, period }) => [number, `${prize} ${prizeText(amount)}`, period];
+  // 只有末三碼和特別獎或特獎相同，還不算中獎
+  const bigRow = ({ number, period }) => [number, period.special.endsWith(number) ? '特別獎 1,000 萬元' : '特獎 200 萬元', period];
+  const groups = [
+    ['🎉 中獎了', wins.filter(({ maybe }) => !maybe).map(row)],
+    ['🎉 至少中這個獎，輸入 8 碼看有沒有更大獎', wins.filter(({ maybe, prize }) => maybe && prize).map(row)],
+    ['👀 末三碼相同，8 碼全中才有獎', wins.filter(({ maybe, prize }) => maybe && !prize).map(bigRow)],
+  ].filter(([, rows]) => rows.length > 0).map(([title, rows]) => prizeGroup(title, rows));
+  if (losers.length > 0) {
+    groups.push({
+      type: 'box',
+      layout: 'vertical',
+      spacing: 'sm',
+      contents: [
+        { type: 'text', text: '❌ 沒中', size: 'sm', color: '#BDC1C6' },
+        { type: 'text', text: losers.join('　'), size: 'md', color: '#FFFFFF', wrap: true },
+      ],
+    });
+  }
   const summary = [
-    winners.length && `🎉 ${winners.map(({ number }) => number).join('、')} 對到獎`,
+    wins.length && `🎉 ${[...new Set(wins.map(({ number }) => number))].join('、')} 對到獎`,
     losers.length && `❌ ${losers.join('、')} 沒中`,
   ].filter(Boolean).join('，');
-  return invoiceCard(`對獎結果：${summary}`, '對獎結果', `${periods.toReversed().map(shortName).join('、')}｜領獎以財政部公告為準`, [
-    ...winners.flatMap(({ number, wins }) => wins.map((win) => winRow(number, win))),
-    ...(losers.length ? [lost] : []),
-  ]);
+  const deadlines = periods.toReversed().map((period) => `${shortName(period)}領到 ${monthDay(period.deadline)}`).join('｜');
+  return invoiceCard(`對獎結果：${summary}`, '對獎結果', deadlines,
+    groups.flatMap((group, i) => (i ? [{ type: 'separator', color: '#3C4043' }, group] : [group])));
 }

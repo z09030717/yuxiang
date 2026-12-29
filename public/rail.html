@@ -70,6 +70,15 @@
   #number::placeholder { font-size: 16px; letter-spacing: 0; color: #C4C9D4; }
   #list { display: flex; flex-wrap: wrap; gap: 8px; min-height: 38px; }
   #list button { padding: 6px 12px; background: #262A35; color: #FFF; border: 1px solid #FFCC00; }
+  #entry { display: grid; gap: 10px; }
+  #prizes { padding: 6px 14px 12px; border-radius: 14px; background: rgb(10 14 26 / .78); }
+  #prizes table { width: 100%; border-collapse: collapse; }
+  #prizes th { font-size: 13px; font-weight: 400; color: #DADCE0; }
+  #prizes th, #prizes td { padding: 8px 0; text-align: left; white-space: nowrap; border-bottom: 1px solid rgb(255 255 255 / .14); }
+  #prizes td:first-child { font-weight: 700; }
+  #prizes th:last-child, #prizes td:last-child { text-align: right; }
+  #prizes td:last-child { font-weight: 700; color: #FFCC00; }
+  #prizes p { margin-top: 10px; font-size: 13px; color: #DADCE0; }
   #periods { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   #periods section { padding: 10px 6px; border-radius: 14px; background: rgb(10 14 26 / .78); text-align: center; }
   #periods h2 { font-size: 16px; }
@@ -115,14 +124,31 @@
   <button type="button" id="search">查詢</button>
 </main>
 <main id="invoice" hidden>
-  <div class="types" role="radiogroup" aria-label="輸入方式">
+  <div class="types three" role="radiogroup" aria-label="發票功能">
     <label><input type="radio" name="digits" value="3" checked>末三碼</label>
     <label><input type="radio" name="digits" value="8">完整 8 碼</label>
+    <label><input type="radio" name="digits" value="prizes">獎金說明</label>
   </div>
+  <div id="entry">
   <input id="number" inputmode="numeric" autocomplete="off" aria-label="發票號碼">
   <div id="list" aria-label="已輸入的號碼，點一下可以刪除"></div>
   <button type="button" id="check">對獎</button>
   <div id="periods" aria-label="最新兩期中獎號碼"></div>
+  </div>
+  <div id="prizes" hidden>
+    <table>
+      <tr><th>獎項</th><th>對中</th><th>獎金</th></tr>
+      <tr><td>特別獎</td><td>8 碼全中</td><td>1,000 萬</td></tr>
+      <tr><td>特獎</td><td>8 碼全中</td><td>200 萬</td></tr>
+      <tr><td>頭獎</td><td>8 碼全中</td><td>20 萬</td></tr>
+      <tr><td>二獎</td><td>頭獎末 7 碼</td><td>4 萬</td></tr>
+      <tr><td>三獎</td><td>頭獎末 6 碼</td><td>1 萬</td></tr>
+      <tr><td>四獎</td><td>頭獎末 5 碼</td><td>4,000</td></tr>
+      <tr><td>五獎</td><td>頭獎末 4 碼</td><td>1,000</td></tr>
+      <tr><td>六獎</td><td>頭獎末 3 碼</td><td>200</td></tr>
+    </table>
+    <p>單位：元。雲端發票專屬獎這裡不會對，請用財政部的統一發票兌獎 App。</p>
+  </div>
 </main>
 <main id="movie" hidden>
   <div class="types three" role="radiogroup" aria-label="排行">
@@ -594,7 +620,16 @@ $('chart').onkeydown = ({ key }) => {
 for (const input of document.querySelectorAll('[name=chart]')) input.onchange = () => { $('genres').scrollLeft = 0; showChart(); };
 $('number').oninput = readNumber;
 $('check').onclick = checkInvoices;
-for (const input of document.querySelectorAll('[name=digits]')) input.onchange = () => { $('number').value = ''; showNumbers(); $('number').focus(); };
+for (const input of document.querySelectorAll('[name=digits]')) input.onchange = () => {
+  const isPrizes = input.value === 'prizes'; // 第三個分頁只看說明，不用輸入
+  $('entry').hidden = isPrizes;
+  $('prizes').hidden = !isPrizes;
+  $('status').textContent = '';
+  if (isPrizes) return;
+  $('number').value = '';
+  showNumbers();
+  $('number').focus();
+};
 start().catch((err) => { $('status').textContent = err.message || '載入失敗，請稍後再試。'; });
 </script>
 </body>
