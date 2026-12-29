@@ -423,6 +423,15 @@ export function quoteMessage(quote) {
           { type: 'text', text: quoteChange(quote), size: 'md', weight: 'bold', color: upDown(change) },
           { type: 'separator', color: '#3C4043', margin: 'md' },
           ...rows,
+          {
+            type: 'button',
+            style: 'primary',
+            color: '#3C4043',
+            height: 'sm',
+            margin: 'md',
+            // 卡片是最近一個交易日的收盤，當下的價格要到 Yahoo 股市看；上市代號加 .TW，上櫃加 .TWO
+            action: { type: 'uri', label: '📈 看即時股價', uri: `https://tw.stock.yahoo.com/quote/${code}.${market === '上市' ? 'TW' : 'TWO'}` },
+          },
           smallText(`${market}｜來源：${market === '上市' ? '臺灣證券交易所' : '證券櫃檯買賣中心'}`, { align: 'center', margin: 'md' }),
         ],
       },

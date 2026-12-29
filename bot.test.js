@@ -414,6 +414,8 @@ test('個股：用名稱或代號查，問句仍交給 AI', () => {
   const card = quoteMessage(matchQuote(quotes, '2330'));
   assert.equal(card.altText, '台積電（2330）12/28 收盤 2,120.00 ▼ 10.00（0.47%）');
   assert.match(JSON.stringify(card), /19,344 張.*409\.52 億.*21\.58/);
+  assert.match(JSON.stringify(card), /quote\/2330\.TW"/);
+  assert.match(JSON.stringify(quoteMessage(matchQuote(quotes, '環球晶'))), /quote\/6488\.TWO"/);
   assert.match(quoteMessage(matchQuote(quotes, '三星')).altText, /50\.00 除權息日/);
 });
 
