@@ -121,7 +121,7 @@ export const AI_INPUT = { icon: "✏️", label: "點這裡輸入問題" }; // �
 export const AI_MENU = [
   { icon: "📰", label: "今日新聞", text: "今天台灣有哪些重要新聞" },
   { icon: "📈", label: "台股行情", text: "台股最近行情如何" },
-  { icon: "🎬", label: "近期電影", text: "台灣最近上映的電影推薦" },
+  { icon: "🎬", label: "電影排行", page: "?type=movie" },
   { icon: "🧹", label: "清除記憶", text: "清除記憶" },
 ];
 

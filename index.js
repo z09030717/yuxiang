@@ -4,6 +4,7 @@ import express from 'express';
 import { LineBotClient, middleware, SignatureValidationFailed, JSONParseError } from '@line/bot-sdk';
 import { createReply } from './bot.js';
 import { chartSvg, toPng, weekSvg } from './chart.js';
+import { getMovies, keepNetflixFresh } from './movies.js';
 import { hasRailKey, STATIONS } from './rail.js';
 import { LIFF_ID } from './texts.js';
 import { CITIES, getHourly, getWeekForecast, hoursOfDay, next24Hours } from './weather.js';
@@ -71,7 +72,10 @@ app.get('/weather/:city', async (req, res) => {
   }
 });
 
-// 上拉視窗 public/rail.html（查天氣、選車站、輸入發票）需要的資料
+// 上拉視窗的電影排行：Netflix 台灣排行和電影院票房
+app.get('/movies', async (req, res) => res.json(await getMovies()));
+
+// 上拉視窗 public/rail.html（查天氣、選車站、輸入發票、電影排行）需要的資料
 let basicId; // 官方帳號的 ID（@ 開頭），用來回到聊天室
 app.get('/rail/options', async (req, res) => {
   try {
@@ -112,5 +116,6 @@ app.listen(PORT, (err) => {
     console.error('伺服器啟動失敗：', err.message);
     process.exit(1);
   }
+  keepNetflixFresh();
   console.log(`伺服器已啟動：http://localhost:${PORT}（Webhook 路徑：/webhook）`);
 });

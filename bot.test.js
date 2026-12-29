@@ -10,6 +10,7 @@ import { chartSvg, toPng, weekSvg } from './chart.js';
 import { createReply } from './bot.js';
 import { checkNumber, claimable, parseInvoice } from './invoice.js';
 import { downloadStations, parseStations, parseWhen } from './rail.js';
+import { netflixIsOld, parseCinema, parseNetflix } from './movies.js';
 import { toPlainText } from './ai.js';
 import { AI, INVOICE, menuAlias, RAIL, setMode, WEATHER } from './mode.js';
 import { AI_BUSY, AI_HELP, CARE, CHATS, INVOICE_HELP, RAIL_HELP, RAIL_NOT_READY, WEATHER_ONLY } from './texts.js';
@@ -286,6 +287,35 @@ test('點分頁會切換功能，但不回覆訊息', async () => {
   assert.equal((await createReply(sayAs('T', '說明'))).text, RAIL_HELP);
   assert.equal(await tap(WEATHER), null);
   assert.equal((await createReply(sayAs('T', '台北平均薪資'))).text, WEATHER_ONLY);
+});
+
+test('Netflix 排行：只取台灣最新一週，檔案被切成小段也能讀', async () => {
+  const row = (iso, week, category, rank, title, season = 'N/A', weeks = 1) => [iso, iso, week, category, rank, title, season, weeks].join('\t');
+  const text = [
+    'country_name\tcountry_iso2\tweek\tcategory\tweekly_rank\tshow_title\tseason_title\tcumulative_weeks_in_top_10',
+    row('JP', '2026-12-20', 'Films', 1, '日本片'),
+    row('TW', '2026-12-20', 'Films', 2, 'V', 'N/A', 3), row('TW', '2026-12-20', 'Films', 1, '功夫'),
+    row('TW', '2026-12-20', 'TV', 1, 'Our Blues', 'Our Blues: Season 1', 3), row('TW', '2026-12-20', 'TV', 2, 'Gift', 'Gift: Limited Series'),
+    row('TW', '2026-12-13', 'Films', 1, '上週的片'), row('US', '2026-12-20', 'Films', 1, '美國片'),
+  ].join('\n');
+  const bytes = new TextEncoder().encode(text);
+  const chunks = Array.from({ length: Math.ceil(bytes.length / 7) }, (_, i) => bytes.slice(i * 7, i * 7 + 7));
+  const { week, films, shows } = await parseNetflix(chunks);
+  assert.equal(week, '2026-12-20');
+  assert.deepEqual(films.map(({ title, weeks }) => [title, weeks]), [['功夫', 1], ['V', 3]]);
+  assert.deepEqual(shows.map(({ title, season }) => [title, season]), [['Our Blues', '第 1 季'], ['Gift', '']]);
+  await assert.rejects(parseNetflix([new TextEncoder().encode('<html>')]));
+  assert.equal(netflixIsOld('2026-12-20', Date.parse('2026-12-28T12:00:00Z')), false);
+  assert.equal(netflixIsOld('2026-12-20', Date.parse('2026-12-29T12:00:00Z')), true);
+});
+
+test('票房排行：只算最近上映的電影，依累計票房排序', () => {
+  const film = (Name, date, TotalAmounts) => ({ Name, ReleaseDate: `${date}T00:00:00`, TotalAmounts });
+  const { until, films } = parseCinema({ End: '2026-12-27T00:00:00', List: [
+    film('小片', '2026-12-20', 100), film('大片', '2026-12-15', 900), film('舊片', '2026-01-01', 9999), film('還沒上映', '2027-01-01', 50),
+  ] });
+  assert.equal(until, '2026-12-27');
+  assert.deepEqual(films.map(({ title }) => title), ['大片', '小片']);
 });
 
 test('搜尋失敗時改用一般回答', async () => {

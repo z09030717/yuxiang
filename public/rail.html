@@ -11,6 +11,7 @@
   body.weather { --photo: url(bg-weather.jpg); --shade: .66; }
   body.rail { --photo: url(bg-rail.webp); --shade: .25; }
   body.invoice { --photo: url(bg-invoice.jpg); --shade: .5; }
+  body.movie { --photo: url(bg-movie.jpg); --shade: .86; }
   body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(rgb(10 14 26 / var(--shade)), rgb(10 14 26 / var(--shade))), var(--photo) center / cover no-repeat; }
   [hidden] { display: none !important; }
   main { max-width: 480px; margin: 0 auto; padding: 12px 14px 20px; display: grid; gap: 10px; }
@@ -42,6 +43,14 @@
   #days b { display: block; color: #E8EAED; } #days i { display: block; font-style: normal; font-size: 22px; }
   #days small { display: block; color: #A8CBFF; }
   #askWeather { padding: 10px; background: rgb(10 14 26 / .6); color: #FFF; }
+  .three { grid-template-columns: repeat(3, 1fr); }
+  #note { font-size: 13px; text-align: center; color: #DADCE0; }
+  #movies { padding: 0; list-style: none; border-radius: 14px; background: rgb(10 14 26 / .72); overflow: hidden; }
+  #movies li + li { border-top: 1px solid rgb(255 255 255 / .12); }
+  #movies a { display: flex; align-items: center; gap: 10px; padding: 9px 12px; color: inherit; text-decoration: none; }
+  #movies b { flex: none; width: 26px; font-size: 20px; text-align: center; color: #FFCC00; }
+  #movies span { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
+  #movies small { flex: none; text-align: right; font-size: 13px; color: #DADCE0; }
   #search, #check { padding: 14px; font-size: 18px; background: #FFCC00; color: #17181A; }
   button:disabled { opacity: .5; }
   #number { width: 100%; height: 58px; font-size: 28px; letter-spacing: 6px; text-align: center; color: #FFF; background: #262A35; border: 2px solid #FFCC00; border-radius: 12px; }
@@ -52,7 +61,7 @@
 </style>
 </head>
 <body>
-<!-- 這個網頁有三個視窗，用網址分辨：?type=weather 查天氣，?type=tra 或 thsr 查車次，?type=invoice 發票對獎 -->
+<!-- 這個網頁有四個視窗，用網址分辨：?type=weather 查天氣，?type=tra 或 thsr 查車次，?type=invoice 發票對獎，?type=movie 電影排行 -->
 <main id="weather" hidden>
   <select id="city" aria-label="縣市"></select>
   <div id="now">
@@ -93,6 +102,15 @@
   <input id="number" inputmode="numeric" autocomplete="off" aria-label="發票號碼">
   <div id="list" aria-label="已輸入的號碼，點一下可以刪除"></div>
   <button type="button" id="check">對獎</button>
+</main>
+<main id="movie" hidden>
+  <div class="types three" role="radiogroup" aria-label="排行">
+    <label><input type="radio" name="chart" value="films" checked>Netflix 電影</label>
+    <label><input type="radio" name="chart" value="shows">Netflix 影集</label>
+    <label><input type="radio" name="chart" value="cinema">電影院</label>
+  </div>
+  <p id="note"></p>
+  <ol id="movies"></ol>
 </main>
 <p id="status" role="status">載入中…</p>
 <script>
@@ -386,6 +404,55 @@ async function checkInvoices() {
   await send(numbers.join(' '), $('check'));
 }
 
+// ===== 電影排行：上面三個分頁當場切換，點片名會打開 Netflix 或 Google 搜尋 =====
+let charts; // 伺服器給的 { netflix: { week, films, shows }, cinema: { until, films } 或 null }
+const shortDate = (date) => `${Number(date.slice(5, 7))}/${Number(date.slice(8))}`;
+const moneyText = (money) => (money >= 1e8 ? `${(money / 1e8).toFixed(2)} 億` : `${Math.round(money / 1e4).toLocaleString()} 萬`);
+
+function showChart() {
+  const kind = document.querySelector('[name=chart]:checked').value;
+  const { netflix, cinema } = charts;
+  $('status').textContent = '';
+  $('movies').replaceChildren();
+  if (kind === 'cinema' && !cinema) {
+    $('note').textContent = '';
+    $('status').textContent = '🚧 目前無法取得票房資料，請稍後再試一次。';
+    return;
+  }
+  $('note').textContent = kind === 'cinema'
+    ? `最近上映電影的累計票房，統計到 ${shortDate(cinema.until)}`
+    : `Netflix 台灣每週排行，統計到 ${shortDate(netflix.week)}`;
+  const list = kind === 'cinema'
+    ? cinema.films.map(({ title, date, money }, i) => ({
+      rank: i + 1, title, lines: [moneyText(money), `${shortDate(date)} 上映`],
+      url: `https://www.google.com/search?q=${encodeURIComponent(`${title} 電影`)}`,
+    }))
+    : netflix[kind].map(({ rank, title, season, weeks }) => ({
+      rank, title: [title, season].filter(Boolean).join(' '), lines: [weeks === 1 ? '新進榜' : `進榜 ${weeks} 週`],
+      url: `https://www.netflix.com/search?q=${encodeURIComponent(title)}`,
+    }));
+  $('movies').append(...list.map(({ rank, title, lines, url }) => {
+    const add = (parent, tag, text) => parent.appendChild(Object.assign(document.createElement(tag), { textContent: text ?? '' }));
+    const item = document.createElement('li');
+    const link = add(item, 'a');
+    Object.assign(link, { href: url, target: '_blank', rel: 'noopener' });
+    add(link, 'b', rank);
+    add(link, 'span', title);
+    const side = add(link, 'small');
+    for (const line of lines) add(side, 'div', line);
+    return item;
+  }));
+}
+
+async function showMovies() {
+  $('status').textContent = '排行載入中…';
+  const res = await fetch('/movies');
+  if (!res.ok) throw new Error('🚧 目前無法取得排行，請稍後再試一次。');
+  charts = await res.json();
+  $('movie').hidden = false;
+  showChart();
+}
+
 function loadScript(src) {
   return new Promise((resolve, reject) => {
     document.head.append(Object.assign(document.createElement('script'), { src, onload: resolve, onerror: reject }));
@@ -408,7 +475,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const query = params.has('type') ? params : new URLSearchParams((params.get('liff.state') ?? '').split('?')[1]);
   const wanted = query.get('type');
-  document.body.className = ['weather', 'invoice'].includes(wanted) ? wanted : 'rail'; // 決定背景照片
+  document.body.className = ['weather', 'invoice', 'movie'].includes(wanted) ? wanted : 'rail'; // 決定背景照片
   const res = await fetch('/rail/options');
   if (!res.ok) throw new Error(await res.text());
   options = await res.json();
@@ -420,6 +487,7 @@ async function start() {
     $('number').focus();
     return;
   }
+  if (wanted === 'movie') return showMovies();
   if (wanted === 'weather') {
     $('weather').hidden = false;
     await showWeather(query.get('city'));
@@ -448,6 +516,7 @@ $('chart').onkeydown = ({ key }) => {
   const next = view && view.selected + ({ ArrowLeft: -1, ArrowRight: 1 }[key] ?? 0);
   if (view?.points[next] && next !== view.selected) view.trend ? showDay(next) : showPoint(next);
 };
+for (const input of document.querySelectorAll('[name=chart]')) input.onchange = showChart;
 $('number').oninput = readNumber;
 $('check').onclick = checkInvoices;
 for (const input of document.querySelectorAll('[name=digits]')) input.onchange = () => { $('number').value = ''; showNumbers(); $('number').focus(); };
