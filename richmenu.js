@@ -152,7 +152,8 @@ const tabArea = (bounds, { mode, label }) => ({
 async function createMenu(client, menu, photo) {
   const base = menu.items.some((item) => item.page) && (await pageBase(client));
   // 按鈕有三種：打開鍵盤、打開 public 裡的網頁（有 page 時）、傳送文字
-  const actionOf = ({ label, text, page, keyboard }) => {
+  const actionOf = ({ label: fullLabel, text, page, keyboard }) => {
+    const label = fullLabel.slice(0, 20); // LINE 規定最多 20 個字；圖片上還是會顯示完整的字
     if (keyboard) return { type: 'postback', label, data: 'keyboard', inputOption: 'openKeyboard' };
     if (page) return { type: 'uri', label, uri: `${base}${page}` };
     return { type: 'message', label, text };
