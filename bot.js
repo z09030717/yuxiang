@@ -38,8 +38,8 @@ import {
   chatMessage,
   errorMessage,
   helpMessage,
-  invoiceNumbersText,
-  invoiceResultText,
+  invoiceNumbersMessage,
+  invoiceResultMessage,
   NEWS_MORE,
   newsMessage,
   quoteMessage,
@@ -102,7 +102,7 @@ async function replyInInvoiceMode(text) {
   }
   try {
     const periods = await getInvoices();
-    if (wantsNumbers) return textMessage(invoiceNumbersText(periods));
+    if (wantsNumbers) return invoiceNumbersMessage(periods);
     const results = [...new Set(numbers)].slice(0, 30).map((number) => ({
       number,
       wins: periods.flatMap((period) => {
@@ -110,7 +110,7 @@ async function replyInInvoiceMode(text) {
         return win ? [{ ...win, period }] : [];
       }),
     }));
-    return textMessage(invoiceResultText(results, periods));
+    return invoiceResultMessage(results, periods);
   } catch (err) {
     console.error('發票對獎失敗：', err.message);
     return textMessage(INVOICE_ERROR);

@@ -536,11 +536,12 @@ test('發票分頁：對獎與說明，不會用到 AI', async () => {
   try {
     const ask = async (text) => (await createReply(sayAs('V', text))).text;
     assert.equal(await ask('發票對獎'), INVOICE_HELP);
-    const result = await ask('005 １２３ 11111111');
-    assert.match(result, /🎉 005 至少中六獎/);
-    assert.match(result, /❌ 123 沒中/);
-    assert.match(result, /🎉 11111111 中六獎.*\n.*7～8月.*116\/1\/5/);
-    assert.match(await ask('中獎號碼'), /97606522/);
+    const card = async (text) => JSON.stringify(await createReply(sayAs('V', text)));
+    const result = await card('005 １２３ 11111111');
+    assert.match(result, /"005".*至少中六獎 200 元/);
+    assert.match(result, /沒中".*"123"/);
+    assert.match(result, /"11111111".*中六獎 200 元.*7～8月發票，116\/1\/5 前可領獎/);
+    assert.match(await card('中獎號碼'), /"97606".*"522"/);
     assert.equal(await ask('1234'), INVOICE_HELP);
     assert.equal(await ask('台中'), INVOICE_HELP);
     assert.equal(fetchMock.mock.callCount(), 1);

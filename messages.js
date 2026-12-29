@@ -492,28 +492,105 @@ export function newsMessage({ news, time }) {
 
 // ===== 發票對獎 =====
 const claimText = ({ deadline }) => `${Number(deadline.slice(0, 4)) - 1911}/${monthDay(deadline)} 前可領獎`;
+const shortName = ({ name }) => name.replace(/^\d+年/, ''); // 115年9～10月 → 9～10月
 
-export function invoiceNumbersText(periods) {
-  const blocks = periods.map(
-    (period) =>
-      `【${period.name}】\n特別獎：${period.special}\n特獎：${period.grand}\n頭獎：${period.first.join('、')}\n${claimText(period)}`,
-  );
-  return `🧾 統一發票中獎號碼\n\n${blocks.join('\n\n')}\n\n直接輸入發票末三碼就能對獎。\n資料來源：財政部`;
+function invoiceCard(altText, title, note, contents) {
+  return {
+    type: 'flex',
+    altText: altText.slice(0, 400),
+    contents: {
+      type: 'bubble',
+      size: 'giga',
+      body: {
+        type: 'box',
+        layout: 'vertical',
+        backgroundColor: DARK,
+        paddingAll: '14px',
+        spacing: 'md',
+        contents: [
+          { type: 'text', text: title, size: 'lg', weight: 'bold', color: '#FFFFFF' },
+          { type: 'separator', color: '#3C4043' },
+          ...contents,
+          { type: 'separator', color: '#3C4043' },
+          smallText(note, { align: 'center' }),
+        ],
+      },
+    },
+  };
 }
 
-// results：[{ number, wins: [{ prize, amount, maybe, period }] }]
-export function invoiceResultText(results, periods) {
-  const lines = results.map(({ number, wins }) => {
-    if (wins.length === 0) return `❌ ${number} 沒中`;
-    return wins
-      .map(({ prize, amount, maybe, period }) => {
-        if (!maybe) return `🎉 ${number} 中${prize}！${amount.toLocaleString('en-US')} 元\n　要是${period.name}的發票，${claimText(period)}`;
-        return prize
-          ? `🎉 ${number} 至少中${prize} ${amount} 元！\n　要是${period.name}的發票，請輸入完整 8 碼看是不是更大獎`
-          : `👀 ${number} 和${period.name}的特別獎或特獎末三碼相同\n　要 8 碼全中才算，請輸入完整 8 碼確認`;
-      })
-      .join('\n');
+// 最新一期放右邊，和上拉視窗一樣；末三碼用黃色標出來
+export function invoiceNumbersMessage(periods) {
+  const number = (value) => ({
+    type: 'text',
+    size: 'lg',
+    align: 'center',
+    contents: [
+      { type: 'span', text: value.slice(0, -3), color: '#FFFFFF' },
+      { type: 'span', text: value.slice(-3), color: '#FFCC00', weight: 'bold' },
+    ],
   });
-  const names = periods.map(({ name }) => name).join('、');
-  return `${lines.join('\n')}\n\n對獎期別：${names}\n領獎前請以財政部公告為準。`;
+  const label = (text) => smallText(text, { align: 'center', margin: 'md' });
+  const columns = periods.toReversed().map((period) => ({
+    type: 'box',
+    layout: 'vertical',
+    flex: 1,
+    contents: [
+      { type: 'text', text: period.name, size: 'md', weight: 'bold', color: '#FFFFFF', align: 'center' },
+      label('特別獎 1,000 萬'), number(period.special),
+      label('特獎 200 萬'), number(period.grand),
+      label('頭獎 20 萬'), ...period.first.map(number),
+      label(claimText(period)),
+    ],
+  }));
+  return invoiceCard(`中獎號碼：${periods.map(({ name }) => name).join('、')}`, '統一發票中獎號碼', '來源：財政部', [
+    { type: 'box', layout: 'horizontal', contents: columns },
+  ]);
+}
+
+// 一個中獎號碼一列：左邊號碼，右邊是獎項和一句提醒
+function winRow(number, { prize, amount, maybe, period }) {
+  const month = shortName(period);
+  let [title, note] = [`中${prize} ${amount.toLocaleString('en-US')} 元`, `${month}發票，${claimText(period)}`];
+  if (maybe && prize) [title, note] = [`至少中${prize} ${amount} 元`, `${month}發票，輸入 8 碼看有沒有更大獎`];
+  if (maybe && !prize) [title, note] = ['有機會中大獎', `${month}發票，要 8 碼全中，請輸入 8 碼`];
+  return {
+    type: 'box',
+    layout: 'horizontal',
+    spacing: 'lg',
+    contents: [
+      { type: 'text', text: number, size: 'xl', weight: 'bold', color: '#FFCC00', flex: 0, gravity: 'center' },
+      {
+        type: 'box',
+        layout: 'vertical',
+        contents: [
+          { type: 'text', text: `${maybe && !prize ? '👀' : '🎉'} ${title}`, size: 'md', weight: 'bold', color: '#FFFFFF' },
+          smallText(note, { adjustMode: 'shrink-to-fit' }),
+        ],
+      },
+    ],
+  };
+}
+
+// results：[{ number, wins: [{ prize, amount, maybe, period }] }]；沒中的號碼合成一列
+export function invoiceResultMessage(results, periods) {
+  const winners = results.filter(({ wins }) => wins.length > 0);
+  const losers = results.filter(({ wins }) => wins.length === 0).map(({ number }) => number);
+  const lost = {
+    type: 'box',
+    layout: 'horizontal',
+    spacing: 'lg',
+    contents: [
+      { type: 'text', text: '❌ 沒中', size: 'md', color: '#BDC1C6', flex: 0 },
+      { type: 'text', text: losers.join('、'), size: 'md', color: '#FFFFFF', wrap: true },
+    ],
+  };
+  const summary = [
+    winners.length && `🎉 ${winners.map(({ number }) => number).join('、')} 對到獎`,
+    losers.length && `❌ ${losers.join('、')} 沒中`,
+  ].filter(Boolean).join('，');
+  return invoiceCard(`對獎結果：${summary}`, '對獎結果', `${periods.toReversed().map(shortName).join('、')}｜領獎以財政部公告為準`, [
+    ...winners.flatMap(({ number, wins }) => wins.map((win) => winRow(number, win))),
+    ...(losers.length ? [lost] : []),
+  ]);
 }
