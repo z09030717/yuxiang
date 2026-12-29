@@ -48,15 +48,14 @@ const MENUS = [
   {
     mode: WEATHER,
     image: 'richmenu.png',
-    height: 1686,
+    height: 843,
     items: MENU,
     areas: [
-      { x: 0, y: 236, width: 1640, height: 900 },
-      { x: 1640, y: 236, width: 860, height: 450 },
-      { x: 1640, y: 686, width: 860, height: 450 },
-      ...split(MENU.length - 3, 1136, 550),
+      { x: 0, y: 236, width: 1640, height: 607 },
+      { x: 1640, y: 236, width: 860, height: 303 },
+      { x: 1640, y: 539, width: 860, height: 304 },
     ],
-    styleOf: (i) => (i === 0 ? ['big', '#FFE9C2'] : i < 3 ? [`side side${i}`, '#3A1410'] : ['city', '#A3182B']),
+    styleOf: (i) => (i === 0 ? ['big', '#FFE9C2'] : [`side side${i}`, '#3A1410']),
   },
   RAIL_MENU,
   {
@@ -117,14 +116,11 @@ async function buildHtml({ mode, height, items, areas, styleOf }) {
     .train small { font-size: 72px; margin-top: 6px; }
     .thsr { background: #B8480E; }
     .big { background: #A3182B; color: #FFE9C2; border: 14px solid #E0A83C; }
-    .big i { font-size: 340px; } .big b { font-size: 180px; }
-    .big small { font-size: 80px; margin-top: 10px; }
+    .big i { font-size: 200px; } .big b { font-size: 150px; }
+    .big small { font-size: 70px; }
     .side { flex-direction: row !important; gap: 36px; color: #3A1410; }
-    .side i { font-size: 200px; } .side b { font-size: 112px; }
+    .side i { font-size: 150px; } .side b { font-size: 112px; }
     .side1 { background: #FFD166; } .side2 { background: #BFE3DD; }
-    .city i { font-size: 200px; }
-    .city b { margin-top: 28px; width: 100%; max-width: 330px; padding: 14px 0; text-align: center;
-      font-size: 104px; color: #FFF6EC; background: #A3182B; border-radius: 40px; }
   </style>${tabs.join('')}${cells.join('')}`;
 }
 
@@ -206,7 +202,7 @@ async function applyMenus(images) {
 }
 
 try {
-  if (MENU.length < 7 || MENU.length > 11) throw new Error(`MENU 要有 7～11 格，現在是 ${MENU.length} 格`);
+  if (MENU.length !== 3) throw new Error(`MENU 要剛好 3 格，現在是 ${MENU.length} 格`);
   if (AI_MENU.length !== 4) throw new Error(`AI_MENU 要剛好 4 格，現在是 ${AI_MENU.length} 格`);
   for (const [name, items] of Object.entries({ INVOICE_MENU })) {
     if (items.length < 3 || items.length > 5) throw new Error(`${name} 要有 3～5 格，現在是 ${items.length} 格`);

@@ -34,7 +34,6 @@ import {
   helpMessage,
   invoiceNumbersText,
   invoiceResultText,
-  plainMessage,
   railMessage,
   textMessage,
   weatherMessage,
@@ -70,29 +69,29 @@ async function replyInWeatherMode(text) {
 }
 
 async function replyInRailMode(text) {
-  if (needsCare(text)) return plainMessage(CARE);
-  if (isCommand(text, [...HELP_KEYWORDS, ...RAIL_HELP_KEYWORDS])) return plainMessage(RAIL_HELP);
-  if (!hasRailKey()) return plainMessage(RAIL_NOT_READY);
+  if (needsCare(text)) return textMessage(CARE);
+  if (isCommand(text, [...HELP_KEYWORDS, ...RAIL_HELP_KEYWORDS])) return textMessage(RAIL_HELP);
+  if (!hasRailKey()) return textMessage(RAIL_NOT_READY);
   try {
     const trip = await searchTrains(text);
-    return trip ? railMessage(trip) : plainMessage(RAIL_HELP);
+    return trip ? railMessage(trip) : textMessage(RAIL_HELP);
   } catch (err) {
     console.error('查詢車次失敗：', err.message);
-    return plainMessage(RAIL_ERROR);
+    return textMessage(RAIL_ERROR);
   }
 }
 
 async function replyInInvoiceMode(text) {
-  if (needsCare(text)) return plainMessage(CARE);
-  if (isCommand(text, INVOICE_PRIZE_KEYWORDS)) return plainMessage(INVOICE_PRIZES);
+  if (needsCare(text)) return textMessage(CARE);
+  if (isCommand(text, INVOICE_PRIZE_KEYWORDS)) return textMessage(INVOICE_PRIZES);
   const numbers = text.normalize('NFKC').match(/\d+/g) ?? [];
   const wantsNumbers = isCommand(text, INVOICE_NUMBERS_KEYWORDS);
   if (!wantsNumbers && (numbers.length === 0 || !numbers.every(({ length }) => length === 3 || length === 8))) {
-    return plainMessage(INVOICE_HELP);
+    return textMessage(INVOICE_HELP);
   }
   try {
     const periods = await getInvoices();
-    if (wantsNumbers) return plainMessage(invoiceNumbersText(periods));
+    if (wantsNumbers) return textMessage(invoiceNumbersText(periods));
     const results = [...new Set(numbers)].slice(0, 30).map((number) => ({
       number,
       wins: periods.flatMap((period) => {
@@ -100,22 +99,22 @@ async function replyInInvoiceMode(text) {
         return win ? [{ ...win, period }] : [];
       }),
     }));
-    return plainMessage(invoiceResultText(results, periods));
+    return textMessage(invoiceResultText(results, periods));
   } catch (err) {
     console.error('發票對獎失敗：', err.message);
-    return plainMessage(INVOICE_ERROR);
+    return textMessage(INVOICE_ERROR);
   }
 }
 
 async function replyInAiMode(userId, text) {
-  if (isCommand(text, HELP_KEYWORDS)) return plainMessage(AI_HELP);
+  if (isCommand(text, HELP_KEYWORDS)) return textMessage(AI_HELP);
   if (isCommand(text, FORGET_KEYWORDS)) {
     forget(userId);
-    return plainMessage(FORGET_DONE);
+    return textMessage(FORGET_DONE);
   }
   const answer = await chatWithAI(userId, text);
-  if (answer) return plainMessage(answer);
-  return needsCare(text) ? plainMessage(CARE) : busyMessage();
+  if (answer) return textMessage(answer);
+  return needsCare(text) ? textMessage(CARE) : busyMessage();
 }
 
 // 回傳要回覆的訊息；不需要回覆時回傳 null
@@ -137,15 +136,15 @@ export async function createReply(event) {
   }
   if (isCommand(text, RAIL_KEYWORDS)) {
     await setMode(userId, RAIL);
-    return plainMessage(RAIL_HELP);
+    return textMessage(RAIL_HELP);
   }
   if (isCommand(text, INVOICE_KEYWORDS)) {
     await setMode(userId, INVOICE);
-    return plainMessage(INVOICE_HELP);
+    return textMessage(INVOICE_HELP);
   }
   if (isCommand(text, AI_KEYWORDS)) {
     await setMode(userId, AI);
-    return plainMessage(AI_HELP);
+    return textMessage(AI_HELP);
   }
   switch (await getMode(userId)) {
     case RAIL:

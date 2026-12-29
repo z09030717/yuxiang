@@ -1,7 +1,7 @@
 // 負責：產生要回覆給 LINE 使用者的訊息（台詞請到 texts.js 修改）
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { AI_BUSY, BUTTONS, CHATS, COMMENTS, ERROR, HELP, LIFF_ID } from './texts.js';
+import { AI_BUSY, CHATS, COMMENTS, ERROR, HELP, LIFF_ID } from './texts.js';
 import { hoursOfDay, next24Hours } from './weather.js';
 
 // 從清單中隨機挑一句
@@ -9,26 +9,9 @@ function pick(list) {
   return list[Math.floor(Math.random() * list.length)];
 }
 
-// 快速回覆按鈕（LINE 規定最多 13 個）
-function buildQuickReply(buttons) {
-  return {
-    items: buttons.slice(0, 13).map(({ label, text }) => ({
-      type: 'action',
-      action: { type: 'message', label, text },
-    })),
-  };
-}
-
-// 查天氣的按鈕（內容在 texts.js 的 BUTTONS）
-const quickReply = buildQuickReply(BUTTONS);
-
-// 只有文字、下方沒有按鈕（切換功能用圖文選單上方的分頁）
-export function plainMessage(text) {
-  return { type: 'text', text };
-}
-
+// 只有文字的訊息（切換功能用圖文選單上方的分頁）
 export function textMessage(text) {
-  return { type: 'text', text, quickReply };
+  return { type: 'text', text };
 }
 
 export function helpMessage() {
@@ -36,7 +19,7 @@ export function helpMessage() {
 }
 
 export function busyMessage() {
-  return plainMessage(pick(AI_BUSY));
+  return textMessage(pick(AI_BUSY));
 }
 
 export function errorMessage() {
@@ -52,7 +35,7 @@ export function videoMessage(name, folder = join(import.meta.dirname, 'public'))
   const [originalContentUrl, previewImageUrl] = files.map(
     (file) => `${baseUrl}/${encodeURIComponent(file)}`,
   );
-  return { type: 'video', originalContentUrl, previewImageUrl, quickReply };
+  return { type: 'video', originalContentUrl, previewImageUrl };
 }
 
 // 找出符合關鍵字的聊天回覆（可能包含影片）；沒有符合的回傳 null
@@ -227,7 +210,6 @@ export function weatherMessage({ city, days: allDays }, hourly, start) {
     type: 'flex',
     altText: `${city} ${monthDay(first.date)}：${first.weather}，${first.min}～${first.max}°C`,
     contents: { type: 'carousel', contents: days.slice(from).map(card) },
-    quickReply,
   };
 }
 
@@ -312,7 +294,7 @@ function railBubble({ system, name, from, to, trains, hasMore, freeSeat }, { dat
 // 高鐵和台鐵各一張卡片，可左右滑動
 export function railMessage({ from, to, date, time, results }) {
   if (results.length === 0) {
-    return plainMessage(`查不到「${from}到${to}」可以直達的車種，請確認站名，或拿掉「高鐵」「台鐵」再查一次。`);
+    return textMessage(`查不到「${from}到${to}」可以直達的車種，請確認站名，或拿掉「高鐵」「台鐵」再查一次。`);
   }
   const firsts = results.map(({ name, trains }) => `${name} ${trains[0]?.depart ?? '沒有班次'}`);
   return {

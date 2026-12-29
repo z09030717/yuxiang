@@ -94,26 +94,8 @@ export const CARE_KEYWORDS = ["不想活", "想死", "自殺", "自殘", "活不
 export const CARE =
   "姨很擔心你。如果你現在很難受，請撥 1925 安心專線（24 小時免費），有人會好好聽你說；有立即危險請打 119。你不用一個人撐著。";
 
-// 訊息下方的快速按鈕，由左到右排列，最多 13 個
-// label 是按鈕上的字（最多 20 字），text 是按下後會傳出的訊息
-export const BUTTONS = [
-  { label: "偷人", text: "偷人" },
-  { label: "臺北市", text: "臺北市天氣" },
-  { label: "新北市", text: "新北市天氣" },
-  { label: "桃園市", text: "桃園市天氣" },
-  { label: "新竹市", text: "新竹市天氣" },
-  { label: "臺中市", text: "臺中市天氣" },
-  { label: "彰化縣", text: "彰化縣天氣" },
-  { label: "嘉義市", text: "嘉義市天氣" },
-  { label: "臺南市", text: "臺南市天氣" },
-  { label: "高雄市", text: "高雄市天氣" },
-  { label: "屏東縣", text: "屏東縣天氣" },
-  { label: "宜蘭縣", text: "宜蘭縣天氣" },
-  { label: "花蓮縣", text: "花蓮縣天氣" },
-];
-
 // 「查天氣」的圖文選單，改完要執行 npm run menu 才會生效（不是 git push）
-// 共 7～11 格：第 1 格是左上大圖，第 2、3 格在右上，第 4 格以後是最下面一排
+// 剛好 3 格：第 1 格是左邊大圖，第 2、3 格在右邊
 // icon 是圖示（表情符號，或 Iconify 名稱如 solar:add-circle-outline），label 是圖上的字，text 是按下後會傳出的訊息
 export const MENU_BAR = "點我點我"; // 選單下方那條字，最多 14 個字
 export const MENU = [
@@ -125,13 +107,6 @@ export const MENU = [
   },
   { icon: "🔍", label: "查詢天氣", page: "?type=weather" }, // 打開上拉視窗選地點、日期
   { icon: "ic:baseline-assignment-ind", label: "怎麼用", text: "說明" },
-  { icon: "🏙️", label: "臺北", text: "臺北市天氣" },
-  { icon: "🌉", label: "新北", text: "新北市天氣" },
-  { icon: "♨️", label: "宜蘭", text: "宜蘭市天氣" },
-  { icon: "✈️", label: "桃園", text: "桃園市天氣" },
-  { icon: "🍖", label: "新竹", text: "新竹市天氣" },
-  { icon: "🧋", label: "臺中", text: "臺中市天氣" },
-  { icon: "🚢", label: "高雄", text: "高雄市天氣" },
 ];
 
 // 台鐵高鐵的選單是「查台鐵」「查高鐵」兩個按鈕，點下去會打開 public/rail.html 選車站
