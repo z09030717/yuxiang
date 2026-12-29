@@ -548,10 +548,12 @@ export function invoiceNumbersMessage(periods) {
   ]);
 }
 
+const prizeText = (amount) => (amount >= 1e4 ? `${(amount / 1e4).toLocaleString('en-US')} 萬元` : `${amount.toLocaleString('en-US')} 元`);
+
 // 一個中獎號碼一列：左邊號碼，右邊是獎項和一句提醒
 function winRow(number, { prize, amount, maybe, period }) {
   const month = shortName(period);
-  let [title, note] = [`中${prize} ${amount.toLocaleString('en-US')} 元`, `${month}發票，${claimText(period)}`];
+  let [title, note] = [`中${prize} ${prizeText(amount)}`, `${month}發票，${claimText(period)}`];
   if (maybe && prize) [title, note] = [`至少中${prize} ${amount} 元`, `${month}發票，輸入 8 碼看有沒有更大獎`];
   if (maybe && !prize) [title, note] = ['有機會中大獎', `${month}發票，要 8 碼全中，請輸入 8 碼`];
   return {
