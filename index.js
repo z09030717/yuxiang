@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import express from 'express';
 import { LineBotClient, middleware, SignatureValidationFailed, JSONParseError } from '@line/bot-sdk';
 import { createReply } from './bot.js';
+import { chartPng } from './chart.js';
+import { CITIES, getHourly } from './weather.js';
 
 const { LINE_CHANNEL_SECRET, LINE_CHANNEL_ACCESS_TOKEN, PORT = 3000 } = process.env;
 
@@ -23,6 +25,19 @@ const app = express();
 app.use(express.static(join(import.meta.dirname, 'public')));
 
 app.get('/', (req, res) => res.send('LINE 天氣機器人運作中'));
+
+// 天氣卡片裡的曲線圖，例如 /chart/臺中市.png
+app.get('/chart/:file', async (req, res) => {
+  const city = CITIES.find((name) => req.params.file === `${name}.png`);
+  if (!city) return res.sendStatus(404);
+  try {
+    const png = chartPng(await getHourly(city));
+    res.set('Cache-Control', 'public, max-age=600').type('png').send(png);
+  } catch (err) {
+    console.error('曲線圖失敗：', err.message);
+    res.sendStatus(503);
+  }
+});
 
 // middleware 會驗證請求真的來自 LINE，前面不可以再加 express.json()
 app.post('/webhook', middleware({ channelSecret: LINE_CHANNEL_SECRET }), (req, res) => {

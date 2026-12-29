@@ -13,15 +13,17 @@ import {
   WEATHER_KEYWORDS,
   WEATHER_ONLY,
 } from './texts.js';
-import { findCity, getForecast, isWeatherQuestion } from './weather.js';
+import { findCity, getForecast, getHourly, getWeekForecast, isWeatherQuestion, isWeekQuestion } from './weather.js';
 import {
   aiMessage,
   busyMessage,
+  chartMessage,
   chatMessage,
   errorMessage,
   forecastMessage,
   helpMessage,
   textMessage,
+  weekMessage,
 } from './messages.js';
 
 // 整句剛好是關鍵字才算，忽略空格和大小寫
@@ -31,9 +33,17 @@ function isCommand(text, keywords) {
 
 const needsCare = (text) => CARE_KEYWORDS.some((word) => text.includes(word));
 
-async function weatherCard(city) {
+async function weatherCard(city, text) {
   try {
-    return forecastMessage(await getForecast(city));
+    if (isWeekQuestion(text)) return weekMessage(await getWeekForecast(city));
+    const [forecast, hourly] = await Promise.all([
+      getForecast(city),
+      // 曲線圖需要公開網址；沒有網址或抓不到逐時資料時，改用原本的三張卡片
+      process.env.RENDER_EXTERNAL_URL
+        ? getHourly(city).catch((err) => console.error('逐時預報失敗：', err.message))
+        : null,
+    ]);
+    return hourly ? chartMessage(forecast, hourly) : forecastMessage(forecast);
   } catch (err) {
     console.error('查詢天氣失敗：', err.message);
     return errorMessage();
@@ -42,7 +52,7 @@ async function weatherCard(city) {
 
 async function replyInWeatherMode(text) {
   const city = findCity(text);
-  if (city && isWeatherQuestion(text, city)) return weatherCard(city);
+  if (city && isWeatherQuestion(text, city)) return weatherCard(city, text);
   if (needsCare(text)) return textMessage(CARE);
   if (isCommand(text, HELP_KEYWORDS)) return helpMessage();
   return chatMessage(text) ?? textMessage(WEATHER_ONLY);
@@ -68,7 +78,7 @@ export async function createReply(event) {
   if (event.source.type !== 'user') {
     // 在群組裡只有真的問天氣才回覆
     const city = findCity(text);
-    return city && isWeatherQuestion(text, city) ? weatherCard(city) : null;
+    return city && isWeatherQuestion(text, city) ? weatherCard(city, text) : null;
   }
 
   const { userId } = event.source;
