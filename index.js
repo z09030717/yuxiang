@@ -4,7 +4,7 @@ import express from 'express';
 import { LineBotClient, middleware, SignatureValidationFailed, JSONParseError } from '@line/bot-sdk';
 import { createReply } from './bot.js';
 import { chartSvg, toPng, weekSvg } from './chart.js';
-import { getHistory, MARKET, withLatest } from './history.js';
+import { getHistory, getIntraday, MARKET, withLatest } from './history.js';
 import { getLatestInvoices } from './invoice.js';
 import { getMovies, keepNetflixFresh } from './movies.js';
 import { getQuotes, searchQuotes } from './quotes.js';
@@ -117,6 +117,16 @@ app.get('/history/:code', async (req, res) => {
   }
 });
 
+// 大盤的每分鐘、每小時曲線圖
+app.get('/intraday', async (req, res) => {
+  try {
+    res.json(await getIntraday());
+  } catch (err) {
+    console.error('大盤盤中資料失敗：', err.message);
+    res.sendStatus(503);
+  }
+});
+
 // 上拉視窗的電影排行：Netflix 台灣排行和電影院票房
 app.get('/movies', async (req, res) => res.json(await getMovies()));
 
@@ -163,6 +173,7 @@ app.listen(PORT, (err) => {
   }
   keepNetflixFresh();
   keepStockFresh();
+  getIntraday().catch((err) => console.error('大盤盤中資料失敗：', err.message));
   getQuotes(); // 先載入個股資料，第一個人查的時候就不用等
   console.log(`伺服器已啟動：http://localhost:${PORT}（Webhook 路徑：/webhook）`);
 });

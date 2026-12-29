@@ -32,6 +32,58 @@ export function getHistory(code) {
   return saved.get(code).request;
 }
 
+// ===== 大盤的每分鐘、每小時 =====
+// 免費資料只有大盤（每 5 秒一筆），個股的分鐘資料要付費；FinMind 也不能拿來顯示即時資料，所以當天的收盤後才拿
+const HOURS = ['10:00', '11:00', '12:00', '13:00', '13:30'];
+const HOUR_DAYS = 10; // 每小時的圖要看幾個交易日
+
+// 一天的資料整理成：before 前一天收盤、minutes 每分鐘最後一筆、hours 每個整點；還沒收盤或沒開盤時回傳 null
+export function parseIntraday({ data }) {
+  const rows = data.filter((row) => row.TAIEX > 0).sort((a, b) => a.date.localeCompare(b.date));
+  if (rows.length === 0 || rows.at(-1).date.slice(11) < '13:30:00') return null;
+  const [first, ...trades] = rows; // 09:00:00 那一筆是前一天的收盤
+  const minutes = [...new Map(trades.map(({ date, TAIEX }) => [date.slice(0, 16), TAIEX]))];
+  const day = first.date.slice(0, 10);
+  const hours = HOURS.map((time) => [`${day} ${time}`, trades.findLast(({ date }) => date.slice(11) <= `${time}:00`)?.TAIEX]).filter(([, value]) => value);
+  return { before: first.TAIEX, minutes, hours };
+}
+
+const intradays = new Map(); // 收盤後的資料不會再變，每天只要下載一次
+
+async function getIntradayOf(day) {
+  if (!intradays.has(day)) {
+    const query = new URLSearchParams({ dataset: 'TaiwanVariousIndicators5Seconds', start_date: day });
+    const result = parseIntraday(await download(`${API_URL}?${query}`, 8_000).then((res) => res.json()));
+    if (!result) return null;
+    intradays.set(day, result);
+  }
+  return intradays.get(day);
+}
+
+async function loadIntraday() {
+  const days = (await getHistory(MARKET)).slice(-HOUR_DAYS).map(({ date }) => date);
+  const now = new Date(Date.now() + 8 * 60 * MINUTE).toISOString(); // 台灣時間
+  const today = now.slice(0, 10);
+  if (now.slice(11, 16) >= '14:00' && !days.includes(today)) days.push(today);
+  const wanted = days.slice(-HOUR_DAYS);
+  for (const day of intradays.keys()) if (day < wanted[0]) intradays.delete(day);
+  const results = (await Promise.all(wanted.map((day) => getIntradayOf(day).catch((err) => console.error('大盤盤中資料失敗：', day, err.message))))).filter(Boolean);
+  if (results.length === 0) throw new Error('沒有大盤盤中資料');
+  const { before, minutes } = results.at(-1);
+  return { before, minutes, hours: results.flatMap(({ hours }) => hours) };
+}
+
+let intraday = { expires: 0 }; // 留 5 分鐘，失敗的 1 分鐘後再試
+
+export function getIntraday() {
+  if (Date.now() > intraday.expires) {
+    const entry = { expires: Date.now() + 5 * MINUTE, request: loadIntraday() };
+    entry.request.catch(() => { entry.expires = Date.now() + MINUTE; });
+    intraday = entry;
+  }
+  return intraday.request;
+}
+
 // 歷史資料比較新時（例如傍晚已經有今天的收盤），換成新的價格；本益比那些還是舊的，就不顯示
 export function withLatest(quote, days) {
   const last = days.at(-1);

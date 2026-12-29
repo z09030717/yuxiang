@@ -12,7 +12,7 @@ import { checkNumber, claimable, parseInvoice } from './invoice.js';
 import { downloadStations, parseStations, parseWhen } from './rail.js';
 import { netflixIsOld, parseCinema, parseNetflix } from './movies.js';
 import { parseFeed } from './news.js';
-import { parseHistory, withLatest } from './history.js';
+import { parseHistory, parseIntraday, withLatest } from './history.js';
 import { matchQuote, parseQuotes, searchQuotes } from './quotes.js';
 import { parseClose, parseStock } from './stock.js';
 import { addDetails } from './tmdb.js';
@@ -209,6 +209,17 @@ test('影片與封面圖都存在時才產生影片訊息', () => {
     delete process.env.RENDER_EXTERNAL_URL;
     rmSync(folder, { recursive: true });
   }
+});
+
+test('大盤盤中：整理成每分鐘和每小時，還沒收盤不顯示', () => {
+  const row = (time, TAIEX) => ({ date: `2026-12-28 ${time}`, TAIEX });
+  const data = [row('09:00:00', 100), row('09:00:05', 101), row('09:00:55', 102), row('09:01:00', 103), row('10:00:00', 104), row('10:00:05', 105), row('13:30:00', 106)];
+  const { before, minutes, hours } = parseIntraday({ data });
+  assert.equal(before, 100);
+  assert.deepEqual(minutes, [['2026-12-28 09:00', 102], ['2026-12-28 09:01', 103], ['2026-12-28 10:00', 105], ['2026-12-28 13:30', 106]]);
+  assert.deepEqual([hours[0], hours[1], hours.at(-1)], [['2026-12-28 10:00', 104], ['2026-12-28 11:00', 105], ['2026-12-28 13:30', 106]]);
+  assert.equal(parseIntraday({ data: data.slice(0, -1) }), null);
+  assert.equal(parseIntraday({ data: [] }), null);
 });
 
 const sayAs = (userId, text) => ({ ...say(text), source: { type: 'user', userId } });
