@@ -3,125 +3,485 @@
  "films": [
   {
    "rank": 1,
+   "week": "2026-12-20",
+   "place": 1,
    "title": "Kungfu (International Cut)",
    "season": "",
    "weeks": 1
   },
   {
    "rank": 2,
+   "week": "2026-12-20",
+   "place": 2,
    "title": "V",
    "season": "",
    "weeks": 3
   },
   {
    "rank": 3,
+   "week": "2026-12-20",
+   "place": 3,
    "title": "Proxies",
    "season": "",
    "weeks": 1
   },
   {
    "rank": 4,
+   "week": "2026-12-20",
+   "place": 4,
    "title": "Spider-Man: Brand New Day",
    "season": "",
    "weeks": 4
   },
   {
    "rank": 5,
+   "week": "2026-12-20",
+   "place": 5,
    "title": "Bad Day",
    "season": "",
    "weeks": 2
   },
   {
    "rank": 6,
+   "week": "2026-12-20",
+   "place": 6,
    "title": "Give Me Some Sugah",
    "season": "",
    "weeks": 1
   },
   {
    "rank": 7,
+   "week": "2026-12-20",
+   "place": 7,
    "title": "The Lychee Road",
    "season": "",
    "weeks": 2
   },
   {
    "rank": 8,
+   "week": "2026-12-20",
+   "place": 8,
    "title": "Busted Water Pipes",
    "season": "",
    "weeks": 3
   },
   {
    "rank": 9,
+   "week": "2026-12-20",
+   "place": 9,
    "title": "Insidious: Out of the Further",
    "season": "",
    "weeks": 1
   },
   {
    "rank": 10,
+   "week": "2026-12-20",
+   "place": 10,
    "title": "Dune",
    "season": "",
    "weeks": 7
+  },
+  {
+   "rank": 11,
+   "week": "2026-12-13",
+   "place": 3,
+   "title": "Log in Survival Verdict",
+   "season": "",
+   "weeks": 1
+  },
+  {
+   "rank": 12,
+   "week": "2026-12-13",
+   "place": 5,
+   "title": "My Crazy Feminist Girlfriend",
+   "season": "",
+   "weeks": 1
+  },
+  {
+   "rank": 13,
+   "week": "2026-12-13",
+   "place": 7,
+   "title": "Scare Out",
+   "season": "",
+   "weeks": 2
+  },
+  {
+   "rank": 14,
+   "week": "2026-12-13",
+   "place": 8,
+   "title": "Nobody",
+   "season": "",
+   "weeks": 5
+  },
+  {
+   "rank": 15,
+   "week": "2026-12-13",
+   "place": 10,
+   "title": "Steps",
+   "season": "",
+   "weeks": 4
+  },
+  {
+   "rank": 16,
+   "week": "2026-12-06",
+   "place": 4,
+   "title": "Crayon Shinchan the Movie: Super Hot! The Spicy Kasukabe Dancers",
+   "season": "",
+   "weeks": 1
+  },
+  {
+   "rank": 17,
+   "week": "2026-12-06",
+   "place": 5,
+   "title": "The Concubine",
+   "season": "",
+   "weeks": 1
+  },
+  {
+   "rank": 18,
+   "week": "2026-12-06",
+   "place": 7,
+   "title": "Fist to Fist",
+   "season": "",
+   "weeks": 1
+  },
+  {
+   "rank": 19,
+   "week": "2026-12-06",
+   "place": 9,
+   "title": "The Mosquito Bowl",
+   "season": "",
+   "weeks": 2
+  },
+  {
+   "rank": 20,
+   "week": "2026-12-06",
+   "place": 10,
+   "title": "Kokuho",
+   "season": "",
+   "weeks": 1
+  },
+  {
+   "rank": 21,
+   "week": "2026-11-29",
+   "place": 4,
+   "title": "Guarding Stars",
+   "season": "",
+   "weeks": 2
+  },
+  {
+   "rank": 22,
+   "week": "2026-11-29",
+   "place": 5,
+   "title": "One Year to Live, Buy a Man",
+   "season": "",
+   "weeks": 4
+  },
+  {
+   "rank": 23,
+   "week": "2026-11-29",
+   "place": 6,
+   "title": "Double Happiness",
+   "season": "",
+   "weeks": 10
+  },
+  {
+   "rank": 24,
+   "week": "2026-11-29",
+   "place": 7,
+   "title": "Girl",
+   "season": "",
+   "weeks": 4
+  },
+  {
+   "rank": 25,
+   "week": "2026-11-29",
+   "place": 8,
+   "title": "Salli",
+   "season": "",
+   "weeks": 4
+  },
+  {
+   "rank": 26,
+   "week": "2026-11-29",
+   "place": 9,
+   "title": "Drop",
+   "season": "",
+   "weeks": 1
+  },
+  {
+   "rank": 27,
+   "week": "2026-11-29",
+   "place": 10,
+   "title": "The Adventure",
+   "season": "",
+   "weeks": 4
+  },
+  {
+   "rank": 28,
+   "week": "2026-11-22",
+   "place": 5,
+   "title": "Never Surrender",
+   "season": "",
+   "weeks": 2
+  },
+  {
+   "rank": 29,
+   "week": "2026-11-22",
+   "place": 7,
+   "title": "Heartland",
+   "season": "",
+   "weeks": 1
+  },
+  {
+   "rank": 30,
+   "week": "2026-11-22",
+   "place": 8,
+   "title": "Final Destination: Bloodlines",
+   "season": "",
+   "weeks": 4
   }
  ],
  "shows": [
   {
    "rank": 1,
+   "week": "2026-12-20",
+   "place": 1,
    "title": "Our Blues",
    "season": "第 1 季",
    "weeks": 3
   },
   {
    "rank": 2,
+   "week": "2026-12-20",
+   "place": 2,
    "title": "Tantara",
    "season": "",
    "weeks": 2
   },
   {
    "rank": 3,
+   "week": "2026-12-20",
+   "place": 3,
    "title": "Gift",
    "season": "",
    "weeks": 2
   },
   {
    "rank": 4,
+   "week": "2026-12-20",
+   "place": 4,
    "title": "100 Days of Deception",
    "season": "",
    "weeks": 10
   },
   {
    "rank": 5,
+   "week": "2026-12-20",
+   "place": 5,
    "title": "The Apothecary Diaries",
    "season": "第 3 季",
    "weeks": 11
   },
   {
    "rank": 6,
+   "week": "2026-12-20",
+   "place": 6,
    "title": "Fool Night",
    "season": "第 1 季",
    "weeks": 4
   },
   {
    "rank": 7,
+   "week": "2026-12-20",
+   "place": 7,
    "title": "River of No Return",
    "season": "第 1 季",
    "weeks": 4
   },
   {
    "rank": 8,
+   "week": "2026-12-20",
+   "place": 8,
    "title": "Special Ops: Lioness",
    "season": "第 1 季",
    "weeks": 2
   },
   {
    "rank": 9,
+   "week": "2026-12-20",
+   "place": 9,
    "title": "The Story Untold",
    "season": "第 1 季",
    "weeks": 2
   },
   {
    "rank": 10,
+   "week": "2026-12-20",
+   "place": 10,
    "title": "Miracles of the ER",
    "season": "第 1 季",
    "weeks": 6
+  },
+  {
+   "rank": 11,
+   "week": "2026-12-13",
+   "place": 10,
+   "title": "Sunshine Through the Rain",
+   "season": "第 1 季",
+   "weeks": 6
+  },
+  {
+   "rank": 12,
+   "week": "2026-12-06",
+   "place": 5,
+   "title": "The Blue Road",
+   "season": "",
+   "weeks": 3
+  },
+  {
+   "rank": 13,
+   "week": "2026-12-06",
+   "place": 10,
+   "title": "Doctor X: Mafia in White",
+   "season": "",
+   "weeks": 9
+  },
+  {
+   "rank": 14,
+   "week": "2026-11-29",
+   "place": 7,
+   "title": "Where the Mask Ends",
+   "season": "第 1 季",
+   "weeks": 7
+  },
+  {
+   "rank": 15,
+   "week": "2026-11-29",
+   "place": 8,
+   "title": "The Devil's Plan",
+   "season": "第 3 季",
+   "weeks": 3
+  },
+  {
+   "rank": 16,
+   "week": "2026-11-22",
+   "place": 7,
+   "title": "Dead-End Job",
+   "season": "",
+   "weeks": 4
+  },
+  {
+   "rank": 17,
+   "week": "2026-11-22",
+   "place": 10,
+   "title": "Tomb Raider King",
+   "season": "第 1 季",
+   "weeks": 1
+  },
+  {
+   "rank": 18,
+   "week": "2026-11-15",
+   "place": 9,
+   "title": "Driving Mom Crazy",
+   "season": "第 1 季",
+   "weeks": 4
+  },
+  {
+   "rank": 19,
+   "week": "2026-11-15",
+   "place": 10,
+   "title": "Midnight Diner",
+   "season": "第 6 季",
+   "weeks": 3
+  },
+  {
+   "rank": 20,
+   "week": "2026-11-08",
+   "place": 9,
+   "title": "Firefly Wedding",
+   "season": "第 1 季",
+   "weeks": 2
+  },
+  {
+   "rank": 21,
+   "week": "2026-11-08",
+   "place": 10,
+   "title": "Lupin",
+   "season": "第 4 部",
+   "weeks": 2
+  },
+  {
+   "rank": 22,
+   "week": "2026-11-01",
+   "place": 8,
+   "title": "Cyberpunk: Edgerunners",
+   "season": "",
+   "weeks": 2
+  },
+  {
+   "rank": 23,
+   "week": "2026-11-01",
+   "place": 9,
+   "title": "Take Charge of My Heart",
+   "season": "",
+   "weeks": 4
+  },
+  {
+   "rank": 24,
+   "week": "2026-10-25",
+   "place": 6,
+   "title": "Extraordinary Attorney Minami",
+   "season": "第 1 季",
+   "weeks": 1
+  },
+  {
+   "rank": 25,
+   "week": "2026-10-25",
+   "place": 9,
+   "title": "Irreplaceable",
+   "season": "第 1 季",
+   "weeks": 4
+  },
+  {
+   "rank": 26,
+   "week": "2026-10-25",
+   "place": 10,
+   "title": "PoliticaLupin",
+   "season": "第 1 季",
+   "weeks": 1
+  },
+  {
+   "rank": 27,
+   "week": "2026-10-18",
+   "place": 7,
+   "title": "Below",
+   "season": "",
+   "weeks": 1
+  },
+  {
+   "rank": 28,
+   "week": "2026-10-18",
+   "place": 9,
+   "title": "The Other Side",
+   "season": "第 1 季",
+   "weeks": 3
+  },
+  {
+   "rank": 29,
+   "week": "2026-10-18",
+   "place": 10,
+   "title": "The Fixers",
+   "season": "第 1 季",
+   "weeks": 5
+  },
+  {
+   "rank": 30,
+   "week": "2026-10-11",
+   "place": 6,
+   "title": "Plastic Beauty",
+   "season": "第 1 季",
+   "weeks": 4
   }
  ]
 }

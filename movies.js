@@ -10,12 +10,23 @@ const CINEMA_URL = 'https://boxofficetw.tfai.org.tw/OpenData/statistic/since2016
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const RECENT_DAYS = 60; // 票房排行只算最近幾天內上映的電影
-const CINEMA_SIZE = 30; // 票房排行顯示幾名
+const CHART_SIZE = 30; // 每個排行顯示幾部
 
-// 從檔案裡找出台灣最新一週的排行；檔案照國家和週次排好，讀完那一週就停
+// Netflix 每週只公布前 10 名，所以 11 名以後用前幾週上過榜的片補到 30 部（week 是上榜的那一週，place 是當週名次）
+function buildChart(rows) {
+  const titles = new Set();
+  return rows
+    .toSorted((a, b) => b.week.localeCompare(a.week) || a.place - b.place)
+    .filter(({ title }) => !titles.has(title) && titles.add(title)) // 同一部片只留最近一次
+    .slice(0, CHART_SIZE)
+    .map((item, i) => ({ rank: i + 1, ...item }));
+}
+
+// 從檔案裡找出台灣的排行；檔案照國家排好，同一個國家從最新一週往前排，湊滿 30 部就停
 export async function parseNetflix(chunks) {
   const decoder = new TextDecoder();
-  const result = { week: '', films: [], shows: [] };
+  const rows = { films: [], shows: [] };
+  let week = '';
   let columns;
   let rest = '';
   const read = (line) => {
@@ -25,12 +36,15 @@ export async function parseNetflix(chunks) {
       return false;
     }
     const item = Object.fromEntries(columns.map((name, i) => [name, cells[i]]));
-    if (item.country_iso2 !== 'TW') return result.week !== '';
-    if (result.week && item.week !== result.week) return true;
-    result.week = item.week;
+    if (item.country_iso2 !== 'TW') return week !== '';
+    if (item.week !== week) {
+      if (Object.values(rows).every((list) => new Set(list.map(({ title }) => title)).size >= CHART_SIZE)) return true;
+      week = item.week;
+    }
     const season = /: (Season|Part) (\d+)$/.exec(item.season_title);
-    (item.category === 'TV' ? result.shows : result.films).push({
-      rank: Number(item.weekly_rank),
+    (item.category === 'TV' ? rows.shows : rows.films).push({
+      week: item.week,
+      place: Number(item.weekly_rank),
       title: item.show_title,
       season: season ? `第 ${season[2]} ${season[1] === 'Season' ? '季' : '部'}` : '',
       weeks: Number(item.cumulative_weeks_in_top_10),
@@ -38,11 +52,11 @@ export async function parseNetflix(chunks) {
     return false;
   };
   const finish = () => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(result.week) || !result.films.length || !result.shows.length) {
+    const [films, shows] = [buildChart(rows.films), buildChart(rows.shows)];
+    if (!films.length || !shows.length || !/^\d{4}-\d{2}-\d{2}$/.test(films[0].week)) {
       throw new Error('Netflix 排行的格式和預期不同');
     }
-    for (const list of [result.films, result.shows]) list.sort((a, b) => a.rank - b.rank);
-    return result;
+    return { week: films[0].week, films, shows };
   };
   for await (const chunk of chunks) {
     const lines = (rest + decoder.decode(chunk, { stream: true })).split('\n');
@@ -90,7 +104,7 @@ export function parseCinema({ End, List }) {
   }))
     .filter(({ title, date, money }) => title && date >= since && date <= until && money > 0)
     .sort((a, b) => b.money - a.money)
-    .slice(0, CINEMA_SIZE);
+    .slice(0, CHART_SIZE);
   if (films.length === 0) throw new Error('沒有取得票房資料');
   return { until, films };
 }

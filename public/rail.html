@@ -457,7 +457,7 @@ function showChart() {
   }
   $('note').textContent = kind === 'cinema'
     ? `最近上映電影的累計票房，統計到 ${shortDate(cinema.until)}`
-    : `Netflix 台灣每週排行，統計到 ${shortDate(netflix.week)}`;
+    : `前 10 名是 ${shortDate(netflix.week)} 那週的台灣排行，之後是前幾週上榜的`;
   const list = kind === 'cinema'
     ? cinema.films.map(({ title, date, money, genres, overview, country, company, theaters, tickets }, i) => ({
       rank: i + 1, title, genres, lines: [moneyText(money), `${shortDate(date)} 上映`],
@@ -466,8 +466,8 @@ function showChart() {
         [genres?.join('、'), country, theaters && `${theaters} 家戲院上映`, tickets && `${tickets.toLocaleString()} 人次`, company && `發行：${company}`].filter(Boolean).join('｜'),
       ],
     }))
-    : netflix[kind].map(({ rank, title, name, genres, overview, season, weeks }) => ({
-      rank, genres, title: [name || title, season].filter(Boolean).join(' '), original: name && name !== title ? title : '', lines: [weeks === 1 ? '新進榜' : `進榜 ${weeks} 週`],
+    : netflix[kind].map(({ rank, title, name, genres, overview, season, weeks, week, place }) => ({
+      rank, genres, title: [name || title, season].filter(Boolean).join(' '), original: name && name !== title ? title : '', lines: week === netflix.week ? [weeks === 1 ? '新進榜' : `進榜 ${weeks} 週`] : [`${shortDate(week)} 第 ${place} 名`],
       about: overview && [overview, genres.join('、')],
     }));
   const shown = list.filter(({ genres }) => !genre || genres?.includes(genre));

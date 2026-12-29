@@ -291,20 +291,25 @@ test('點分頁會切換功能，但不回覆訊息', async () => {
   assert.equal((await createReply(sayAs('T', '台北平均薪資'))).text, WEATHER_ONLY);
 });
 
-test('Netflix 排行：只取台灣最新一週，檔案被切成小段也能讀', async () => {
+test('Netflix 排行：台灣最新一週，再用前幾週補滿，檔案被切成小段也能讀', async () => {
   const row = (iso, week, category, rank, title, season = 'N/A', weeks = 1) => [iso, iso, week, category, rank, title, season, weeks].join('\t');
   const text = [
     'country_name\tcountry_iso2\tweek\tcategory\tweekly_rank\tshow_title\tseason_title\tcumulative_weeks_in_top_10',
     row('JP', '2026-12-20', 'Films', 1, '日本片'),
     row('TW', '2026-12-20', 'Films', 2, 'V', 'N/A', 3), row('TW', '2026-12-20', 'Films', 1, '功夫'),
     row('TW', '2026-12-20', 'TV', 1, 'Our Blues', 'Our Blues: Season 1', 3), row('TW', '2026-12-20', 'TV', 2, 'Gift', 'Gift: Limited Series'),
-    row('TW', '2026-12-13', 'Films', 1, '上週的片'), row('US', '2026-12-20', 'Films', 1, '美國片'),
+    row('TW', '2026-12-13', 'Films', 1, 'V', 'N/A', 2), row('TW', '2026-12-13', 'Films', 4, '上週的片'),
+    ...Array.from({ length: 40 }, (_, i) => row('TW', '2026-12-06', 'Films', i + 1, `舊片${i + 1}`)), row('US', '2026-12-20', 'Films', 1, '美國片'),
   ].join('\n');
   const bytes = new TextEncoder().encode(text);
   const chunks = Array.from({ length: Math.ceil(bytes.length / 7) }, (_, i) => bytes.slice(i * 7, i * 7 + 7));
   const { week, films, shows } = await parseNetflix(chunks);
   assert.equal(week, '2026-12-20');
-  assert.deepEqual(films.map(({ title, weeks }) => [title, weeks]), [['功夫', 1], ['V', 3]]);
+  assert.equal(films.length, 30);
+  assert.deepEqual(films.slice(0, 4).map(({ rank, title, weeks, week: from, place }) => [rank, title, weeks, from, place]), [
+    [1, '功夫', 1, '2026-12-20', 1], [2, 'V', 3, '2026-12-20', 2], [3, '上週的片', 1, '2026-12-13', 4], [4, '舊片1', 1, '2026-12-06', 1],
+  ]);
+  assert.equal(films.some(({ title }) => title === '美國片'), false);
   assert.deepEqual(shows.map(({ title, season }) => [title, season]), [['Our Blues', '第 1 季'], ['Gift', '']]);
   await assert.rejects(parseNetflix([new TextEncoder().encode('<html>')]));
   assert.equal(netflixIsOld('2026-12-20', Date.parse('2026-12-28T12:00:00Z')), false);
