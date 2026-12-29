@@ -40,6 +40,7 @@ beforeEach(() => {
   mock.restoreAll();
   mock.method(console, 'error', () => {});
   delete process.env.GEMINI_API_KEY;
+  delete process.env.TAVILY_API_KEY;
 });
 
 test('辨識縣市名稱', () => {
@@ -118,6 +119,57 @@ test('不認識的文字交給 AI，並記得前面的對話', async () => {
   assert.deepEqual(bodies.map((body) => body.contents.length), [1, 3, 1]);
   assert.match((await createReply(sayAs('A', '說明'))).text, /新竹縣/);
   assert.equal(bodies.length, 3);
+});
+
+test('需要最新資料時會上網搜尋並附上來源，閒聊不搜尋', async () => {
+  process.env.GEMINI_API_KEY = 'test';
+  process.env.TAVILY_API_KEY = 'test';
+  const calls = [];
+  mock.method(globalThis, 'fetch', async (url, options) => {
+    const body = JSON.parse(options.body);
+    calls.push(url.includes('tavily') ? 'search' : body.tools ? 'decide' : 'answer');
+    if (url.includes('tavily')) {
+      return Response.json({ results: [{ title: '薪資網', url: 'https://example.com/a', content: '4 萬' }] });
+    }
+    if (!body.tools) return aiReply('約 4 萬');
+    if (!body.contents.at(-1).parts[0].text.includes('薪水')) return aiReply('乖');
+    return Response.json({
+      candidates: [{ content: { parts: [{ functionCall: { name: 'web_search', args: { query: '薪水' } } }] } }],
+    });
+  });
+  const { text } = await createReply(sayAs('E', '前端薪水多少'));
+  assert.match(text, /約 4 萬[\s\S]*參考資料[\s\S]*https:\/\/example\.com\/a/);
+  assert.equal((await createReply(sayAs('E', '好累'))).text, '乖');
+  await createReply(sayAs('F', '薪水')); // 同樣的搜尋使用快取
+  assert.deepEqual(calls, ['decide', 'search', 'answer', 'decide', 'decide', 'answer']);
+});
+
+test('AI 記得剛才的天氣和台詞', async () => {
+  process.env.GEMINI_API_KEY = 'test';
+  let contents;
+  mock.method(globalThis, 'fetch', async (url, options) => {
+    if (String(url).includes('cwa.gov.tw')) return Response.json(fakeData('花蓮縣'));
+    contents = JSON.parse(options.body).contents;
+    return aiReply('要');
+  });
+  await createReply(sayAs('H', '花蓮'));
+  await createReply(sayAs('H', '笑話'));
+  await createReply(sayAs('H', '那要帶傘嗎'));
+  assert.equal(contents.length, 5);
+  assert.match(contents[1].parts[0].text, /花蓮縣天氣預報[\s\S]*降雨機率 70%/);
+});
+
+test('搜尋失敗時改用一般回答', async () => {
+  process.env.GEMINI_API_KEY = 'test';
+  process.env.TAVILY_API_KEY = 'test';
+  mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url.includes('tavily')) return new Response('', { status: 432 });
+    if (!JSON.parse(options.body).tools) return aiReply('憑記憶回答');
+    return Response.json({
+      candidates: [{ content: { parts: [{ functionCall: { name: 'web_search', args: { query: '股價' } } }] } }],
+    });
+  });
+  assert.equal((await createReply(sayAs('G', '股價'))).text, '憑記憶回答');
 });
 
 test('AI 回覆的 Markdown 會轉成 LINE 看得懂的純文字', () => {

@@ -140,6 +140,15 @@ function bubble(city, period) {
   };
 }
 
+// 把預報整理成文字，讓 AI 記得剛才回覆的天氣
+export function forecastText({ city, periods }) {
+  const lines = periods.map(
+    (period) =>
+      `${shortTime(period.start)}～${shortTime(period.end)}：${period.weather}，${period.min}～${period.max}°C，降雨機率 ${period.rain}%，${period.comfort}`,
+  );
+  return `${city}天氣預報（中央氣象署）\n${lines.join('\n')}`;
+}
+
 // 每個預報時段一張卡片，可左右滑動
 export function forecastMessage({ city, periods }) {
   const first = periods[0];

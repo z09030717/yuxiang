@@ -34,6 +34,10 @@ app.post('/webhook', middleware({ channelSecret: LINE_CHANNEL_SECRET }), (req, r
 
 async function handleEvent(event) {
   if (!event.replyToken) return;
+  if (event.source.type === 'user' && event.message?.type === 'text') {
+    // 顯示「輸入中」動畫，收到回覆時會自動消失；失敗也不影響回覆
+    client.showLoadingAnimation({ chatId: event.source.userId, loadingSeconds: 50 }).catch(() => {});
+  }
   const message = await createReply(event);
   if (message) await client.replyMessage({ replyToken: event.replyToken, messages: [message].flat() });
 }
