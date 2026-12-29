@@ -132,7 +132,7 @@ export const MENU = [
 // 台鐵高鐵的選單是一張表單圖，點下去會打開 public/rail.html 選車站
 // 按下查詢後要自動送出文字，需要 LIFF ID（LINE Developers 後台建立，Size 選 Tall 就會從下方滑上來；不是密碼，可以公開）
 // 空白時一樣能用，只是文字會填進輸入框，要自己按傳送。改完要上傳，並執行 npm run menu
-export const LIFF_ID = "";
+export const LIFF_ID = "2013476571-NTKRLpcy";
 
 // 「發票對獎」的圖文選單，3～5 格
 export const INVOICE_MENU = [
