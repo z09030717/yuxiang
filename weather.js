@@ -27,7 +27,7 @@ const WEEK_WORDS =
   /(?:未來|這|本|下|一)?(?:個)?(?:[週周][一二三四五六日天末]|星期[一二三四五六日天]|禮拜[一二三四五六日天]|[週周]|星期|禮拜)|(?:未來)?[七7]天|後天/;
 // 去掉縣市後只剩這些字，也算是在問天氣，例如「台中明天」「高雄怎麼樣」
 const FILLER_WORDS =
-  /今天|明天|後天|今晚|明晚|明早|早上|下午|晚上|現在|這兩天|怎麼樣|如何|查詢|請問|我要查|我要|查|那|的|呢|嗎|啊|呀|喔|[?？!！。，,~～]/g;
+  /今天|明天|後天|今晚|明晚|明早|早上|下午|晚上|現在|這兩天|怎麼樣|如何|查詢|請問|我要查|我要|查|\d{1,2}[/月]\d{1,2}日?|那|的|呢|嗎|啊|呀|喔|[?？!！。，,~～]/g;
 
 // 只有單純輸入縣市或提到天氣才算，「台北平均薪資」這種不算
 export function isWeatherQuestion(text, city) {
@@ -40,6 +40,22 @@ export function isWeatherQuestion(text, city) {
 // 是不是要看一週預報，例如「台中一週」「高雄週末天氣」
 export function isWeekQuestion(text) {
   return WEEK_WORDS.test(normalize(text));
+}
+
+// 找出文字裡指定的日期（明天、後天、大後天或 12/31），回傳 2026-12-31；沒有指定或就是今天時回傳 null
+export function findDate(text, now = Date.now()) {
+  const today = new Date(now + 8 * 60 * 60 * 1000); // 用 getUTC… 讀出來就是臺灣時間
+  const day = new Date(today);
+  const written = /(\d{1,2})[/月](\d{1,2})/.exec(text);
+  if (written) {
+    day.setUTCMonth(written[1] - 1, Number(written[2]));
+    if (day < today) day.setUTCFullYear(day.getUTCFullYear() + 1); // 12 月查 1/2，是指明年
+  } else {
+    const offset = /大後天/.test(text) ? 3 : /後天/.test(text) ? 2 : /明天|明日/.test(text) ? 1 : 0;
+    day.setUTCDate(day.getUTCDate() + offset);
+  }
+  const date = day.toISOString().slice(0, 10);
+  return date === today.toISOString().slice(0, 10) ? null : date;
 }
 
 // 從使用者的文字找出縣市，例如「台中天氣」→「臺中市」；找不到回傳 null
@@ -83,13 +99,17 @@ export function parseWeek(data) {
 
   // 用開始時間對照各項資料；氣象署沒提供的數值會是「-」
   const read = (name, key) => {
-    const { Time } = location.WeatherElement.find((element) => element.ElementName === name);
-    return new Map(Time.map((time) => [time.StartTime, time.ElementValue[0][key]]));
+    const element = location.WeatherElement.find(({ ElementName }) => ElementName === name);
+    return new Map((element?.Time ?? []).map((time) => [time.StartTime, time.ElementValue[0][key]]));
   };
   const weather = read('天氣現象', 'Weather');
   const rain = read('12小時降雨機率', 'ProbabilityOfPrecipitation');
   const min = read('最低溫度', 'MinTemperature');
   const max = read('最高溫度', 'MaxTemperature');
+  const feelsMin = read('最低體感溫度', 'MinApparentTemperature');
+  const feelsMax = read('最高體感溫度', 'MaxApparentTemperature');
+  const humidity = read('平均相對濕度', 'RelativeHumidity');
+  const uv = read('紫外線指數', 'UVIndex');
 
   const days = Map.groupBy(weather.keys(), (start) => start.slice(0, 10));
   return {
@@ -103,10 +123,21 @@ export function parseWeek(data) {
       return {
         date, // 例：2026-12-29
         nightOnly: !daytime, // 傍晚以後查詢，今天就只剩晚上
-        weather: weather.get(daytime ?? night) + (nightRain ? '，晚上有雨' : ''),
+        weather: weather.get(daytime ?? night) + (nightRain ? '，晚雨' : ''),
         rain: chances.length ? Math.max(...chances.map(Number)) : null, // 沒有資料時是 null
         min: Math.min(...starts.map((start) => Number(min.get(start)))),
         max: Math.max(...starts.map((start) => Number(max.get(start)))),
+        uv: uv.get(daytime) ?? null,
+        // 白天、晚上分開的資料，給單日卡片用
+        parts: starts.map((start) => ({
+          name: isNight(start) ? '晚上' : Number(start.slice(11, 13)) < 6 ? '凌晨' : '白天',
+          weather: weather.get(start),
+          rain: /^\d+$/.test(rain.get(start)) ? Number(rain.get(start)) : null,
+          min: Number(min.get(start)),
+          max: Number(max.get(start)),
+          feels: feelsMin.has(start) ? `${feelsMin.get(start)}～${feelsMax.get(start)}°` : null,
+          humidity: humidity.get(start) ?? null,
+        })),
       };
     }),
   };

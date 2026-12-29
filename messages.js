@@ -164,6 +164,22 @@ function periodName({ start }) {
   return `${Number(start.slice(5, 7))}/${Number(start.slice(8, 10))} ${name}`;
 }
 
+// 卡片最上面的標題列
+function weatherHeader(title, note) {
+  return {
+    type: 'box',
+    layout: 'horizontal',
+    backgroundColor: '#1F6FB2',
+    paddingAll: '14px',
+    contents: [
+      { type: 'text', text: title, color: '#FFFFFF', size: 'lg', weight: 'bold', flex: 3, adjustMode: 'shrink-to-fit' },
+      { type: 'text', text: note, color: '#FFFFFF', size: 'sm', align: 'end', gravity: 'center', flex: 4, adjustMode: 'shrink-to-fit' },
+    ],
+  };
+}
+
+const comment = (lines) => ({ type: 'text', text: pick(lines), size: 'sm', color: '#B3420F', wrap: true, margin: 'lg', align: 'center' });
+
 // 曲線圖卡片：未來 24 小時的氣溫和降雨，下面列出今明各時段
 // 圖片由 index.js 的 /chart 產生；網址每 10 分鐘會變，LINE 才不會一直顯示舊圖
 export function chartMessage(forecast, { temps }) {
@@ -176,21 +192,8 @@ export function chartMessage(forecast, { temps }) {
     altText: forecastMessage(forecast).altText,
     contents: {
       type: 'bubble',
-      size: 'mega',
-      header: {
-        type: 'box',
-        layout: 'vertical',
-        backgroundColor: '#1F6FB2',
-        contents: [
-          { type: 'text', text: city, color: '#FFFFFF', size: 'xl', weight: 'bold' },
-          {
-            type: 'text',
-            text: `未來 24 小時 ${Math.min(...values)}～${Math.max(...values)}°C`,
-            color: '#FFFFFF',
-            size: 'sm',
-          },
-        ],
-      },
+      size: 'giga', // LINE 最寬的卡片
+      header: weatherHeader(city, `未來 24 小時 ${Math.min(...values)}～${Math.max(...values)}°C`),
       hero: {
         type: 'image',
         url,
@@ -202,14 +205,13 @@ export function chartMessage(forecast, { temps }) {
       body: {
         type: 'box',
         layout: 'vertical',
-        spacing: 'md',
+        paddingAll: '8px',
         paddingTop: 'none',
         contents: [
           { type: 'text', text: '橘線：氣溫　藍柱：降雨機率', size: 'xxs', color: '#666666', align: 'center' },
-          { type: 'separator' },
-          ...periods.map((period) => forecastRow({ ...period, name: periodName(period) })),
-          { type: 'separator' },
-          { type: 'text', text: pick(COMMENTS[commentType(periods[0])]), size: 'sm', color: '#B3420F', wrap: true },
+          { ...forecastHeading, margin: 'md' },
+          ...periods.map((period, i) => forecastRow({ ...period, name: periodName(period) }, i)),
+          comment(COMMENTS[commentType(periods[0])]),
         ],
       },
       footer: footer('📅 看一週', `${city}一週`),
@@ -236,34 +238,78 @@ function dayName({ date, nightOnly }) {
   return `週${'日一二三四五六'[new Date(date).getUTCDay()]}`;
 }
 
-// 一列預報：名稱、圖示和溫度、降雨機率，下面是天氣現象
-function forecastRow({ name, weather, min, max, rain, color = '#222222' }) {
-  const cell = (text, flex, style) => ({ type: 'text', text, flex, size: 'sm', color: '#222222', ...style });
+// 一筆預報一行：時間、天氣、氣溫、降雨機率
+function forecastRow({ name, weather, min, max, rain, color = '#222222' }, i) {
+  const cell = (text, flex, style) => ({
+    type: 'text', text, flex, size: 'sm', color: '#222222', gravity: 'center', adjustMode: 'shrink-to-fit', ...style,
+  });
   return {
     type: 'box',
-    layout: 'vertical',
+    layout: 'horizontal',
+    spacing: 'sm',
+    paddingAll: '8px',
+    cornerRadius: 'sm',
+    ...(i % 2 ? {} : { backgroundColor: '#F3F6FA' }),
     contents: [
-      {
-        type: 'box',
-        layout: 'horizontal',
-        contents: [
-          cell(name, 5, { weight: 'bold', color }),
-          cell(`${weatherIcon(weather)} ${min}～${max}°C`, 6),
-          cell(rain === null ? '－' : `${rain}%`, 3, { align: 'end', color: '#1F6FB2' }),
-        ],
-      },
-      { type: 'text', text: weather, size: 'xs', color: '#666666', wrap: true },
+      cell(name, 17, { weight: 'bold', color }),
+      cell(`${weatherIcon(weather)} ${weather}`, 25),
+      cell(`${min}～${max}°`, 13, { weight: 'bold', align: 'end' }),
+      cell(rain === null ? '－' : `${rain}%`, 8, { align: 'end', color: '#1F6FB2' }),
     ],
   };
 }
 
-function dayRow(day) {
+const forecastHeading = {
+  type: 'box',
+  layout: 'horizontal',
+  spacing: 'sm',
+  paddingStart: '8px',
+  paddingEnd: '8px',
+  contents: [['時間', 17], ['天氣', 25], ['氣溫', 13], ['降雨', 8]].map(([text, flex], i) => ({
+    type: 'text', text, flex, size: 'xs', color: '#777777', align: i < 2 ? 'start' : 'end',
+  })),
+};
+
+function dayRow(day, i) {
   const isWeekend = [0, 6].includes(new Date(day.date).getUTCDay());
   return forecastRow({
     ...day,
     name: `${dayName(day)} ${Number(day.date.slice(5, 7))}/${Number(day.date.slice(8))}`,
     color: isWeekend ? '#C0392B' : '#222222',
-  });
+  }, i);
+}
+
+// 單日預報：白天、晚上各一行，加上體感、濕度、紫外線
+export function dayMessage(city, day) {
+  const range = (values) => [...new Set(values.filter(Boolean))].join('／');
+  const feels = range(day.parts.map((part) => part.feels));
+  const humidity = range(day.parts.map((part) => part.humidity && `${part.humidity}%`));
+  const details = [feels && `體感 ${feels}`, humidity && `濕度 ${humidity}`, day.uv && `紫外線 ${day.uv}`].filter(Boolean);
+  const title = `${dayName(day)} ${Number(day.date.slice(5, 7))}/${Number(day.date.slice(8))}`;
+  return {
+    type: 'flex',
+    altText: `${city} ${title}：${day.weather}，${day.min}～${day.max}°C`,
+    contents: {
+      type: 'bubble',
+      size: 'giga',
+      header: weatherHeader(city, title),
+      body: {
+        type: 'box',
+        layout: 'vertical',
+        paddingAll: '8px',
+        contents: [
+          forecastHeading,
+          ...day.parts.map(forecastRow),
+          ...(details.length
+            ? [{ type: 'text', text: details.join('｜'), size: 'xs', color: '#666666', align: 'center', wrap: true, margin: 'md' }]
+            : []),
+          comment(COMMENTS[commentType({ ...day, rain: day.rain ?? 0 })]),
+        ],
+      },
+      footer: footer('📅 看一週', `${city}一週`),
+    },
+    quickReply,
+  };
 }
 
 // 一週預報：一張卡片，每天一列
@@ -274,24 +320,13 @@ export function weekMessage({ city, days }) {
     altText: `${city}一週預報：${Math.min(...days.map((day) => day.min))}～${Math.max(...days.map((day) => day.max))}°C`,
     contents: {
       type: 'bubble',
-      header: {
-        type: 'box',
-        layout: 'vertical',
-        backgroundColor: '#1F6FB2',
-        contents: [
-          { type: 'text', text: `${city}一週預報`, color: '#FFFFFF', size: 'xl', weight: 'bold' },
-          { type: 'text', text: '右邊的 % 是降雨機率，「－」是還沒有資料', color: '#FFFFFF', size: 'xs', wrap: true },
-        ],
-      },
+      size: 'giga',
+      header: weatherHeader(`${city} 一週`, '－ 表示還沒有資料'),
       body: {
         type: 'box',
         layout: 'vertical',
-        spacing: 'md',
-        contents: [
-          ...days.map(dayRow),
-          { type: 'separator' },
-          { type: 'text', text: pick(WEEK_COMMENTS[rainy ? 'rain' : 'dry']), size: 'sm', color: '#B3420F', wrap: true },
-        ],
+        paddingAll: '8px',
+        contents: [forecastHeading, ...days.map(dayRow), comment(WEEK_COMMENTS[rainy ? 'rain' : 'dry'])],
       },
       footer: footer('🌤️ 看今明天氣', `${city}天氣`),
     },

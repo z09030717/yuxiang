@@ -25,14 +25,14 @@ export const WEATHER_ONLY =
 
 // 切換到「台鐵高鐵」時的說明，也是看不懂起訖站時的回覆
 export const RAIL_HELP =
-  "🚄 台鐵高鐵時刻\n點下面的「查台鐵」「查高鐵」選車站，或直接打字：\n・台北到台中\n・高鐵 板橋到左營 18:00\n・台鐵 台北到花蓮 明天早上\n・台中到台南 1/2 下午3點\n\n沒寫時間就從現在開始找，沒寫高鐵或台鐵就兩種都查。";
+  "🚄 點下方「查台鐵」或「查高鐵」選站，也可以直接輸入「台北到台中」";
 export const RAIL_HELP_KEYWORDS = ["怎麼查車次"];
 export const RAIL_NOT_READY = "🚧 車次查詢還沒設定完成（缺少 TDX 金鑰），請先使用其他功能。";
 export const RAIL_ERROR = "🚧 目前無法取得車次資料，可能是查詢太頻繁，請過一分鐘再試一次。";
 
 // 切換到「發票對獎」時的說明
 export const INVOICE_HELP =
-  "🧾 發票對獎，點下面的「輸入號碼」，或直接打字：\n・末三碼，例如 168\n・一次對多張，例如 168 520 999\n・完整 8 碼，會告訴你中什麼獎\n\n會同時對所有還能領獎的期別，請看清楚發票上的月份。";
+  "🧾 點下方「輸入號碼」對獎，也可以直接輸入末三碼或完整 8 碼";
 export const INVOICE_NUMBERS_KEYWORDS = ["中獎號碼", "最新號碼"];
 export const INVOICE_PRIZE_KEYWORDS = ["獎金說明", "獎金"];
 export const INVOICE_PRIZES =
@@ -114,11 +114,7 @@ export const MENU = [
     note: "下雨天，偷人天",
     text: "偷人",
   },
-  {
-    icon: "material-symbols:pan-tool-rounded",
-    label: "講個笑話",
-    text: "笑話",
-  },
+  { icon: "🔍", label: "查詢天氣", page: "?type=weather" }, // 打開上拉視窗選地點、日期
   { icon: "ic:baseline-assignment-ind", label: "怎麼用", text: "說明" },
   { icon: "🏙️", label: "臺北", text: "臺北市天氣" },
   { icon: "🌉", label: "新北", text: "新北市天氣" },

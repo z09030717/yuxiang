@@ -26,10 +26,11 @@ import {
   WEATHER_KEYWORDS,
   WEATHER_ONLY,
 } from './texts.js';
-import { findCity, getForecast, getHourly, getWeekForecast, isWeatherQuestion, isWeekQuestion } from './weather.js';
+import { findCity, findDate, getForecast, getHourly, getWeekForecast, isWeatherQuestion, isWeekQuestion } from './weather.js';
 import {
   busyMessage,
   chartMessage,
+  dayMessage,
   chatMessage,
   errorMessage,
   forecastMessage,
@@ -51,7 +52,12 @@ const needsCare = (text) => CARE_KEYWORDS.some((word) => text.includes(word));
 
 async function weatherCard(city, text) {
   try {
-    if (isWeekQuestion(text)) return weekMessage(await getWeekForecast(city));
+    const date = findDate(text);
+    if (date || isWeekQuestion(text)) {
+      const week = await getWeekForecast(city);
+      const day = week.days.find((item) => item.date === date);
+      return day ? dayMessage(city, day) : weekMessage(week); // 超出 7 天就顯示整週
+    }
     const [forecast, hourly] = await Promise.all([
       getForecast(city),
       // 曲線圖需要公開網址；沒有網址或抓不到逐時資料時，改用原本的三張卡片

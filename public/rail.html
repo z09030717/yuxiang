@@ -21,7 +21,9 @@
   select { width: 100%; min-width: 0; height: 46px; padding: 0 6px; font-size: 16px; color: #2B2320; background: #FFF; border: 1px solid #B9ACA2; border-radius: 10px; }
   button { font: inherit; font-weight: 700; border: 0; border-radius: 12px; cursor: pointer; }
   #swap { justify-self: center; padding: 5px 18px; font-size: 14px; background: #E4DBD2; color: #2B2320; }
-  #search, #check { padding: 14px; font-size: 18px; background: #A3182B; color: #FFF; }
+  .pair.one { grid-template-columns: 1fr; }
+  body.weather { background: #EAF3FB; }
+  #search, #check, #askWeather { padding: 14px; font-size: 18px; background: #A3182B; color: #FFF; }
   button:disabled { opacity: .5; }
   body.invoice { background: #EAF6EE; }
   .invoice .types label:has(:checked) { background: #1E6B45; }
@@ -33,7 +35,12 @@
 </style>
 </head>
 <body>
-<!-- 這個網頁有兩個視窗，用網址分辨：?type=tra 或 thsr 是查車次，?type=invoice 是發票對獎 -->
+<!-- 這個網頁有三個視窗，用網址分辨：?type=weather 查天氣，?type=tra 或 thsr 查車次，?type=invoice 發票對獎 -->
+<main id="weather" hidden>
+  <fieldset><legend>地點</legend><div class="pair one"><select id="city" aria-label="縣市"></select></div></fieldset>
+  <fieldset><legend>日期</legend><div class="pair one"><select id="day" aria-label="日期"></select></div></fieldset>
+  <button type="button" id="askWeather">查詢</button>
+</main>
 <main id="rail" hidden>
   <div class="types" role="radiogroup" aria-label="車種">
     <label><input type="radio" name="type" value="tra" checked>台鐵</label>
@@ -100,14 +107,18 @@ function apply({ from, to }) {
   select('to', ...to);
 }
 
-function fillWhen() {
-  const day = 24 * 60 * 60 * 1000;
+// 從今天開始的日期，例如 { label: '明天 12/30', text: '12/30' }
+function nextDays(count) {
   const taiwan = Date.now() + 8 * 60 * 60 * 1000;
-  fill($('date'), Array.from({ length: 14 }, (_, i) => {
-    const date = new Date(taiwan + i * day);
+  return Array.from({ length: count }, (_, i) => {
+    const date = new Date(taiwan + i * 24 * 60 * 60 * 1000);
     const text = `${date.getUTCMonth() + 1}/${date.getUTCDate()}`;
-    return [`${['今天', '明天'][i] ?? '週' + '日一二三四五六'[date.getUTCDay()]} ${text}`, i ? text : ''];
-  }));
+    return { label: `${['今天', '明天'][i] ?? '週' + '日一二三四五六'[date.getUTCDay()]} ${text}`, text };
+  });
+}
+
+function fillWhen() {
+  fill($('date'), nextDays(14).map(({ label, text }, i) => [label, i ? text : '']));
   fillTimes();
 }
 
@@ -149,6 +160,22 @@ async function send(text, button) {
   $('status').textContent = '已幫你填好文字，回到聊天室按「傳送」就會查詢。';
   button.disabled = false;
   location.href = `https://line.me/R/oaMessage/${encodeURIComponent(options.basicId)}/?${encodeURIComponent(text)}`;
+}
+
+// ===== 查天氣 =====
+function showWeather() {
+  fill($('city'), options.cities.map((city) => [city, city]));
+  let saved = '臺北市';
+  try { saved = localStorage.getItem('weather-city') ?? saved; } catch {}
+  if (options.cities.includes(saved)) $('city').value = saved;
+  // 今天顯示未來 24 小時曲線圖，其他天顯示當天預報
+  const days = nextDays(7).map(({ label, text }, i) => (i ? [label, ` ${text} `] : ['今天（未來 24 小時）', '']));
+  fill($('day'), [...days, ['未來一週', '一週']]);
+}
+
+async function askWeather() {
+  try { localStorage.setItem('weather-city', $('city').value); } catch {}
+  await send(`${$('city').value}${$('day').value}天氣`, $('askWeather'));
 }
 
 // ===== 發票對獎 =====
@@ -224,6 +251,12 @@ async function start() {
     $('number').focus();
     return;
   }
+  if (wanted === 'weather') {
+    document.body.className = 'weather';
+    showWeather();
+    $('weather').hidden = false;
+    return;
+  }
   if (!options.stations) throw new Error('車次查詢還沒設定完成，請稍後再試。');
   let saved = { type: 'tra', from: ['臺北市', '臺北'], to: ['臺中市', '臺中'] };
   try { saved = JSON.parse(localStorage.getItem(SAVE_KEY)) ?? saved; } catch {}
@@ -239,6 +272,7 @@ for (const input of document.querySelectorAll('[name=type]')) input.onchange = (
 $('date').onchange = fillTimes;
 $('swap').onclick = () => { if (options) { const { from, to } = choice(); apply({ from: to, to: from }); } };
 $('search').onclick = search;
+$('askWeather').onclick = askWeather;
 $('number').oninput = readNumber;
 $('check').onclick = checkInvoices;
 for (const input of document.querySelectorAll('[name=digits]')) input.onchange = () => { $('number').value = ''; showNumbers(); $('number').focus(); };

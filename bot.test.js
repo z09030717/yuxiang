@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { findCity, isWeatherQuestion, isWeekQuestion, next24Hours, parseHourly, parseWeek } from './weather.js';
+import { findCity, findDate, isWeatherQuestion, isWeekQuestion, next24Hours, parseHourly, parseWeek } from './weather.js';
 import { commentType, videoMessage, weatherIcon } from './messages.js';
 import { chartPng, chartSvg } from './chart.js';
 import { createReply } from './bot.js';
@@ -144,9 +144,11 @@ test('有公開網址時回覆曲線圖，逐時資料失敗時改用原本的�
 });
 
 test('一週預報整理成一天一筆', () => {
-  assert.deepEqual(parseWeek(fakeWeek).days, [
+  const days = parseWeek(fakeWeek).days;
+  assert.deepEqual(days[1].parts.map(({ name, rain, max }) => [name, rain, max]), [['白天', 0, 24], ['晚上', 60, 20]]);
+  assert.deepEqual(days.map(({ uv, parts, ...day }) => day), [
     { date: '2026-12-29', nightOnly: true, weather: '多雲', rain: 10, min: 15, max: 18 },
-    { date: '2026-12-30', nightOnly: false, weather: '晴時多雲，晚上有雨', rain: 60, min: 9, max: 24 },
+    { date: '2026-12-30', nightOnly: false, weather: '晴時多雲，晚雨', rain: 60, min: 9, max: 24 },
     { date: '2027-01-02', nightOnly: false, weather: '晴天', rain: null, min: 12, max: 22 },
   ]);
 });
@@ -164,6 +166,21 @@ test('問一週、週末、後天時回覆一週預報，其他維持原本的�
   assert.equal(fetchMock.mock.callCount(), 1);
   assert.equal(reply.altText, '臺南市一週預報：9～24°C');
   assert.match(JSON.stringify(reply), /週六 1\/2/);
+
+  // 指定日期：顯示當天卡片；超出範圍顯示整週
+  const now = Date.parse('2026-12-29T10:00:00+08:00');
+  assert.equal(findDate('台南明天', now), '2026-12-30');
+  assert.equal(findDate('臺南市 1/2 天氣', now), '2027-01-02');
+  assert.equal(findDate('台南 12/29', now), null);
+  assert.equal(findDate('台南', now), null);
+  assert.equal(isWeatherQuestion('台南 12/30', '臺南市'), true);
+  mock.timers.enable({ apis: ['Date'], now });
+  try {
+    assert.match((await createReply(say('臺南市 12/30 天氣'))).altText, /臺南市 週三 12\/30：晴時多雲，晚雨，9～24°C/);
+    assert.match((await createReply(say('臺南市 1/20 天氣'))).altText, /一週預報/);
+  } finally {
+    mock.timers.reset();
+  }
 });
 
 test('API 失敗時回覆道歉訊息', async () => {

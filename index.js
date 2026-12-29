@@ -41,12 +41,12 @@ app.get('/chart/:file', async (req, res) => {
   }
 });
 
-// 上拉視窗 public/rail.html（選車站、輸入發票）需要的資料
+// 上拉視窗 public/rail.html（查天氣、選車站、輸入發票）需要的資料
 let basicId; // 官方帳號的 ID（@ 開頭），用來回到聊天室
 app.get('/rail/options', async (req, res) => {
   try {
     basicId ??= (await client.getBotInfo()).basicId;
-    res.json({ liffId: LIFF_ID, basicId, stations: hasRailKey() ? STATIONS : null });
+    res.json({ liffId: LIFF_ID, basicId, cities: CITIES, stations: hasRailKey() ? STATIONS : null });
   } catch (err) {
     console.error('上拉視窗失敗：', err.message);
     res.status(503).type('text').send('🚧 目前無法使用，請稍後再試一次。');
