@@ -135,12 +135,12 @@ export const CARE =
 
 // 「查天氣」的圖文選單，改完要執行 npm run menu 才會生效（不是 git push）
 // 2～4 格，一排平均分配
-// icon 是圖案（art.js 裡畫好的如 art:sun，也可以放表情符號，或 Iconify 名稱如 solar:add-circle-outline），label 是圖上的字，text 是按下後會傳出的訊息
+// icon 是圖示名稱（到 https://icon-sets.iconify.design/ph/ 找，例如 ph:umbrella-bold），也可以放表情符號，label 是圖上的字，text 是按下後會傳出的訊息
 export const MENU_BAR = "點我點我"; // 選單下方那條字，最多 14 個字
 export const AI_MENU_BAR = "請勿輸入個人資料"; // 「AI 問答」分頁下方那條字，因為問題會送到 Google 和 Tavily
 export const MENU = [
-  { icon: "art:sun", label: "查詢天氣", note: "選縣市，看一週天氣", page: "?type=weather" }, // 打開上拉視窗
-  { icon: "art:umbrella", label: "偷人真過癮", note: "下雨天，偷人天", text: "偷人" },
+  { icon: "ph:cloud-sun-bold", label: "查詢天氣", note: "選縣市，看一週天氣", page: "?type=weather" }, // 打開上拉視窗
+  { icon: "ph:umbrella-bold", label: "偷人真過癮", note: "下雨天，偷人天", text: "偷人" },
 ];
 
 // 台鐵高鐵的選單是「查台鐵」「查高鐵」兩個按鈕，點下去會打開 public/rail.html 選車站
@@ -150,18 +150,18 @@ export const LIFF_ID = "2013476571-NTKRLpcy";
 
 // 「發票對獎」的圖文選單，2～4 格；有 page 的那格會打開上拉視窗
 export const INVOICE_MENU = [
-  { icon: "art:keypad", label: "輸入號碼", page: "?type=invoice" },
-  { icon: "art:receipt", label: "中獎號碼", text: "中獎號碼" },
-  { icon: "art:coins", label: "獎金說明", text: "獎金說明" },
+  { icon: "ph:keyboard-bold", label: "輸入號碼", page: "?type=invoice" },
+  { icon: "ph:trophy-bold", label: "中獎號碼", text: "中獎號碼" },
+  { icon: "ph:coins-bold", label: "獎金說明", text: "獎金說明" },
 ];
 
 // 「AI 問答」的圖文選單，2～4 格，改完一樣要執行 npm run menu
-export const AI_INPUT = { label: "點這裡輸入問題" }; // 最上面那條輸入框，點了會打開鍵盤
+export const AI_INPUT = { icon: "ph:pencil-simple-bold", label: "點這裡輸入問題" }; // 最上面那條輸入框，點了會打開鍵盤
 export const AI_MENU = [
-  { icon: "art:news", label: "今日新聞", text: "今日新聞" },
-  { icon: "art:stock", label: "台股行情", text: "台股最近行情如何" },
-  { icon: "art:film", label: "電影排行", page: "?type=movie" },
-  { icon: "art:eraser", label: "清除記憶", text: "清除記憶" },
+  { icon: "ph:newspaper-bold", label: "今日新聞", text: "今日新聞" },
+  { icon: "ph:chart-line-up-bold", label: "台股行情", text: "台股最近行情如何" },
+  { icon: "ph:film-slate-bold", label: "電影排行", page: "?type=movie" },
+  { icon: "ph:eraser-bold", label: "清除記憶", text: "清除記憶" },
 ];
 
 // 抓不到天氣資料時的回覆
