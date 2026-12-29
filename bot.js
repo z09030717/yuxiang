@@ -5,6 +5,7 @@ import { checkNumber, getInvoices } from './invoice.js';
 import { AI, getMode, INVOICE, modeOfAlias, RAIL, setMode, WEATHER } from './mode.js';
 import { getNews } from './news.js';
 import { hasRailKey, searchTrains } from './rail.js';
+import { getStock } from './stock.js';
 import {
   AI_HELP,
   AI_KEYWORDS,
@@ -26,6 +27,7 @@ import {
   RAIL_HELP_KEYWORDS,
   RAIL_KEYWORDS,
   RAIL_NOT_READY,
+  STOCK_KEYWORDS,
   WEATHER_KEYWORDS,
   WEATHER_ONLY,
 } from './texts.js';
@@ -40,6 +42,7 @@ import {
   NEWS_MORE,
   newsMessage,
   railMessage,
+  stockMessage,
   textMessage,
   weatherMessage,
 } from './messages.js';
@@ -125,6 +128,19 @@ async function replyNews(userId) {
   }
 }
 
+// 台股大盤；抓不到時回傳 null
+async function replyStock(userId) {
+  try {
+    const days = await getStock();
+    // 記住這些數字，對方才能接著問「為什麼跌」
+    remember(userId, '台股行情', days.map(({ date, index, change }) => `${date} 加權指數收盤 ${index}，漲跌 ${change}`).join('\n'));
+    return stockMessage(days);
+  } catch (err) {
+    console.error('台股行情失敗：', err.message);
+    return null;
+  }
+}
+
 async function replyInAiMode(userId, text) {
   if (isCommand(text, HELP_KEYWORDS)) return textMessage(AI_HELP);
   if (isCommand(text, FORGET_KEYWORDS)) {
@@ -134,6 +150,10 @@ async function replyInAiMode(userId, text) {
   if (isCommand(text, NEWS_KEYWORDS)) {
     const news = await replyNews(userId);
     if (news) return news; // 失敗時改用下面的上網搜尋
+  }
+  if (isCommand(text.replace(/[?？]$/, ''), STOCK_KEYWORDS)) {
+    const stock = await replyStock(userId);
+    if (stock) return stock;
   }
   const answer = await chatWithAI(userId, text);
   if (answer) return textMessage(answer);

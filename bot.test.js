@@ -12,6 +12,7 @@ import { checkNumber, claimable, parseInvoice } from './invoice.js';
 import { downloadStations, parseStations, parseWhen } from './rail.js';
 import { netflixIsOld, parseCinema, parseNetflix } from './movies.js';
 import { parseFeed } from './news.js';
+import { parseStock } from './stock.js';
 import { addDetails } from './tmdb.js';
 import { toPlainText } from './ai.js';
 import { AI, INVOICE, menuAlias, RAIL, setMode, WEATHER } from './mode.js';
@@ -299,13 +300,13 @@ test('Netflix 排行：台灣最新一週，再用前幾週補滿，檔案被切
     row('TW', '2026-12-20', 'Films', 2, 'V', 'N/A', 3), row('TW', '2026-12-20', 'Films', 1, '功夫'),
     row('TW', '2026-12-20', 'TV', 1, 'Our Blues', 'Our Blues: Season 1', 3), row('TW', '2026-12-20', 'TV', 2, 'Gift', 'Gift: Limited Series'),
     row('TW', '2026-12-13', 'Films', 1, 'V', 'N/A', 2), row('TW', '2026-12-13', 'Films', 4, '上週的片'),
-    ...Array.from({ length: 40 }, (_, i) => row('TW', '2026-12-06', 'Films', i + 1, `舊片${i + 1}`)), row('US', '2026-12-20', 'Films', 1, '美國片'),
+    ...Array.from({ length: 60 }, (_, i) => row('TW', '2026-12-06', 'Films', i + 1, `舊片${i + 1}`)), row('US', '2026-12-20', 'Films', 1, '美國片'),
   ].join('\n');
   const bytes = new TextEncoder().encode(text);
   const chunks = Array.from({ length: Math.ceil(bytes.length / 7) }, (_, i) => bytes.slice(i * 7, i * 7 + 7));
   const { week, films, shows } = await parseNetflix(chunks);
   assert.equal(week, '2026-12-20');
-  assert.equal(films.length, 30);
+  assert.equal(films.length, 50);
   assert.deepEqual(films.slice(0, 4).map(({ rank, title, weeks, week: from, place }) => [rank, title, weeks, from, place]), [
     [1, '功夫', 1, '2026-12-20', 1], [2, 'V', 3, '2026-12-20', 2], [3, '上週的片', 1, '2026-12-13', 4], [4, '舊片1', 1, '2026-12-06', 1],
   ]);
@@ -355,6 +356,28 @@ test('今日新聞：抓中央社、由 AI 挑選，標題用原文，每次換�
   assert.match(JSON.stringify(await createReply(sayAs('O', '今日新聞'))), /潑飲料/);
   assert.equal(asked, 1);
   assert.equal(parseFeed('<html>').length, 0);
+});
+
+test('台股行情：回覆證交所最新收盤，抓不到時改問 AI', async () => {
+  const day = (Date, TAIEX, Change) => ({ Date, TAIEX, Change, TradeValue: '546716153171' });
+  const rows = [day('1151224', '38040.02', '768.89'), day('1151228', '37870.34', '-169.68')];
+  const [last] = parseStock(rows);
+  assert.equal(last.date, '2026-12-28');
+  assert.equal(last.percent.toFixed(2), '-0.45');
+  assert.throws(() => parseStock([]));
+
+  process.env.GEMINI_API_KEY = 'test';
+  const ask = (userId) => createReply({ type: 'message', source: { type: 'user', userId }, message: { type: 'text', text: '台股最近行情如何' } });
+  await setMode('S', AI);
+  mock.method(globalThis, 'fetch', async () => { throw new Error('斷線'); });
+  assert.notEqual((await ask('S')).type, 'flex');
+  mock.method(globalThis, 'fetch', async (url) => {
+    assert.match(String(url), /openapi\.twse\.com\.tw/); // 不會用到 AI
+    return Response.json(rows);
+  });
+  const card = await ask('S');
+  assert.equal(card.altText, '台股 12/28 收盤 37,870.34 ▼ 169.68（0.45%）');
+  assert.match(JSON.stringify(card), /即時行情/);
 });
 
 test('電影的中文片名和分類：同名才採用，查不到就保留原名', async () => {
