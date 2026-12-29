@@ -70,6 +70,13 @@
   #number::placeholder { font-size: 16px; letter-spacing: 0; color: #C4C9D4; }
   #list { display: flex; flex-wrap: wrap; gap: 8px; min-height: 38px; }
   #list button { padding: 6px 12px; background: #262A35; color: #FFF; border: 1px solid #FFCC00; }
+  #periods { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #periods section { padding: 10px 6px; border-radius: 14px; background: rgb(10 14 26 / .78); text-align: center; }
+  #periods h2 { font-size: 16px; }
+  #periods h3 { margin-top: 8px; font-size: 13px; font-weight: 400; color: #DADCE0; }
+  #periods p { font-size: 20px; line-height: 1.45; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
+  #periods p b { color: #FFCC00; }
+  #periods small { display: block; margin-top: 8px; font-size: 12px; color: #DADCE0; }
   #status { min-height: 24px; font-size: 14px; text-align: center; color: #FFD84D; text-shadow: 0 1px 4px #000; }
 </style>
 </head>
@@ -115,6 +122,7 @@
   <input id="number" inputmode="numeric" autocomplete="off" aria-label="發票號碼">
   <div id="list" aria-label="已輸入的號碼，點一下可以刪除"></div>
   <button type="button" id="check">對獎</button>
+  <div id="periods" aria-label="最新兩期中獎號碼"></div>
 </main>
 <main id="movie" hidden>
   <div class="types three" role="radiogroup" aria-label="排行">
@@ -419,6 +427,23 @@ async function checkInvoices() {
   await send(numbers.join(' '), $('check'));
 }
 
+// 最新兩期的中獎號碼，左右各一期，末三碼用黃色標出來
+async function showPeriods() {
+  const res = await fetch('/invoices');
+  if (!res.ok) throw new Error(await res.text());
+  $('periods').replaceChildren(...(await res.json()).map(({ name, deadline, open, special, grand, first }) => {
+    const box = document.createElement('section');
+    const add = (tag, text) => box.appendChild(Object.assign(document.createElement(tag), { textContent: text }));
+    add('h2', name);
+    for (const [prize, list] of [['特別獎 1,000 萬', [special]], ['特獎 200 萬', [grand]], ['頭獎 20 萬', first]]) {
+      add('h3', prize);
+      for (const number of list) add('p', number.slice(0, -3)).append(Object.assign(document.createElement('b'), { textContent: number.slice(-3) }));
+    }
+    add('small', open ? `${Number(deadline.slice(0, 4)) - 1911}/${shortDate(deadline)} 前可領獎` : '已過領獎期限');
+    return box;
+  }));
+}
+
 // ===== 電影排行：上面三個分頁和下面的分類都是當場切換，有中文簡介的片點了會往下展開 =====
 let charts; // 伺服器給的 { netflix: { week, films, shows }, cinema: { until, films } 或 null }
 const shortDate = (date) => `${Number(date.slice(5, 7))}/${Number(date.slice(8))}`;
@@ -534,6 +559,7 @@ async function start() {
     $('invoice').hidden = false;
     showNumbers();
     $('number').focus();
+    await showPeriods();
     return;
   }
   if (wanted === 'movie') return showMovies();

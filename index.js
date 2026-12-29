@@ -4,6 +4,7 @@ import express from 'express';
 import { LineBotClient, middleware, SignatureValidationFailed, JSONParseError } from '@line/bot-sdk';
 import { createReply } from './bot.js';
 import { chartSvg, toPng, weekSvg } from './chart.js';
+import { getLatestInvoices } from './invoice.js';
 import { getMovies, keepNetflixFresh } from './movies.js';
 import { getQuotes } from './quotes.js';
 import { hasRailKey, STATIONS } from './rail.js';
@@ -71,6 +72,16 @@ app.get('/weather/:city', async (req, res) => {
   } catch (err) {
     console.error('互動天氣失敗：', err.message);
     res.status(503).type('text').send('🚧 目前無法取得天氣資料，請稍後再試一次。');
+  }
+});
+
+// 上拉視窗的發票中獎號碼：最新兩期
+app.get('/invoices', async (req, res) => {
+  try {
+    res.json(await getLatestInvoices());
+  } catch (err) {
+    console.error('中獎號碼失敗：', err.message);
+    res.status(503).type('text').send('🚧 目前無法取得中獎號碼，請稍後再試一次。');
   }
 });
 

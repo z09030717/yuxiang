@@ -48,13 +48,23 @@ export function claimable(periods, now = Date.now()) {
   return periods.filter(({ deadline }) => deadline >= today);
 }
 
-export async function getInvoices() {
+async function loadInvoices() {
   if (Date.now() - cached.time > CACHE_MS) {
     const res = await fetch(API_URL, { signal: AbortSignal.timeout(10_000) });
     if (!res.ok) throw new Error(`財政部回應錯誤：${res.status}`);
     cached = { time: Date.now(), periods: parseInvoice(await res.text()) };
   }
-  return claimable(cached.periods);
+  return cached.periods;
+}
+
+// 對獎用：只對還能領獎的期別
+export const getInvoices = async () => claimable(await loadInvoices());
+
+// 上拉視窗用：固定給最新兩期，open 是還能不能領獎
+export async function getLatestInvoices() {
+  const periods = (await loadInvoices()).slice(0, 2);
+  const open = claimable(periods);
+  return periods.map((period) => ({ ...period, open: open.includes(period) }));
 }
 
 // 對一個號碼（末三碼或完整 8 碼）；沒中回傳 null
