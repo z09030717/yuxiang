@@ -1,4 +1,6 @@
 // 負責：用交通部 TDX 查台鐵和高鐵時刻表（表定時刻，不含誤點）
+import { CITIES } from './weather.js';
+
 const TOKEN_URL = 'https://tdx.transportdata.tw/auth/realms/TDXConnect/protocol/openid-connect/token';
 const API_URL = 'https://tdx.transportdata.tw/api/basic';
 const MINUTE = 60 * 1000;
@@ -62,13 +64,33 @@ async function callTdx(path, cacheMs) {
   return data;
 }
 
-// 回傳 { 站名: 站代碼 }
-async function getStations(system) {
+async function fetchStations(system) {
   const path = system === 'thsr' ? '/v2/Rail/THSR/Station' : '/v3/Rail/TRA/Station';
   const data = await callTdx(path, STATION_CACHE);
+  return data.Stations ?? data;
+}
+
+// 回傳 { 站名: 站代碼 }
+async function getStations(system) {
+  const stations = await fetchStations(system);
   return Object.fromEntries(
-    (data.Stations ?? data).map((station) => [stationKey(station.StationName.Zh_tw), station.StationID]),
+    stations.map((station) => [stationKey(station.StationName.Zh_tw), station.StationID]),
   );
+}
+
+// 選站網頁用的車站清單，依縣市由北到南排列；text 是送到聊天室的站名
+export async function listStations(system) {
+  const { alias } = SYSTEMS[system];
+  const stations = (await fetchStations(system)).map((station) => {
+    const name = normalize(station.StationName.Zh_tw);
+    const key = stationKey(name);
+    // 「左營」會被當成新左營，所以真正的左營站要送出別名「舊城」
+    const text = alias[key] ? Object.keys(alias).find((word) => alias[word] === key) : key;
+    const place = normalize(`${station.LocationCity ?? ''} ${station.StationAddress ?? ''}`);
+    return { city: CITIES.find((city) => place.includes(city)) ?? '其他', name, text };
+  });
+  const order = [...CITIES, '其他'];
+  return stations.sort((a, b) => order.indexOf(a.city) - order.indexOf(b.city));
 }
 
 const DIGITS = { 十二: 12, 十一: 11, 十: 10, 兩: 2, 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };

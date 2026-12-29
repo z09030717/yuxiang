@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>查台鐵高鐵</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 16px/1.5 system-ui, "PingFang TC", "Microsoft JhengHei", sans-serif; background: #FDF0E6; color: #2B2320; }
+  main { max-width: 480px; margin: 0 auto; padding: 12px 14px 20px; display: grid; gap: 10px; }
+  .types { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .types label { position: relative; text-align: center; font-weight: 700; padding: 11px; border-radius: 12px; background: #E4DBD2; }
+  .types input { position: absolute; inset: 0; opacity: 0; }
+  .types label:has(:checked) { background: #1F4E8C; color: #FFF; }
+  .types label:has([value="thsr"]:checked) { background: #B8480E; }
+  .types label:has(:focus-visible), select:focus-visible, button:focus-visible { outline: 3px solid #E0A83C; outline-offset: 2px; }
+  fieldset { border: 0; padding: 10px 12px; border-radius: 14px; background: #FFF; min-width: 0; }
+  legend { float: left; width: 44px; font-weight: 700; line-height: 46px; }
+  .pair { margin-left: 44px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  select { width: 100%; min-width: 0; height: 46px; padding: 0 6px; font-size: 16px; color: #2B2320; background: #FFF; border: 1px solid #B9ACA2; border-radius: 10px; }
+  button { font: inherit; font-weight: 700; border: 0; border-radius: 12px; cursor: pointer; }
+  #swap { justify-self: center; padding: 5px 18px; font-size: 14px; background: #E4DBD2; color: #2B2320; }
+  #search { padding: 14px; font-size: 18px; background: #A3182B; color: #FFF; }
+  button:disabled { opacity: .5; }
+  #status { min-height: 24px; font-size: 14px; text-align: center; color: #A3182B; }
+</style>
+</head>
+<body>
+<main>
+  <div class="types" role="radiogroup" aria-label="車種">
+    <label><input type="radio" name="type" value="tra" checked>台鐵</label>
+    <label><input type="radio" name="type" value="thsr">高鐵</label>
+  </div>
+  <fieldset><legend>出發</legend><div class="pair">
+    <select id="fromCity" aria-label="出發縣市"></select>
+    <select id="fromStation" aria-label="出發車站"></select>
+  </div></fieldset>
+  <button type="button" id="swap">⇅ 起訖對調</button>
+  <fieldset><legend>到達</legend><div class="pair">
+    <select id="toCity" aria-label="到達縣市"></select>
+    <select id="toStation" aria-label="到達車站"></select>
+  </div></fieldset>
+  <fieldset><legend>時間</legend><div class="pair">
+    <select id="date" aria-label="日期"></select>
+    <select id="time" aria-label="幾點以後"></select>
+  </div></fieldset>
+  <button type="button" id="search" disabled>查詢</button>
+  <p id="status" role="status">車站載入中…</p>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const SAVE_KEY = 'rail-choice';
+let options; // 伺服器給的 { liffId, basicId, stations: { tra: [{ city, name, text }], thsr: [...] } }
+let liffReady = false;
+
+const type = () => document.querySelector('[name=type]:checked').value;
+const fill = (select, items) => select.replaceChildren(...items.map(([label, value]) => new Option(label, value)));
+
+function fillStations(side, wanted) {
+  const list = options.stations[type()].filter(({ city }) => city === $(side + 'City').value);
+  fill($(side + 'Station'), list.map(({ name, text }) => [name, text]));
+  const main = $(side + 'City').value.slice(0, 2); // 預設選和縣市同名的車站，例如臺中市 → 臺中
+  const pick = [wanted, main].find((text) => list.some((station) => station.text === text));
+  if (pick) $(side + 'Station').value = pick;
+}
+
+function select(side, city, station) {
+  const cities = [...new Set(options.stations[type()].map((item) => item.city))];
+  fill($(side + 'City'), cities.map((name) => [name, name]));
+  $(side + 'City').value = cities.includes(city) ? city : cities[0];
+  fillStations(side, station);
+}
+
+const choice = () => ({
+  type: type(),
+  from: [$('fromCity').value, $('fromStation').value],
+  to: [$('toCity').value, $('toStation').value],
+});
+
+function apply({ from, to }) {
+  select('from', ...from);
+  select('to', ...to);
+}
+
+function fillWhen() {
+  const day = 24 * 60 * 60 * 1000;
+  const taiwan = Date.now() + 8 * 60 * 60 * 1000;
+  fill($('date'), Array.from({ length: 14 }, (_, i) => {
+    const date = new Date(taiwan + i * day);
+    const text = `${date.getUTCMonth() + 1}/${date.getUTCDate()}`;
+    return [`${['今天', '明天'][i] ?? '週' + '日一二三四五六'[date.getUTCDay()]} ${text}`, i ? text : ''];
+  }));
+  fillTimes();
+}
+
+function fillTimes() {
+  const old = $('time').value;
+  const hours = Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, '0')}:00`);
+  fill($('time'), [$('date').value ? ['整天', ''] : ['現在', ''], ...hours.map((hour) => [`${hour} 後`, hour])]);
+  $('time').value = old;
+}
+
+// 組成和手動輸入一樣的文字，例如「台鐵 臺北到花蓮 12/30 08:00」
+function buildText() {
+  const name = type() === 'tra' ? '台鐵' : '高鐵';
+  return [name, `${$('fromStation').value}到${$('toStation').value}`, $('date').value, $('time').value].filter(Boolean).join(' ');
+}
+
+async function search() {
+  if ($('fromStation').value === $('toStation').value) {
+    $('status').textContent = '出發和到達是同一站，請換一站。';
+    return;
+  }
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(choice())); } catch {}
+  const text = buildText();
+  $('search').disabled = true;
+  if (liffReady) {
+    try {
+      await liff.sendMessages([{ type: 'text', text }]);
+      liff.closeWindow();
+      return;
+    } catch (err) {
+      console.error(err); // 沒有同意權限，或不是從聊天室打開，改用下面的方式
+    }
+  }
+  // 回到聊天室並把文字填進輸入框，要自己按傳送
+  $('status').textContent = '已幫你填好文字，回到聊天室按「傳送」就會查詢。';
+  $('search').disabled = false;
+  location.href = `https://line.me/R/oaMessage/${encodeURIComponent(options.basicId)}/?${encodeURIComponent(text)}`;
+}
+
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    document.head.append(Object.assign(document.createElement('script'), { src, onload: resolve, onerror: reject }));
+  });
+}
+
+async function startLiff() {
+  if (!options.liffId) return;
+  try {
+    await loadScript('https://static.line-scdn.net/liff/edge/2/sdk.js');
+    await liff.init({ liffId: options.liffId });
+    liffReady = liff.isInClient();
+  } catch (err) {
+    console.error('LIFF 無法使用：', err);
+  }
+}
+
+async function start() {
+  const res = await fetch('/rail/options');
+  if (!res.ok) throw new Error(await res.text());
+  options = await res.json();
+  let saved = { type: 'tra', from: ['臺北市', '臺北'], to: ['臺中市', '臺中'] };
+  try { saved = JSON.parse(localStorage.getItem(SAVE_KEY)) ?? saved; } catch {}
+  document.querySelector(`[name=type][value=${saved.type}]`).checked = true;
+  apply(saved);
+  fillWhen();
+  await startLiff();
+  $('status').textContent = '';
+  $('search').disabled = false;
+}
+
+for (const side of ['from', 'to']) $(side + 'City').onchange = () => fillStations(side);
+for (const input of document.querySelectorAll('[name=type]')) input.onchange = () => options && apply(choice());
+$('date').onchange = fillTimes;
+$('swap').onclick = () => { if (options) { const { from, to } = choice(); apply({ from: to, to: from }); } };
+$('search').onclick = search;
+start().catch((err) => { $('status').textContent = err.message || '載入失敗，請稍後再試。'; });
+</script>
+</body>
+</html>

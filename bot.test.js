@@ -9,7 +9,7 @@ import { commentType, videoMessage, weatherIcon } from './messages.js';
 import { chartPng, chartSvg } from './chart.js';
 import { createReply } from './bot.js';
 import { checkNumber, claimable, parseInvoice } from './invoice.js';
-import { parseStations, parseWhen } from './rail.js';
+import { listStations, parseStations, parseWhen } from './rail.js';
 import { toPlainText } from './ai.js';
 import { AI, setMode } from './mode.js';
 import { AI_BUSY, AI_HELP, CARE, CHATS, INVOICE_HELP, RAIL_HELP, RAIL_NOT_READY, WEATHER_ONLY } from './texts.js';
@@ -414,7 +414,7 @@ test('火車分頁：同時查高鐵和台鐵，停駛與已開走的不列出',
     assert.equal(options.headers.Authorization, 'Bearer T');
     if (url.includes('THSR/Station')) return Response.json([{ StationID: '1000', StationName: zh('台北') }, { StationID: '1070', StationName: zh('左營') }]);
     if (url.includes('TRA/Station')) {
-      return Response.json({ Stations: [['1000', '臺北'], ['4400', '高雄'], ['7000', '花蓮']].map(([StationID, name]) => ({ StationID, StationName: zh(name) })) });
+      return Response.json({ Stations: [['4400', '高雄', '807高雄市三民區'], ['4350', '左營(舊城)', '813高雄市左營區'], ['4340', '新左營', '813高雄市左營區'], ['1000', '臺北', '100台北市中正區'], ['7000', '花蓮', '970花蓮縣花蓮市']].map(([StationID, name, StationAddress]) => ({ StationID, StationName: zh(name), StationAddress })) });
     }
     if (url.includes('THSR/DailyTimetable')) {
       return Response.json([{ DailyTrainInfo: { TrainNo: '0803', EndingStationName: zh('左營') }, OriginStopTime: { DepartureTime: '18:26' }, DestinationStopTime: { ArrivalTime: '20:00' } }]);
@@ -432,6 +432,14 @@ test('火車分頁：同時查高鐵和台鐵，停駛與已開走的不列出',
     assert.equal((await ask('台北到花蓮')).contents.contents.length, 1);
     assert.match((await ask('高鐵 台北到花蓮')).text, /查不到/);
     assert.equal((await ask('台北')).text, RAIL_HELP);
+    // 選站網頁：依縣市排列；選「左營(舊城)」要查到舊城站，不是新左營
+    const stations = await listStations('tra');
+    assert.deepEqual(stations.map(({ city }) => city), ['臺北市', '高雄市', '高雄市', '高雄市', '花蓮縣']);
+    assert.equal(stations.find(({ name }) => name === '左營(舊城)').text, '舊城');
+    await ask('台鐵 臺北到舊城 08:00');
+    assert.match(calls.at(-1), /OD\/1000\/to\/4350/);
+    await ask('台鐵 臺北到左營');
+    assert.match(calls.at(-1), /OD\/1000\/to\/4340/);
     assert.equal(calls.filter((url) => url.includes('/token')).length, 1);
   } finally {
     delete process.env.TDX_CLIENT_ID;

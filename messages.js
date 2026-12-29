@@ -19,32 +19,15 @@ function buildQuickReply(buttons) {
 }
 
 // 查天氣的按鈕（內容在 texts.js 的 BUTTONS）
-const quickReply = buildQuickReply([{ label: '🤖 AI 問答', text: 'AI問答' }, ...BUTTONS]);
-const aiQuickReply = buildQuickReply([
-  { label: '🌤️ 查天氣', text: '查天氣' },
-  { label: '🧹 清除記憶', text: '清除記憶' },
-]);
+const quickReply = buildQuickReply(BUTTONS);
 
-const WEATHER_TAB = { label: '🌤️ 查天氣', text: '查天氣' };
-const RAIL_TAB = { label: '🚄 台鐵高鐵', text: '台鐵高鐵' };
-const INVOICE_TAB = { label: '🧾 發票對獎', text: '發票對獎' };
-const AI_TAB = { label: '🤖 AI 問答', text: 'AI問答' };
-
-export function railTextMessage(text) {
-  return { type: 'text', text, quickReply: buildQuickReply([WEATHER_TAB, INVOICE_TAB, AI_TAB]) };
-}
-
-export function invoiceMessage(text) {
-  const buttons = [{ label: '🧾 中獎號碼', text: '中獎號碼' }, WEATHER_TAB, RAIL_TAB, AI_TAB];
-  return { type: 'text', text, quickReply: buildQuickReply(buttons) };
+// 只有文字、下方沒有按鈕（切換功能用圖文選單上方的分頁）
+export function plainMessage(text) {
+  return { type: 'text', text };
 }
 
 export function textMessage(text) {
   return { type: 'text', text, quickReply };
-}
-
-export function aiMessage(text) {
-  return { type: 'text', text, quickReply: aiQuickReply };
 }
 
 export function helpMessage() {
@@ -52,7 +35,7 @@ export function helpMessage() {
 }
 
 export function busyMessage() {
-  return aiMessage(pick(AI_BUSY));
+  return plainMessage(pick(AI_BUSY));
 }
 
 export function errorMessage() {
@@ -380,15 +363,12 @@ function railBubble({ system, name, from, to, trains, hasMore }, { date, time })
 // 高鐵和台鐵各一張卡片，可左右滑動
 export function railMessage({ from, to, date, time, results }) {
   if (results.length === 0) {
-    return railTextMessage(`查不到「${from}到${to}」可以直達的車種，請確認站名，或拿掉「高鐵」「台鐵」再查一次。`);
+    return plainMessage(`查不到「${from}到${to}」可以直達的車種，請確認站名，或拿掉「高鐵」「台鐵」再查一次。`);
   }
   const nextDay = new Date(Date.parse(date) + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const buttons = [
     { label: '🔁 回程', text: `${to}到${from} ${monthDay(date)}` },
     { label: '📅 隔天', text: `${from}到${to} ${monthDay(nextDay)}` },
-    WEATHER_TAB,
-    INVOICE_TAB,
-    AI_TAB,
   ];
   const firsts = results.map(({ name, trains }) => `${name} ${trains[0]?.depart ?? '沒有班次'}`);
   return {

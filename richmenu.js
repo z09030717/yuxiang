@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { LineBotClient } from '@line/bot-sdk';
 import { AI, INVOICE, MENU_NAMES, RAIL, WEATHER } from './mode.js';
-import { AI_MENU, INVOICE_MENU, MENU, MENU_BAR, RAIL_MENU } from './texts.js';
+import { AI_MENU, INVOICE_MENU, LIFF_ID, MENU, MENU_BAR, RAIL_MENU } from './texts.js';
 
 const WIDTH = 2500;
 const TAB_HEIGHT = 236;
@@ -140,8 +140,22 @@ async function renderImage(menu) {
   return png;
 }
 
+// 按鈕是傳送文字，或打開 public 裡的網頁（有 page 時）
+async function pageUrl(client, page) {
+  if (LIFF_ID) return `https://liff.line.me/${LIFF_ID}`;
+  const { endpoint } = await client.getWebhookEndpoint(); // 網頁和 Webhook 在同一個伺服器
+  return new URL(`/${page}`, endpoint).href;
+}
+
 async function createMenu(client, menu, png) {
-  const toArea = (bounds, { label, text }) => ({ bounds, action: { type: 'message', label, text } });
+  const page = menu.items.find((item) => item.page)?.page;
+  const uri = page && (await pageUrl(client, page));
+  const toArea = (bounds, item) => ({
+    bounds,
+    action: item.page
+      ? { type: 'uri', label: item.label, uri }
+      : { type: 'message', label: item.label, text: item.text },
+  });
   const { richMenuId } = await client.createRichMenu({
     size: { width: WIDTH, height: menu.height },
     selected: true, // 打開聊天室時自動展開

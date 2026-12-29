@@ -25,7 +25,7 @@ export const WEATHER_ONLY =
 
 // 切換到「台鐵高鐵」時的說明，也是看不懂起訖站時的回覆
 export const RAIL_HELP =
-  "🚄 台鐵高鐵時刻，告訴我從哪到哪：\n・台北到台中\n・高鐵 板橋到左營 18:00\n・台鐵 台北到花蓮 明天早上\n・台中到台南 1/2 下午3點\n\n沒寫時間就從現在開始找，沒寫高鐵或台鐵就兩種都查。";
+  "🚄 台鐵高鐵時刻\n點選單的「選站查詢」用選的，或直接打字：\n・台北到台中\n・高鐵 板橋到左營 18:00\n・台鐵 台北到花蓮 明天早上\n・台中到台南 1/2 下午3點\n\n沒寫時間就從現在開始找，沒寫高鐵或台鐵就兩種都查。";
 export const RAIL_HELP_KEYWORDS = ["怎麼查車次"];
 export const RAIL_NOT_READY = "🚧 車次查詢還沒設定完成（缺少 TDX 金鑰），請先使用其他功能。";
 export const RAIL_ERROR = "🚧 目前無法取得車次資料，請稍後再試一次。";
@@ -85,7 +85,7 @@ export const CARE_KEYWORDS = ["不想活", "想死", "自殺", "自殘", "活不
 export const CARE =
   "姨很擔心你。如果你現在很難受，請撥 1925 安心專線（24 小時免費），有人會好好聽你說；有立即危險請打 119。你不用一個人撐著。";
 
-// 訊息下方的快速按鈕，由左到右排列（最前面會自動加上「AI 問答」，所以這裡最多 12 個，超過的不會顯示）
+// 訊息下方的快速按鈕，由左到右排列，最多 13 個
 // label 是按鈕上的字（最多 20 字），text 是按下後會傳出的訊息
 export const BUTTONS = [
   { label: "偷人", text: "偷人" },
@@ -129,11 +129,15 @@ export const MENU = [
   { icon: "🚢", label: "高雄", text: "高雄市天氣" },
 ];
 
+// 「選站查詢」按下查詢後要自動送出文字，需要 LIFF ID（LINE Developers 後台建立，Size 選 Tall 就會從下方滑上來；不是密碼，可以公開）
+// 空白時一樣能用，只是文字會填進輸入框，要自己按傳送。改完要上傳，並執行 npm run menu
+export const LIFF_ID = "";
+
 // 「台鐵高鐵」的圖文選單，3～5 格，把 text 改成你常搭的路線，改完一樣要執行 npm run menu
 export const RAIL_MENU = [
+  { icon: "🔍", label: "選站查詢", page: "rail.html" }, // 打開 public/rail.html 選車站
   { icon: "🚄", label: "台北→台中", text: "台北到台中" },
   { icon: "🌴", label: "台北→高雄", text: "台北到高雄" },
-  { icon: "🚆", label: "台北→花蓮", text: "台北到花蓮" },
   { icon: "❓", label: "怎麼查", text: "怎麼查車次" },
 ];
 
