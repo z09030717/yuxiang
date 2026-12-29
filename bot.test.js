@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { findCity } from './weather.js';
+import { findCity, isWeatherQuestion } from './weather.js';
 import { commentType, videoMessage, weatherIcon } from './messages.js';
 import { createReply } from './bot.js';
 import { toPlainText } from './ai.js';
@@ -49,6 +49,27 @@ test('辨識縣市名稱', () => {
   assert.equal(findCity('嘉義'), '嘉義市');
   assert.equal(findCity('馬祖'), '連江縣');
   assert.equal(findCity('你好'), null);
+});
+
+test('有縣市但不是問天氣時，不回天氣卡片', () => {
+  const ask = (text) => isWeatherQuestion(text, findCity(text));
+  for (const text of ['台中', '臺北市天氣', '台中明天', '高雄怎麼樣？', '新竹縣', '台北會下雨嗎', '馬祖', '花蓮冷不冷']) {
+    assert.equal(ask(text), true, text);
+  }
+  for (const text of ['台北平均薪資', '台中熱門景點', '高雄市長是誰', '花蓮地震', '台南美食', '台北冷氣維修']) {
+    assert.equal(ask(text), false, text);
+  }
+});
+
+test('「那屏東呢」會接續前一句的話題', async () => {
+  process.env.GEMINI_API_KEY = 'test';
+  mock.method(globalThis, 'fetch', async (url) =>
+    String(url).includes('cwa.gov.tw') ? Response.json(fakeData('屏東縣')) : aiReply('平均 5 萬'),
+  );
+  assert.equal((await createReply(sayAs('I', '台北平均薪資'))).text, '平均 5 萬');
+  assert.equal((await createReply(sayAs('I', '那屏東呢'))).text, '平均 5 萬');
+  assert.equal((await createReply(sayAs('I', '屏東'))).type, 'flex');
+  assert.equal((await createReply(sayAs('I', '那屏東呢'))).type, 'flex');
 });
 
 test('天氣圖示', () => {

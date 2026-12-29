@@ -157,6 +157,12 @@ async function answerQuestion(userId, history, message) {
   return { text: notice + text };
 }
 
+// 上一則回覆的內容；沒有的話回傳 null
+export function lastReply(userId) {
+  if (!userId || !users.has(userId)) return null;
+  return getUser(userId).history.at(-1)?.parts[0].text ?? null;
+}
+
 // 記住一問一答，讓下一句話可以接著聊
 // 不是 AI 回的內容（天氣、台詞、說明）也要記，她才聽得懂「那要帶傘嗎」這種追問
 export function remember(userId, message, reply) {
