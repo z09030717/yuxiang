@@ -12,7 +12,7 @@ import { checkNumber, claimable, parseInvoice } from './invoice.js';
 import { downloadStations, parseStations, parseWhen } from './rail.js';
 import { netflixIsOld, parseCinema, parseNetflix } from './movies.js';
 import { parseFeed } from './news.js';
-import { matchQuote, parseQuotes } from './quotes.js';
+import { matchQuote, parseQuotes, searchQuotes } from './quotes.js';
 import { parseClose, parseStock } from './stock.js';
 import { addDetails } from './tmdb.js';
 import { toPlainText } from './ai.js';
@@ -411,6 +411,12 @@ test('個股：用名稱或代號查，問句仍交給 AI', () => {
   for (const text of ['台積電', '臺積電', '2330', '２３３０', '台積', 'TSMC', '2330 台積電', '台積電(2330)', '台積電股價', '台積電今天行情如何？', '2330 多少錢']) assert.equal(find(text), '2330', text);
   assert.deepEqual(['環球晶', '全宇生技', '富邦金控'].map(find), ['6488', '4148', '2881']);
   for (const text of ['台積電可以買嗎', '台積電是什麼公司', '9999', '股價', '多少', '你好']) assert.equal(find(text), undefined, text);
+  // 上拉視窗：打一部分也能列出來
+  const search = (text) => { const { exact, others } = searchQuotes(quotes, text); return [exact?.code, others.map(({ code }) => code)]; };
+  assert.deepEqual(search('台'), [undefined, ['1101', '2330']]);
+  assert.deepEqual(search('23'), [undefined, ['2330']]);
+  assert.deepEqual(search('台泥'), ['1101', []]);
+  assert.deepEqual(search(' '), [undefined, []]);
   const card = quoteMessage(matchQuote(quotes, '2330'));
   assert.equal(card.altText, '台積電（2330）12/28 收盤 2,120.00 ▼ 10.00（0.47%）');
   assert.match(JSON.stringify(card), /19,344 張.*409\.52 億.*21\.58/);

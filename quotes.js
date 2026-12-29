@@ -48,6 +48,18 @@ export function matchQuote(quotes, text) {
   return undefined;
 }
 
+// 上拉視窗邊打邊找：exact 是完全符合的那一檔，others 是名稱或代號有包含這些字的其他股票
+export function searchQuotes(quotes, text, limit = 12) {
+  const exact = matchQuote(quotes, text) ?? null;
+  const word = plain(text);
+  const rank = ({ code, name }) => (code.toLowerCase().startsWith(word) || plain(name).startsWith(word) ? 0 : 1);
+  const others = !word ? [] : quotes
+    .filter((quote) => quote !== exact && (quote.code.toLowerCase().startsWith(word) || plain(quote.name).includes(word)))
+    .sort((a, b) => rank(a) - rank(b) || a.code.length - b.code.length || a.code.localeCompare(b.code))
+    .slice(0, limit);
+  return { exact, others };
+}
+
 async function loadQuotes() {
   let complete = true;
   const get = (url) => download(url, 20_000).then((res) => res.json()).catch((err) => {

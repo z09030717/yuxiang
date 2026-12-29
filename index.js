@@ -6,9 +6,9 @@ import { createReply } from './bot.js';
 import { chartSvg, toPng, weekSvg } from './chart.js';
 import { getLatestInvoices } from './invoice.js';
 import { getMovies, keepNetflixFresh } from './movies.js';
-import { getQuotes } from './quotes.js';
+import { getQuotes, searchQuotes } from './quotes.js';
 import { hasRailKey, STATIONS } from './rail.js';
-import { keepStockFresh } from './stock.js';
+import { getStock, keepStockFresh } from './stock.js';
 import { LIFF_ID } from './texts.js';
 import { CITIES, getHourly, getWeekForecast, hoursOfDay, next24Hours } from './weather.js';
 
@@ -83,6 +83,22 @@ app.get('/invoices', async (req, res) => {
     console.error('中獎號碼失敗：', err.message);
     res.status(503).type('text').send('🚧 目前無法取得中獎號碼，請稍後再試一次。');
   }
+});
+
+// 上拉視窗的台股：大盤，和用名稱或代號找個股
+app.get('/stock', async (req, res) => {
+  try {
+    res.json(await getStock());
+  } catch (err) {
+    console.error('台股大盤失敗：', err.message);
+    res.status(503).type('text').send('🚧 目前無法取得大盤資料，請稍後再試一次。');
+  }
+});
+
+app.get('/quotes', async (req, res) => {
+  const quotes = await getQuotes();
+  if (quotes.length === 0) return res.status(503).type('text').send('🚧 目前無法取得個股資料，請稍後再試一次。');
+  res.json(searchQuotes(quotes, String(req.query.q ?? '').slice(0, 25)));
 });
 
 // 上拉視窗的電影排行：Netflix 台灣排行和電影院票房

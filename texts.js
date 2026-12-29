@@ -159,7 +159,7 @@ export const INVOICE_MENU = [
 export const AI_INPUT = { icon: "ph:pencil-simple-fill", color: "#FFD23F", label: "點這裡輸入問題" }; // 最上面那條輸入框，點了會打開鍵盤
 export const AI_MENU = [
   { icon: "ph:newspaper-fill", color: "#6EC6FF", label: "今日新聞", text: "今日新聞" },
-  { icon: "ph:chart-line-up-fill", color: "#FF7373", label: "台股行情", text: "台股最近行情如何" },
+  { icon: "ph:chart-line-up-fill", color: "#FF7373", label: "台股行情", page: "?type=stock" },
   { icon: "ph:film-slate-fill", color: "#C79BFF", label: "電影排行", page: "?type=movie" },
   { icon: "ph:eraser-fill", color: "#6FE3C4", label: "清除記憶", text: "清除記憶" },
 ];
