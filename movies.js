@@ -1,6 +1,7 @@
-// 負責：取得 Netflix 台灣每週排行，和電影院票房排行（兩個都會自動更新，不用金鑰）
+// 負責：取得 Netflix 台灣每週排行，和電影院票房排行（兩個都會自動更新，不用金鑰；中文片名和分類來自 tmdb.js）
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { addDetails } from './tmdb.js';
 
 // Netflix 官方提供下載的每週排行，檔案約 34 MB，所以每週只抓一次
 const NETFLIX_URL = 'https://www.netflix.com/tudum/top10/data/all-weeks-countries.tsv';
@@ -9,6 +10,7 @@ const CINEMA_URL = 'https://boxofficetw.tfai.org.tw/OpenData/statistic/since2016
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const RECENT_DAYS = 60; // 票房排行只算最近幾天內上映的電影
+const CINEMA_SIZE = 30; // 票房排行顯示幾名
 
 // 從檔案裡找出台灣最新一週的排行；檔案照國家和週次排好，讀完那一週就停
 export async function parseNetflix(chunks) {
@@ -75,17 +77,20 @@ async function updateNetflix() {
 
 // 伺服器啟動時檢查一次，之後每 6 小時檢查一次有沒有新的一週
 export function keepNetflixFresh() {
-  updateNetflix();
+  updateNetflix().then(getMovies); // 先查好中文片名和分類，第一個人打開時就不用等
   setInterval(updateNetflix, 6 * HOUR).unref();
 }
 
 export function parseCinema({ End, List }) {
   const until = End.slice(0, 10);
   const since = new Date(Date.parse(until) - RECENT_DAYS * DAY).toISOString().slice(0, 10);
-  const films = List.map((film) => ({ title: film.Name, date: film.ReleaseDate?.slice(0, 10) ?? '', money: film.TotalAmounts }))
+  const films = List.map((film) => ({
+    title: film.Name, date: film.ReleaseDate?.slice(0, 10) ?? '', money: film.TotalAmounts,
+    country: film.Country ?? '', company: film.Issue ?? '', theaters: film.TheaterCount, tickets: film.TotalTickets,
+  }))
     .filter(({ title, date, money }) => title && date >= since && date <= until && money > 0)
     .sort((a, b) => b.money - a.money)
-    .slice(0, 10);
+    .slice(0, CINEMA_SIZE);
   if (films.length === 0) throw new Error('沒有取得票房資料');
   return { until, films };
 }
@@ -109,5 +114,10 @@ function getCinema() {
 
 export async function getMovies() {
   const box = await getCinema().catch((err) => console.error('票房排行失敗：', err.message));
-  return { netflix, cinema: box ?? null };
+  const [films, shows, inCinema] = await Promise.all([
+    addDetails('movie', netflix.films, 'en-US'),
+    addDetails('tv', netflix.shows, 'en-US'),
+    addDetails('movie', box?.films ?? [], 'zh-TW'),
+  ]);
+  return { netflix: { ...netflix, films, shows }, cinema: box ? { ...box, films: inCinema } : null };
 }

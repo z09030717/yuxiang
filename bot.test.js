@@ -12,6 +12,7 @@ import { checkNumber, claimable, parseInvoice } from './invoice.js';
 import { downloadStations, parseStations, parseWhen } from './rail.js';
 import { netflixIsOld, parseCinema, parseNetflix } from './movies.js';
 import { parseFeed } from './news.js';
+import { addDetails } from './tmdb.js';
 import { toPlainText } from './ai.js';
 import { AI, INVOICE, menuAlias, RAIL, setMode, WEATHER } from './mode.js';
 import { AI_BUSY, AI_HELP, CARE, CHATS, INVOICE_HELP, RAIL_HELP, RAIL_NOT_READY, WEATHER_ONLY } from './texts.js';
@@ -339,6 +340,33 @@ test('今日新聞：抓中央社、由 AI 挑選，標題用原文，同時間�
   await createReply(sayAs('O', '今日新聞'));
   assert.equal(asked, 1);
   assert.equal(parseFeed('<html>').length, 0);
+});
+
+test('電影的中文片名和分類：同名才採用，查不到就保留原名', async () => {
+  const list = [{ title: 'V' }, { title: 'Gift' }, { title: 'Nobody Knows' }];
+  assert.equal(await addDetails('movie', list, 'en-US'), list); // 沒有金鑰時跳過
+  process.env.TMDB_API_KEY = 'test';
+  try {
+    mock.method(globalThis, 'fetch', async (input) => {
+      const url = new URL(input);
+      if (url.pathname.endsWith('/movie/1')) return Response.json({ title: '復仇' });
+      if (url.pathname.endsWith('/movie/2')) return Response.json({ title: 'ギフト' });
+      const found = {
+        V: [{ id: 9, title: 'V for Victory', popularity: 99, genre_ids: [35] }, { id: 1, title: 'V', popularity: 5, genre_ids: [27, 53] }],
+        Gift: [{ id: 2, title: 'Gift', popularity: 1, genre_ids: [10765] }],
+        '名偵探柯南 第30號殺人事件': [{ id: 3, title: '名偵探柯南：第30號', release_date: '2026-04-10', popularity: 9, genre_ids: [16] }],
+      }[url.searchParams.get('query')];
+      return Response.json({ results: found ?? [{ id: 8, title: 'Other', popularity: 9, genre_ids: [18] }] });
+    });
+    const result = await addDetails('movie', list, 'en-US');
+    assert.deepEqual(result.map(({ title, name, genres }) => [title, name, genres]), [
+      ['V', '復仇', ['恐怖', '驚悚']], ['Gift', '', ['科幻', '奇幻']], ['Nobody Knows', '', []],
+    ]);
+    const [conan] = await addDetails('movie', [{ title: '名偵探柯南 第30號殺人事件', date: '2026-11-06' }], 'zh-TW');
+    assert.deepEqual(conan.genres, ['動畫']);
+  } finally {
+    delete process.env.TMDB_API_KEY;
+  }
 });
 
 test('搜尋失敗時改用一般回答', async () => {

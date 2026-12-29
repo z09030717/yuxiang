@@ -45,9 +45,20 @@
   #askWeather { padding: 10px; background: rgb(10 14 26 / .6); color: #FFF; }
   .three { grid-template-columns: repeat(3, 1fr); }
   #note { font-size: 13px; text-align: center; color: #DADCE0; }
+  #genres { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+  #genres button { padding: 4px 12px; font-size: 14px; background: rgb(255 255 255 / .14); color: #FFF; }
+  #genres button[aria-pressed="true"] { background: #FFCC00; color: #17181A; }
+  #movies i, #credit { display: block; font-style: normal; font-size: 12px; color: #BDC1C6; }
+  #credit { text-align: center; }
   #movies { padding: 0; list-style: none; border-radius: 14px; background: rgb(10 14 26 / .72); overflow: hidden; }
   #movies li + li { border-top: 1px solid rgb(255 255 255 / .12); }
-  #movies a { display: flex; align-items: center; gap: 10px; padding: 9px 12px; color: inherit; text-decoration: none; }
+  #movies a, #movies summary { display: flex; align-items: center; gap: 10px; padding: 9px 12px; color: inherit; text-decoration: none; }
+  #movies summary { cursor: pointer; list-style: none; }
+  #movies summary::-webkit-details-marker { display: none; }
+  #movies summary small::after { content: "▾"; }
+  #movies [open] summary small::after { content: "▴"; }
+  #movies details p { padding: 0 14px 12px 48px; font-size: 14px; line-height: 1.6; color: #E8EAED; }
+  #movies details p + p { font-size: 13px; color: #BDC1C6; }
   #movies b { flex: none; width: 26px; font-size: 20px; text-align: center; color: #FFCC00; }
   #movies span { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
   #movies small { flex: none; text-align: right; font-size: 13px; color: #DADCE0; }
@@ -109,8 +120,10 @@
     <label><input type="radio" name="chart" value="shows">Netflix 影集</label>
     <label><input type="radio" name="chart" value="cinema">電影院</label>
   </div>
+  <div id="genres" role="group" aria-label="分類"></div>
   <p id="note"></p>
   <ol id="movies"></ol>
+  <p id="credit" hidden>片名與分類來自 TMDB。This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
 </main>
 <p id="status" role="status">載入中…</p>
 <script>
@@ -404,16 +417,35 @@ async function checkInvoices() {
   await send(numbers.join(' '), $('check'));
 }
 
-// ===== 電影排行：上面三個分頁當場切換，點片名會打開 Netflix 或 Google 搜尋 =====
+// ===== 電影排行：上面三個分頁和下面的分類都是當場切換，點 Netflix 的片名會打開 Netflix，點電影院的片名會往下展開介紹 =====
 let charts; // 伺服器給的 { netflix: { week, films, shows }, cinema: { until, films } 或 null }
 const shortDate = (date) => `${Number(date.slice(5, 7))}/${Number(date.slice(8))}`;
 const moneyText = (money) => (money >= 1e8 ? `${(money / 1e8).toFixed(2)} 億` : `${Math.round(money / 1e4).toLocaleString()} 萬`);
+
+let genre = ''; // 目前選的分類，空白是全部
+
+// 分類按鈕：只列出這個排行裡有的分類，片多的排前面
+function showGenres(films) {
+  const counts = {};
+  for (const name of films.flatMap(({ genres }) => genres ?? [])) counts[name] = (counts[name] ?? 0) + 1;
+  const names = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
+  if (!names.includes(genre)) genre = '';
+  $('credit').hidden = names.length === 0;
+  $('genres').hidden = names.length === 0;
+  $('genres').replaceChildren(...['', ...names].map((name) => {
+    const button = Object.assign(document.createElement('button'), { type: 'button', textContent: name ? `${name} ${counts[name]}` : '全部' });
+    button.setAttribute('aria-pressed', name === genre);
+    button.onclick = () => { genre = name; showChart(); };
+    return button;
+  }));
+}
 
 function showChart() {
   const kind = document.querySelector('[name=chart]:checked').value;
   const { netflix, cinema } = charts;
   $('status').textContent = '';
   $('movies').replaceChildren();
+  showGenres((kind === 'cinema' ? cinema?.films : netflix[kind]) ?? []);
   if (kind === 'cinema' && !cinema) {
     $('note').textContent = '';
     $('status').textContent = '🚧 目前無法取得票房資料，請稍後再試一次。';
@@ -423,21 +455,34 @@ function showChart() {
     ? `最近上映電影的累計票房，統計到 ${shortDate(cinema.until)}`
     : `Netflix 台灣每週排行，統計到 ${shortDate(netflix.week)}`;
   const list = kind === 'cinema'
-    ? cinema.films.map(({ title, date, money }, i) => ({
-      rank: i + 1, title, lines: [moneyText(money), `${shortDate(date)} 上映`],
-      url: `https://www.google.com/search?q=${encodeURIComponent(`${title} 電影`)}`,
+    ? cinema.films.map(({ title, date, money, genres, overview, country, company, theaters, tickets }, i) => ({
+      rank: i + 1, title, genres, lines: [moneyText(money), `${shortDate(date)} 上映`],
+      about: [
+        overview || '目前沒有中文劇情簡介。',
+        [genres?.join('、'), country, theaters && `${theaters} 家戲院上映`, tickets && `${tickets.toLocaleString()} 人次`, company && `發行：${company}`].filter(Boolean).join('｜'),
+      ],
     }))
-    : netflix[kind].map(({ rank, title, season, weeks }) => ({
-      rank, title: [title, season].filter(Boolean).join(' '), lines: [weeks === 1 ? '新進榜' : `進榜 ${weeks} 週`],
+    : netflix[kind].map(({ rank, title, name, genres, season, weeks }) => ({
+      rank, genres, title: [name || title, season].filter(Boolean).join(' '), original: name && name !== title ? title : '', lines: [weeks === 1 ? '新進榜' : `進榜 ${weeks} 週`],
       url: `https://www.netflix.com/search?q=${encodeURIComponent(title)}`,
     }));
-  $('movies').append(...list.map(({ rank, title, lines, url }) => {
+  const shown = list.filter(({ genres }) => !genre || genres?.includes(genre));
+  $('movies').append(...shown.map(({ rank, title, original, lines, url, about }) => {
     const add = (parent, tag, text) => parent.appendChild(Object.assign(document.createElement(tag), { textContent: text ?? '' }));
     const item = document.createElement('li');
-    const link = add(item, 'a');
-    Object.assign(link, { href: url, target: '_blank', rel: 'noopener' });
+    let link;
+    if (about) {
+      const details = add(item, 'details');
+      details.name = 'about'; // 同一個 name 一次只會展開一部
+      link = add(details, 'summary');
+      for (const text of about) add(details, 'p', text);
+    } else {
+      link = add(item, 'a');
+      Object.assign(link, { href: url, target: '_blank', rel: 'noopener' });
+    }
     add(link, 'b', rank);
-    add(link, 'span', title);
+    const middle = add(link, 'span', title);
+    if (original) add(middle, 'i', original);
     const side = add(link, 'small');
     for (const line of lines) add(side, 'div', line);
     return item;
