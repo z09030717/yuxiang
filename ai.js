@@ -5,7 +5,7 @@ import { PERSONA } from './texts.js';
 const MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 const API_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 const TIMEOUT_MS = 12_000;
-const DAILY_LIMIT = 50; // 每個人每天最多聊幾句，避免免費額度被用完
+const DAILY_LIMIT = 100; // 每個人每天最多聊幾句，避免免費額度被用完
 const MAX_INPUT = 500; // 太長的訊息只取前面這些字
 const HISTORY_SIZE = 12; // 記住最近幾則訊息（對方和十三姨各算一則）
 const HISTORY_MS = 30 * 60 * 1000; // 超過 30 分鐘沒聊就忘記

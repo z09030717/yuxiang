@@ -127,8 +127,8 @@ test('AI 失敗或超過每日次數時回覆忙線', async () => {
   assert.equal((await createReply(sayAs('C', '我不想活了'))).text, CARE);
   mock.restoreAll();
   const ok = mock.method(globalThis, 'fetch', async () => aiReply('好'));
-  for (let i = 0; i < 51; i += 1) await createReply(sayAs('D', '在嗎'));
-  assert.equal(ok.mock.callCount(), 50);
+  for (let i = 0; i < 101; i += 1) await createReply(sayAs('D', '在嗎'));
+  assert.equal(ok.mock.callCount(), 100);
 });
 
 test('不認識的文字：一對一顯示說明，群組不回覆', async () => {
