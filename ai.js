@@ -4,7 +4,7 @@ import { PERSONA } from './texts.js';
 // 依序嘗試，前面的模型失敗時才用下一個
 const MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 const API_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
-const TIMEOUT_MS = 12_000;
+const TIMEOUT_MS = 20_000;
 const DAILY_LIMIT = 100; // 每個人每天最多聊幾句，避免免費額度被用完
 const MAX_INPUT = 500; // 太長的訊息只取前面這些字
 const HISTORY_SIZE = 12; // 記住最近幾則訊息（對方和十三姨各算一則）
@@ -25,6 +25,17 @@ function getUser(userId) {
   return user;
 }
 
+// LINE 不支援 Markdown，把殘留的符號換成純文字
+export function toPlainText(text) {
+  return text
+    .replace(/^#{1,6}\s*(.+)$/gm, '【$1】')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/^\s*[*-]\s+/gm, '・')
+    .replace(/【【(.+?)】】/g, '【$1】')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 async function askGemini(model, contents) {
   const res = await fetch(`${API_URL}/${model}:generateContent`, {
     method: 'POST',
@@ -33,7 +44,7 @@ async function askGemini(model, contents) {
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: PERSONA }] },
       contents,
-      generationConfig: { maxOutputTokens: 500 },
+      generationConfig: { maxOutputTokens: 2000 },
       safetySettings: [
         { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
         { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
@@ -47,7 +58,7 @@ async function askGemini(model, contents) {
   const data = await res.json();
   const text = data.candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('').trim();
   if (!text) throw new Error('Gemini 沒有回覆內容（可能被安全機制擋下）');
-  return text.slice(0, 1000);
+  return toPlainText(text).slice(0, 4500); // LINE 一則訊息最多 5000 字
 }
 
 // 回傳 AI 的回覆文字；沒設定金鑰、超過次數或失敗時回傳 null
