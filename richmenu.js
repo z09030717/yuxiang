@@ -1,4 +1,4 @@
-// 製作並套用 LINE 圖文選單（聊天室最下方的大按鈕），內容在 texts.js 的 MENU、RAIL_MENU、INVOICE_MENU 和 AI_MENU
+// 製作並套用 LINE 圖文選單（聊天室最下方的大按鈕），內容在 texts.js 的 MENU、INVOICE_MENU 和 AI_MENU
 // npm run menu:preview  只產生 richmenu 開頭的四張圖片，不會更動 LINE
 // npm run menu          產生圖片並套用到 LINE
 import { execFileSync } from 'node:child_process';
@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { LineBotClient } from '@line/bot-sdk';
 import { AI, INVOICE, MENU_NAMES, RAIL, WEATHER } from './mode.js';
-import { AI_MENU, INVOICE_MENU, LIFF_ID, MENU, MENU_BAR, RAIL_MENU } from './texts.js';
+import { AI_MENU, INVOICE_MENU, LIFF_ID, MENU, MENU_BAR } from './texts.js';
 
 const WIDTH = 2500;
 const TAB_HEIGHT = 236;
@@ -32,6 +32,25 @@ function smallMenu(mode, image, items) {
   return { mode, image, height: 843, items, areas: split(items.length, 236, 607), styleOf: () => ['ask', '#1D3557'] };
 }
 
+// 台鐵高鐵的選單：畫成查詢表單的樣子。圖文選單只是圖片，不能直接選，點下去會打開選站網頁
+const field = (name) => `<span class="field">${name}<em>▼</em></span>`;
+const RAIL_MENU = {
+  mode: RAIL,
+  image: 'richmenu-rail.png',
+  height: 843,
+  items: [
+    {
+      label: '查台鐵',
+      page: '?type=tra',
+      html: `<b>台鐵</b><div class="fields"><div>起${field('縣市')}${field('站點')}</div><div>到${field('縣市')}${field('站點')}</div></div><span class="go">查詢</span>`,
+    },
+    { icon: '🚄', label: '切換高鐵', page: '?type=thsr' },
+    { icon: '❓', label: '怎麼查', text: '怎麼查車次' },
+  ],
+  areas: [{ x: 0, y: 236, width: WIDTH, height: 400 }, ...split(2, 636, 207)],
+  styleOf: (i) => [['form', 'wide thsr', 'wide'][i], '#1D3557'],
+};
+
 const BACKGROUNDS = { [WEATHER]: '#FFF6EC', [RAIL]: '#FDF0E6', [INVOICE]: '#EAF6EE', [AI]: '#EAF2FB' };
 
 // 每張選單：上面是四個功能的分頁，下面是各自的按鈕（areas 是每一格的位置與大小）
@@ -49,7 +68,7 @@ const MENUS = [
     ],
     styleOf: (i) => (i === 0 ? ['big', '#FFE9C2'] : i < 3 ? [`side side${i}`, '#3A1410'] : ['city', '#A3182B']),
   },
-  smallMenu(RAIL, 'richmenu-rail.png', RAIL_MENU),
+  RAIL_MENU,
   smallMenu(INVOICE, 'richmenu-invoice.png', INVOICE_MENU),
   smallMenu(AI, 'richmenu-ai.png', AI_MENU),
 ];
@@ -68,17 +87,17 @@ async function iconHtml(icon, color) {
 }
 
 async function buildHtml({ mode, height, items, areas, styleOf }) {
-  const icons = await Promise.all(items.map(({ icon }, i) => iconHtml(icon, styleOf(i)[1])));
+  const icons = await Promise.all(items.map(({ icon }, i) => (icon ? iconHtml(icon, styleOf(i)[1]) : '')));
   const box = ({ x, y, width, height: h }, kind, content) =>
     `<div class="cell" style="left:${x}px;top:${y}px;width:${width}px;height:${h}px"><div class="${kind}">${content}</div></div>`;
   const tabs = split(TABS.length, 0, TAB_HEIGHT).map((area, i) =>
     box(area, `tab ${TABS[i].mode === mode ? `on-${mode}` : ''}`, `<i>${TABS[i].icon}</i><b>${TABS[i].label}</b>`),
   );
-  const cells = items.map(({ label, note }, i) =>
+  const cells = items.map(({ label, note, html }, i) =>
     box(
       areas[i],
       styleOf(i)[0],
-      `${icons[i]}<b>${escapeHtml(label)}</b>${note ? `<small>${escapeHtml(note)}</small>` : ''}`,
+      html ?? `${icons[i]}<b>${escapeHtml(label)}</b>${note ? `<small>${escapeHtml(note)}</small>` : ''}`,
     ),
   );
   return `<!doctype html><meta charset="utf-8"><style>
@@ -99,6 +118,17 @@ async function buildHtml({ mode, height, items, areas, styleOf }) {
     .on-ai { background: #1D4E89; color: #FFFFFF; }
     .ask { background: #FFFFFF; color: #1D3557; }
     .ask i { font-size: 220px; } .ask b { font-size: 104px; margin-top: 30px; }
+    .form { flex-direction: row !important; gap: 50px; background: #FFFFFF; color: #1D3557; padding: 0 40px; }
+    .form > b { font-size: 120px; color: #1F4E8C; }
+    .fields { display: grid; gap: 24px; font-size: 96px; font-weight: 700; }
+    .fields > div { display: flex; align-items: center; gap: 28px; }
+    .field { display: flex; justify-content: space-between; align-items: center; width: 600px; height: 144px; padding: 0 40px;
+      font-size: 84px; font-weight: 400; color: #5A6675; border: 6px solid #9AA8BA; border-radius: 28px; }
+    .field em { font-style: normal; font-size: 48px; color: #1F4E8C; }
+    .go { padding: 84px 60px; font-size: 110px; font-weight: 700; color: #FFFFFF; background: #A3182B; border-radius: 40px; }
+    .wide { flex-direction: row !important; gap: 30px; background: #FFFFFF; color: #1D3557; }
+    .wide i { font-size: 100px; } .wide b { font-size: 96px; }
+    .thsr { background: #B8480E; color: #FFFFFF; }
     .big { background: #A3182B; color: #FFE9C2; border: 14px solid #E0A83C; }
     .big i { font-size: 340px; } .big b { font-size: 180px; }
     .big small { font-size: 80px; margin-top: 10px; }
@@ -141,19 +171,18 @@ async function renderImage(menu) {
 }
 
 // 按鈕是傳送文字，或打開 public 裡的網頁（有 page 時）
-async function pageUrl(client, page) {
+async function pageBase(client) {
   if (LIFF_ID) return `https://liff.line.me/${LIFF_ID}`;
   const { endpoint } = await client.getWebhookEndpoint(); // 網頁和 Webhook 在同一個伺服器
-  return new URL(`/${page}`, endpoint).href;
+  return new URL('/rail.html', endpoint).href;
 }
 
 async function createMenu(client, menu, png) {
-  const page = menu.items.find((item) => item.page)?.page;
-  const uri = page && (await pageUrl(client, page));
+  const base = menu.items.some((item) => item.page) && (await pageBase(client));
   const toArea = (bounds, item) => ({
     bounds,
     action: item.page
-      ? { type: 'uri', label: item.label, uri }
+      ? { type: 'uri', label: item.label, uri: `${base}${item.page}` }
       : { type: 'message', label: item.label, text: item.text },
   });
   const { richMenuId } = await client.createRichMenu({
@@ -192,7 +221,7 @@ async function applyMenus(images) {
 try {
   if (MENU.length < 7 || MENU.length > 11) throw new Error(`MENU 要有 7～11 格，現在是 ${MENU.length} 格`);
   if (AI_MENU.length !== 4) throw new Error(`AI_MENU 要剛好 4 格，現在是 ${AI_MENU.length} 格`);
-  for (const [name, items] of Object.entries({ RAIL_MENU, INVOICE_MENU })) {
+  for (const [name, items] of Object.entries({ INVOICE_MENU })) {
     if (items.length < 3 || items.length > 5) throw new Error(`${name} 要有 3～5 格，現在是 ${items.length} 格`);
   }
   const images = await Promise.all(MENUS.map(renderImage));

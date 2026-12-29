@@ -152,6 +152,10 @@ async function start() {
   options = await res.json();
   let saved = { type: 'tra', from: ['臺北市', '臺北'], to: ['臺中市', '臺中'] };
   try { saved = JSON.parse(localStorage.getItem(SAVE_KEY)) ?? saved; } catch {}
+  // 選單可以指定車種（?type=thsr）；用 LIFF 打開時會放在 liff.state 裡
+  const params = new URLSearchParams(location.search);
+  const wanted = params.get('type') ?? new URLSearchParams((params.get('liff.state') ?? '').split('?')[1]).get('type');
+  if (['tra', 'thsr'].includes(wanted)) saved.type = wanted;
   document.querySelector(`[name=type][value=${saved.type}]`).checked = true;
   apply(saved);
   fillWhen();

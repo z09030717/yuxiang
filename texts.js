@@ -25,7 +25,7 @@ export const WEATHER_ONLY =
 
 // 切換到「台鐵高鐵」時的說明，也是看不懂起訖站時的回覆
 export const RAIL_HELP =
-  "🚄 台鐵高鐵時刻\n點選單的「選站查詢」用選的，或直接打字：\n・台北到台中\n・高鐵 板橋到左營 18:00\n・台鐵 台北到花蓮 明天早上\n・台中到台南 1/2 下午3點\n\n沒寫時間就從現在開始找，沒寫高鐵或台鐵就兩種都查。";
+  "🚄 台鐵高鐵時刻\n點下面的表單選車站，或直接打字：\n・台北到台中\n・高鐵 板橋到左營 18:00\n・台鐵 台北到花蓮 明天早上\n・台中到台南 1/2 下午3點\n\n沒寫時間就從現在開始找，沒寫高鐵或台鐵就兩種都查。";
 export const RAIL_HELP_KEYWORDS = ["怎麼查車次"];
 export const RAIL_NOT_READY = "🚧 車次查詢還沒設定完成（缺少 TDX 金鑰），請先使用其他功能。";
 export const RAIL_ERROR = "🚧 目前無法取得車次資料，請稍後再試一次。";
@@ -129,17 +129,10 @@ export const MENU = [
   { icon: "🚢", label: "高雄", text: "高雄市天氣" },
 ];
 
-// 「選站查詢」按下查詢後要自動送出文字，需要 LIFF ID（LINE Developers 後台建立，Size 選 Tall 就會從下方滑上來；不是密碼，可以公開）
+// 台鐵高鐵的選單是一張表單圖，點下去會打開 public/rail.html 選車站
+// 按下查詢後要自動送出文字，需要 LIFF ID（LINE Developers 後台建立，Size 選 Tall 就會從下方滑上來；不是密碼，可以公開）
 // 空白時一樣能用，只是文字會填進輸入框，要自己按傳送。改完要上傳，並執行 npm run menu
 export const LIFF_ID = "";
-
-// 「台鐵高鐵」的圖文選單，3～5 格，把 text 改成你常搭的路線，改完一樣要執行 npm run menu
-export const RAIL_MENU = [
-  { icon: "🔍", label: "選站查詢", page: "rail.html" }, // 打開 public/rail.html 選車站
-  { icon: "🚄", label: "台北→台中", text: "台北到台中" },
-  { icon: "🌴", label: "台北→高雄", text: "台北到高雄" },
-  { icon: "❓", label: "怎麼查", text: "怎麼查車次" },
-];
 
 // 「發票對獎」的圖文選單，3～5 格
 export const INVOICE_MENU = [
