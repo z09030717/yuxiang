@@ -432,7 +432,7 @@ export function quoteMessage(quote) {
             // 卡片是最近一個交易日的收盤，當下的價格要到 Yahoo 股市看；上市代號加 .TW，上櫃加 .TWO
             action: { type: 'uri', label: '📈 看即時股價', uri: `https://tw.stock.yahoo.com/quote/${code}.${market === '上市' ? 'TW' : 'TWO'}` },
           },
-          smallText(`${market}｜來源：${market === '上市' ? '臺灣證券交易所' : '證券櫃檯買賣中心'}`, { align: 'center', margin: 'md' }),
+          smallText(`${market}｜來源：${market === '上市' ? '證交所' : '櫃買中心'}、FinMind`, { align: 'center', margin: 'md' }),
         ],
       },
     },

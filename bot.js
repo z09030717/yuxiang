@@ -5,6 +5,7 @@ import { checkNumber, getInvoices } from './invoice.js';
 import { AI, getMode, INVOICE, modeOfAlias, RAIL, setMode, WEATHER } from './mode.js';
 import { getNews } from './news.js';
 import { hasRailKey, searchTrains } from './rail.js';
+import { refreshQuote } from './history.js';
 import { findQuote } from './quotes.js';
 import { getStock } from './stock.js';
 import {
@@ -159,8 +160,9 @@ async function replyInAiMode(userId, text) {
     const stock = await replyStock(userId);
     if (stock) return stock;
   }
-  const quote = await findQuote(text);
-  if (quote) {
+  const found = await findQuote(text);
+  if (found) {
+    const quote = await refreshQuote(found);
     remember(userId, text, quoteText(quote)); // 對方才能接著問「為什麼跌」
     return quoteMessage(quote);
   }

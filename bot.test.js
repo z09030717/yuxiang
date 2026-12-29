@@ -12,6 +12,7 @@ import { checkNumber, claimable, parseInvoice } from './invoice.js';
 import { downloadStations, parseStations, parseWhen } from './rail.js';
 import { netflixIsOld, parseCinema, parseNetflix } from './movies.js';
 import { parseFeed } from './news.js';
+import { parseHistory, withLatest } from './history.js';
 import { matchQuote, parseQuotes, searchQuotes } from './quotes.js';
 import { parseClose, parseStock } from './stock.js';
 import { addDetails } from './tmdb.js';
@@ -423,6 +424,17 @@ test('個股：用名稱或代號查，問句仍交給 AI', () => {
   assert.match(JSON.stringify(card), /quote\/2330\.TW"/);
   assert.match(JSON.stringify(quoteMessage(matchQuote(quotes, '環球晶'))), /quote\/6488\.TWO"/);
   assert.match(quoteMessage(matchQuote(quotes, '三星')).altText, /50\.00 除權息日/);
+});
+
+test('歷史股價：去掉還沒收盤的，有更新的收盤就換上', () => {
+  const row = (date, close, spread, Trading_money = 9e8) => ({ date, stock_id: '2408', Trading_Volume: 1000, Trading_money, open: 1, max: 2, min: 1, close, spread });
+  const days = parseHistory({ data: [row('2026-12-29', 283.5, 13.5), row('2026-12-28', 270, 0), row('2026-12-30', 290, 0, 0)] });
+  assert.deepEqual(days.map(({ date }) => date), ['2026-12-28', '2026-12-29']);
+  assert.throws(() => parseHistory({ data: [] }));
+  const quote = { code: '2408', name: '南亞科', date: '2026-12-28', price: 270, pe: 5.32 };
+  const latest = withLatest(quote, days);
+  assert.deepEqual([latest.name, latest.date, latest.price, latest.percent.toFixed(2), latest.pe], ['南亞科', '2026-12-29', 283.5, '5.00', null]);
+  assert.equal(withLatest(quote, days.slice(0, 1)), quote);
 });
 
 test('電影的中文片名和分類：同名才採用，查不到就保留原名', async () => {

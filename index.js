@@ -4,6 +4,7 @@ import express from 'express';
 import { LineBotClient, middleware, SignatureValidationFailed, JSONParseError } from '@line/bot-sdk';
 import { createReply } from './bot.js';
 import { chartSvg, toPng, weekSvg } from './chart.js';
+import { getHistory, MARKET, withLatest } from './history.js';
 import { getLatestInvoices } from './invoice.js';
 import { getMovies, keepNetflixFresh } from './movies.js';
 import { getQuotes, searchQuotes } from './quotes.js';
@@ -99,6 +100,21 @@ app.get('/quotes', async (req, res) => {
   const quotes = await getQuotes();
   if (quotes.length === 0) return res.status(503).type('text').send('🚧 目前無法取得個股資料，請稍後再試一次。');
   res.json(searchQuotes(quotes, String(req.query.q ?? '').slice(0, 25)));
+});
+
+// 曲線圖：最近一年每天的收盤；latest 是有更新的收盤時，換上新價格的個股資料
+app.get('/history/:code', async (req, res) => {
+  const { code } = req.params;
+  const quote = (await getQuotes()).find((item) => item.code === code);
+  if (code !== MARKET && !quote) return res.sendStatus(404);
+  try {
+    const days = await getHistory(code);
+    const latest = quote && withLatest(quote, days);
+    res.json({ days: days.map(({ date, price }) => [date, price]), latest: latest === quote ? null : latest });
+  } catch (err) {
+    console.error('歷史股價失敗：', err.message);
+    res.sendStatus(503);
+  }
 });
 
 // 上拉視窗的電影排行：Netflix 台灣排行和電影院票房
