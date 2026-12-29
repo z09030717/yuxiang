@@ -147,8 +147,14 @@ export function parseWeek(data) {
 export function parseHourly(data) {
   const location = data?.records?.Locations?.[0]?.Location?.[0];
   if (!location) throw new Error('氣象署回傳的資料中沒有這個縣市');
-  const read = (name) => location.WeatherElement.find((element) => element.ElementName === name).Time;
+  const read = (name) => location.WeatherElement.find((element) => element.ElementName === name)?.Time ?? [];
+  // 其他資料只需要目前的數值，轉成 [{ time, value }]
+  const series = (name, key) =>
+    read(name).map((time) => ({ time: Date.parse(time.DataTime ?? time.StartTime), value: time.ElementValue[0][key] }));
   return {
+    weather: series('天氣現象', 'Weather'),
+    humidity: series('相對濕度', 'RelativeHumidity'),
+    wind: series('風速', 'BeaufortScale'),
     temps: read('溫度').map((time) => ({
       time: Date.parse(time.DataTime),
       value: Number(time.ElementValue[0].Temperature),
@@ -163,8 +169,8 @@ export function parseHourly(data) {
   };
 }
 
-// 只留下從這個小時開始的 24 小時
-export function next24Hours({ temps, rains }, now = Date.now()) {
+// 只留下從這個小時開始的 24 小時；now 是這個小時的天氣
+export function next24Hours({ temps, rains, ...others }, now = Date.now()) {
   const begin = Math.floor(now / 3_600_000) * 3_600_000;
   const finish = begin + 24 * 3_600_000;
   const result = {
@@ -172,6 +178,14 @@ export function next24Hours({ temps, rains }, now = Date.now()) {
     rains: rains.filter(({ start, end }) => end > begin && start < finish),
   };
   if (result.temps.length < 8) throw new Error('逐時預報資料不足');
+  const current = (list = []) => (list.findLast(({ time }) => time <= begin) ?? list[0])?.value ?? null;
+  result.now = {
+    temp: result.temps[0].value,
+    rain: result.rains[0]?.value ?? null,
+    weather: current(others.weather),
+    humidity: current(others.humidity),
+    wind: current(others.wind)?.replace(/\D/g, '') ?? null, // 「<= 1」→「1」
+  };
   return result;
 }
 

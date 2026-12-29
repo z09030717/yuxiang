@@ -15,24 +15,33 @@ export const HELP_KEYWORDS = ["說明", "怎麼用", "幫助", "help"];
 // ===== 兩個功能的切換 =====
 // 訊息剛好是這些字時切換功能（英文請用小寫，不要有空格）
 export const WEATHER_KEYWORDS = ["查天氣", "天氣模式"];
-export const RAIL_KEYWORDS = ["台鐵高鐵", "高鐵台鐵", "查火車", "火車", "台鐵", "臺鐵", "高鐵"];
+export const RAIL_KEYWORDS = [
+  "台鐵高鐵",
+  "高鐵台鐵",
+  "查火車",
+  "火車",
+  "台鐵",
+  "臺鐵",
+  "高鐵",
+];
 export const INVOICE_KEYWORDS = ["發票對獎", "對發票", "發票", "統一發票"];
 export const AI_KEYWORDS = ["ai問答", "ai模式", "ai"];
 
 // 在「查天氣」裡問了別的事情時的回覆
 export const WEATHER_ONLY =
-  "🌤️ 現在是「查天氣」，只能查縣市天氣，例如輸入「台中」或「台中一週」。\n\n查車次、對發票或問其他問題，請先點選單上方的分頁切換，再問一次。";
+  "🌤️ 現在是「查天氣」，只能查縣市天氣，例如輸入「台中」。\n\n查車次、對發票或問其他問題，請先點選單上方的分頁切換，再問一次。";
 
 // 切換到「台鐵高鐵」時的說明，也是看不懂起訖站時的回覆
-export const RAIL_HELP =
-  "🚄 點下方「查台鐵」或「查高鐵」選站，也可以直接輸入「台北到台中」";
+export const RAIL_HELP = "🚄 點下方「查台鐵」或「查高鐵」選站與時間。";
 export const RAIL_HELP_KEYWORDS = ["怎麼查車次"];
-export const RAIL_NOT_READY = "🚧 車次查詢還沒設定完成（缺少 TDX 金鑰），請先使用其他功能。";
-export const RAIL_ERROR = "🚧 目前無法取得車次資料，可能是查詢太頻繁，請過一分鐘再試一次。";
+export const RAIL_NOT_READY =
+  "🚧 車次查詢還沒設定完成（缺少 TDX 金鑰），請先使用其他功能。";
+export const RAIL_ERROR =
+  "🚧 目前無法取得車次資料，可能是查詢太頻繁，請過一分鐘再試一次。";
 
 // 切換到「發票對獎」時的說明
 export const INVOICE_HELP =
-  "🧾 點下方「輸入號碼」對獎，也可以直接輸入末三碼或完整 8 碼";
+  "🧾 點下方「輸入號碼」對獎，也可以直接輸入末三碼或完整 8 碼。";
 export const INVOICE_NUMBERS_KEYWORDS = ["中獎號碼", "最新號碼"];
 export const INVOICE_PRIZE_KEYWORDS = ["獎金說明", "獎金"];
 export const INVOICE_PRIZES =

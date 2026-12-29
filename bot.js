@@ -58,14 +58,16 @@ async function weatherCard(city, text) {
       const day = week.days.find((item) => item.date === date);
       return day ? dayMessage(city, day) : weekMessage(week); // 超出 7 天就顯示整週
     }
-    const [forecast, hourly] = await Promise.all([
-      getForecast(city),
-      // 曲線圖需要公開網址；沒有網址或抓不到逐時資料時，改用原本的三張卡片
-      process.env.RENDER_EXTERNAL_URL
-        ? getHourly(city).catch((err) => console.error('逐時預報失敗：', err.message))
-        : null,
-    ]);
-    return hourly ? chartMessage(forecast, hourly) : forecastMessage(forecast);
+    // 曲線圖需要公開網址；沒有網址或抓不到資料時，改用三張簡單的卡片
+    if (process.env.RENDER_EXTERNAL_URL) {
+      try {
+        const [week, hourly] = await Promise.all([getWeekForecast(city), getHourly(city)]);
+        return chartMessage(week, hourly);
+      } catch (err) {
+        console.error('曲線圖資料失敗：', err.message);
+      }
+    }
+    return forecastMessage(await getForecast(city));
   } catch (err) {
     console.error('查詢天氣失敗：', err.message);
     return errorMessage();

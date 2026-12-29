@@ -1,4 +1,4 @@
-// 負責：把逐時預報畫成曲線圖（PNG），橘線是氣溫，藍柱是降雨機率
+// 負責：把逐時預報畫成曲線圖（PNG），黃線是氣溫，最下面的藍字是降雨機率
 // 圖片裡只放數字，中文說明放在 LINE 卡片上，這樣不用附上很大的中文字型
 import { createRequire } from 'node:module';
 import { Resvg } from '@resvg/resvg-js';
@@ -8,13 +8,12 @@ const HOUR = 60 * 60 * 1000;
 
 // 圖片大小和各區塊的位置，單位是像素
 export const WIDTH = 1000;
-export const HEIGHT = 600;
+export const HEIGHT = 400;
 const LEFT = 50;
 const RIGHT = 950;
 const TEMP_TOP = 90;
-const TEMP_BOTTOM = 330;
-const RAIN_TOP = 420;
-const RAIN_BOTTOM = 530;
+const TEMP_BOTTOM = 200;
+const AREA_BOTTOM = 270;
 
 // 平滑曲線，而且不會超過實際的最高、最低溫
 function curve(points) {
@@ -52,40 +51,28 @@ export function chartSvg({ temps, rains }) {
   const taiwan = (time) => new Date(time + 8 * HOUR);
   const parts = [];
 
-  for (const { start, end, value } of rains) {
-    const from = x(Math.max(start, begin));
-    const to = x(Math.min(end, finish));
-    if (to - from < 20) continue;
-    const height = (value / 100) * (RAIN_BOTTOM - RAIN_TOP);
-    parts.push(
-      `<rect x="${from + 4}" y="${RAIN_BOTTOM - height}" width="${to - from - 8}" height="${height}" rx="4" fill="#5BA4E6"/>`,
-    );
-    if (to - from >= 60) parts.push(text((from + to) / 2, RAIN_BOTTOM - height - 10, `${value}%`, 26, '#1F6FB2'));
-  }
-
   temps.forEach(({ time, value }, i) => {
     const date = taiwan(time);
     if (date.getUTCHours() === 0) {
       // 跨日的分隔線
       parts.push(
-        `<line x1="${points[i].x}" x2="${points[i].x}" y1="50" y2="${RAIN_BOTTOM}" stroke="#BBBBBB" stroke-width="2" stroke-dasharray="6 6"/>`,
-        text(points[i].x, 36, `${date.getUTCMonth() + 1}/${date.getUTCDate()}`, 26, '#666666'),
+        `<line x1="${points[i].x}" x2="${points[i].x}" y1="44" y2="${AREA_BOTTOM}" stroke="#5F6368" stroke-width="2" stroke-dasharray="6 6"/>`,
+        text(points[i].x, 32, `${date.getUTCMonth() + 1}/${date.getUTCDate()}`, 26, '#9AA0A6'),
       );
     }
-    if (i % 3 !== 0) return;
+    if ((time - begin) % (3 * HOUR) !== 0) return;
+    const rain = rains.find(({ start, end }) => time >= start && time < end);
     parts.push(
-      `<circle cx="${points[i].x}" cy="${points[i].y}" r="7" fill="#FFFFFF" stroke="#E8743B" stroke-width="4"/>`,
-      text(points[i].x, points[i].y - 20, `${value}°`, 30, '#B3420F', 'stroke="#FFFFFF" stroke-width="6" paint-order="stroke"'),
-      text(points[i].x, 575, `${String(date.getUTCHours()).padStart(2, '0')}:00`, 24, '#444444'),
+      text(points[i].x, points[i].y - 18, `${value}°`, 32, '#E8EAED', 'stroke="#202124" stroke-width="6" paint-order="stroke"'),
+      text(points[i].x, 316, `${String(date.getUTCHours()).padStart(2, '0')}:00`, 26, '#BDC1C6'),
     );
+    if (rain) parts.push(text(points[i].x, 366, `${rain.value}%`, 28, '#8AB4F8'));
   });
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" font-family="DejaVu Sans">
-<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F5A371" stop-opacity="0.55"/><stop offset="1" stop-color="#F5A371" stop-opacity="0.05"/></linearGradient></defs>
-<rect width="100%" height="100%" fill="#FFFFFF"/>
-<path d="${line} L${RIGHT},${TEMP_BOTTOM + 40} L${LEFT},${TEMP_BOTTOM + 40} Z" fill="url(#g)"/>
-<line x1="${LEFT}" x2="${RIGHT}" y1="${RAIN_BOTTOM}" y2="${RAIN_BOTTOM}" stroke="#CCCCCC" stroke-width="2"/>
-<path d="${line}" fill="none" stroke="#E8743B" stroke-width="6" stroke-linecap="round"/>
+<rect width="100%" height="100%" fill="#202124"/>
+<path d="${line} L${RIGHT},${AREA_BOTTOM} L${LEFT},${AREA_BOTTOM} Z" fill="#FFCC00" fill-opacity="0.25"/>
+<path d="${line}" fill="none" stroke="#FFCC00" stroke-width="5" stroke-linecap="round"/>
 ${parts.join('\n')}
 </svg>`;
 }

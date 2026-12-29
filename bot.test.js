@@ -110,6 +110,9 @@ const fakeHourly = () => {
     { ElementName: '溫度', Time: Array.from({ length: 40 }, (_, i) => ({
       DataTime: iso(begin + i * hour), ElementValue: [{ Temperature: String(15 + (i % 10)) }],
     })) },
+    { ElementName: '風速', Time: [{ DataTime: iso(begin), ElementValue: [{ BeaufortScale: '<= 1' }] }] },
+    { ElementName: '相對濕度', Time: [0, 1, 2, 3].map((i) => ({ DataTime: iso(begin + i * hour), ElementValue: [{ RelativeHumidity: String(80 + i) }] })) },
+    { ElementName: '天氣現象', Time: [{ StartTime: iso(begin), ElementValue: [{ Weather: '短暫雨' }] }] },
     { ElementName: '3小時降雨機率', Time: Array.from({ length: 13 }, (_, i) => ({
       StartTime: iso(begin + i * 3 * hour), EndTime: iso(begin + (i + 1) * 3 * hour),
       ElementValue: [{ ProbabilityOfPrecipitation: i === 12 ? '-' : '30' }],
@@ -121,6 +124,7 @@ test('逐時預報只取未來 24 小時，並畫成 PNG', () => {
   const hourly = next24Hours(parseHourly(fakeHourly()));
   assert.equal(hourly.temps.length, 25);
   assert.ok(hourly.temps[0].time <= Date.now());
+  assert.deepEqual(hourly.now, { temp: 17, rain: 30, weather: '短暫雨', humidity: '82', wind: '1' });
   assert.doesNotMatch(chartSvg(hourly), /NaN|undefined/);
   assert.equal(chartPng(hourly).subarray(1, 4).toString(), 'PNG');
   assert.throws(() => next24Hours({ temps: [], rains: [] }), /不足/);
@@ -131,11 +135,14 @@ test('有公開網址時回覆曲線圖，逐時資料失敗時改用原本的�
   try {
     let hourlyOk = true;
     mock.method(globalThis, 'fetch', async (url) => {
+      if (url.includes('F-D0047-091')) return Response.json(fakeWeek);
       if (!url.includes('F-D0047-089')) return Response.json(fakeData('花蓮縣'));
       return hourlyOk ? Response.json(fakeHourly()) : new Response('', { status: 500 });
     });
     const reply = await createReply(say('花蓮'));
-    assert.match(reply.contents.hero.url, /^https:\/\/example\.com\/chart\/%E8%8A%B1.*\.png\?v=\d+$/);
+    assert.match(reply.contents.hero.url, /^https:\/\/example\.com\/chart\/%E8%87%BA%E5%8D%97.*\.png\?v=dark\d+$/);
+    assert.match(reply.altText, /短暫雨，目前約 17°C/);
+    assert.match(JSON.stringify(reply), /降雨機率 30%.*濕度 82%.*風力 1 級/);
     hourlyOk = false;
     assert.equal((await createReply(say('宜蘭'))).contents.type, 'carousel');
   } finally {
