@@ -7,6 +7,8 @@ const COLOR = {
 const THICK = 9; // 陸地的厚度（畫面上的像素）
 const LIFT = 9; // 選到的縣市再浮起多少
 const FOCAL = 620; // 數字越小，近大遠小越明顯
+const STEEP = 65; // 最多可以斜到幾度，0 度是從正上方看
+const TILT_KEY = 'map-tilt';
 const FLY = 850; // 鏡頭移動的時間（毫秒）
 const DEGREE = Math.PI / 180;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -27,23 +29,24 @@ export function createMap(canvas, { counties, stations: places }, { onCity, onSt
 
   let width = 0;
   let height = 0;
-  let camera = { x: 90, y: 175, zoom: 1, tilt: 40, turn: 0 }; // 看著哪裡、放大幾倍、往下看的角度、轉的角度
+  let camera = { x: 90, y: 175, zoom: 1, tilt: 40 }; // 看著哪裡、放大幾倍、傾斜幾度
   let scene = { system: 'tra', stations: [], city: '', from: null, to: null };
   let view = 'all'; // all 全台、city 一個縣市、route 起訖兩站、free 自己拖過
+  let lean = null; // 自己用兩指調過的傾斜角度，之後都照這個角度看
+  try { lean = JSON.parse(localStorage.getItem(TILT_KEY)); } catch {}
   let flight = null; // 鏡頭正在飛：{ from, to, start }
   let arcStart = 0; // 起訖的弧線從什麼時候開始畫
   let frame = 0;
 
   // ----- 地圖座標和畫面座標互換；up 是離海面多高（像素） -----
   function lens(cam = camera) {
-    const [cos, sin] = [Math.cos(cam.turn * DEGREE), Math.sin(cam.turn * DEGREE)];
     const [flat, deep] = [Math.cos(cam.tilt * DEGREE), Math.sin(cam.tilt * DEGREE)];
     const near = (deep * cam.zoom) / FOCAL;
     return {
-      depth: (x, y) => 1 - ((x - cam.x) * sin + (y - cam.y) * cos) * near,
+      depth: (x, y) => 1 - (y - cam.y) * near,
       project(x, y, up = 0) {
-        const dx = (x - cam.x) * cos - (y - cam.y) * sin;
-        const dy = (x - cam.x) * sin + (y - cam.y) * cos;
+        const dx = x - cam.x;
+        const dy = y - cam.y;
         const scale = cam.zoom / Math.max(1 - dy * near, .15); // 太靠近鏡頭的都在畫面外，不用太準
         return [width / 2 + dx * scale, height / 2 + dy * flat * scale - up * deep];
       },
@@ -51,19 +54,20 @@ export function createMap(canvas, { counties, stations: places }, { onCity, onSt
         const v = (py + up * deep - height / 2) / cam.zoom;
         const dy = v / Math.max(flat + v * near, .05);
         const dx = ((px - width / 2) / cam.zoom) * (1 - dy * near);
-        return [cam.x + dx * cos + dy * sin, cam.y - dx * sin + dy * cos];
+        return [cam.x + dx, cam.y + dy];
       },
     };
   }
 
   // 找出能把這些點都放進畫面的鏡頭
-  function fit(points, { tilt, turn, most, pad = [34, 26, 22, 26] }) {
+  function fit(points, { tilt: usual, most, pad = [34, 26, 22, 26] }) {
+    const tilt = lean ?? usual;
     const [top, right, bottom, left] = pad;
     const middle = (i) => (Math.min(...points.map((p) => p[i])) + Math.max(...points.map((p) => p[i]))) / 2;
     let cam;
     let [low, high] = [.2, most];
     for (let round = 0; round < 14; round++) {
-      cam = { x: middle(0), y: middle(1), zoom: round === 13 ? low : (low + high) / 2, tilt, turn };
+      cam = { x: middle(0), y: middle(1), zoom: round === 13 ? low : (low + high) / 2, tilt };
       let size;
       for (let i = 0; i < 4; i++) {
         const seen = points.map((p) => lens(cam).project(...p, THICK));
@@ -82,12 +86,12 @@ export function createMap(canvas, { counties, stations: places }, { onCity, onSt
   function target() {
     if (view === 'city') {
       const here = scene.stations.filter(({ city }) => city === scene.city).map(({ at }) => at);
-      const angle = { tilt: 52, turn: 10 };
+      const angle = { tilt: 52 };
       const whole = fit(pointsOf(shapeOf(scene.city)), { ...angle, most: 14 });
       return here.length > 3 ? fit(here, { ...angle, most: whole.zoom * 2 }) : whole; // 不要近到看不出縣市的形狀
     }
-    if (view === 'route') return fit([scene.from.at, scene.to.at], { tilt: 50, turn: 8, most: 7, pad: [80, 44, 40, 44] });
-    return fit(island, { tilt: 40, turn: 0, most: 14, pad: [30, 12, 14, 12] });
+    if (view === 'route') return fit([scene.from.at, scene.to.at], { tilt: 50, most: 7, pad: [80, 44, 40, 44] });
+    return fit(island, { tilt: 40, most: 14, pad: [30, 12, 14, 12] });
   }
 
   function fly() {
@@ -106,7 +110,7 @@ export function createMap(canvas, { counties, stations: places }, { onCity, onSt
     // 拉近拉遠時，讓目的地穩定地靠近畫面中央，不會先飄走
     const ratio = to.zoom / from.zoom;
     const near = Math.abs(ratio - 1) < .05 ? k : (1 / zoom - 1 / from.zoom) / (1 / to.zoom - 1 / from.zoom);
-    camera = { x: mix(from.x, to.x, near), y: mix(from.y, to.y, near), zoom, tilt: mix(from.tilt, to.tilt, k), turn: mix(from.turn, to.turn, k) };
+    camera = { x: mix(from.x, to.x, near), y: mix(from.y, to.y, near), zoom, tilt: mix(from.tilt, to.tilt, k) };
     if (t === 1) flight = null;
   }
 
@@ -293,10 +297,11 @@ export function createMap(canvas, { counties, stations: places }, { onCity, onSt
     frame ||= requestAnimationFrame(paint);
   }
 
-  // ----- 手指操作：點一下選、一指拖、兩指縮放 -----
+  // ----- 手指操作：點一下選、一指拖、兩指縮放、兩指一起上下滑改變角度 -----
   const fingers = new Map();
   let dragged = false;
-  let pinch = null;
+  let pinch = null; // 兩指剛才的位置和距離
+  let twoWay = ''; // 兩指在做什麼：zoom 縮放和移動、tilt 改變角度，剛放上去還不知道是空白
 
   function tap(px, py) {
     const { project, unproject } = lens();
@@ -334,14 +339,30 @@ export function createMap(canvas, { counties, stations: places }, { onCity, onSt
     draw();
   }
 
+  // 兩指一起往下滑會扶正（從正上方看），往上滑會變斜，和 Google 地圖一樣
+  function tiltBy(pixels) {
+    lean = Math.min(Math.max(camera.tilt - pixels * .4, 0), STEEP);
+    camera = { ...camera, tilt: lean };
+    flight = null;
+    draw();
+  }
+
   const spotOf = (event) => { const box = canvas.getBoundingClientRect(); return [event.clientX - box.left, event.clientY - box.top]; };
   const pair = () => { const [a, b] = [...fingers.values()]; return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, gap: Math.hypot(a[0] - b[0], a[1] - b[1]) }; };
+
+  // 調好角度放開手指：記住角度，並重新對準畫面
+  function endTilt() {
+    if (twoWay !== 'tilt') return;
+    twoWay = '';
+    try { localStorage.setItem(TILT_KEY, Math.round(lean)); } catch {}
+    fly();
+  }
 
   canvas.onpointerdown = (event) => {
     if (fingers.size === 0) dragged = false;
     fingers.set(event.pointerId, spotOf(event));
     canvas.setPointerCapture?.(event.pointerId);
-    if (fingers.size === 2) { dragged = true; pinch = pair(); }
+    if (fingers.size === 2) { dragged = true; pinch = pair(); twoWay = ''; }
   };
   canvas.onpointermove = (event) => {
     const last = fingers.get(event.pointerId);
@@ -355,6 +376,18 @@ export function createMap(canvas, { counties, stations: places }, { onCity, onSt
     } else if (fingers.size === 2) {
       fingers.set(event.pointerId, now);
       const next = pair();
+      if (!twoWay) {
+        if (Math.abs(next.gap - pinch.gap) > 14 || Math.abs(next.x - pinch.x) > 14) twoWay = 'zoom';
+        else if (Math.abs(next.y - pinch.y) > 10) twoWay = 'tilt';
+        else return;
+        pinch = next;
+        return;
+      }
+      if (twoWay === 'tilt') {
+        tiltBy(next.y - pinch.y);
+        pinch = next;
+        return;
+      }
       hold(lens().unproject(pinch.x, pinch.y), next.x, next.y);
       zoomAt(next.x, next.y, next.gap / Math.max(pinch.gap, 1));
       pinch = next;
@@ -363,8 +396,9 @@ export function createMap(canvas, { counties, stations: places }, { onCity, onSt
   canvas.onpointerup = (event) => {
     if (!fingers.delete(event.pointerId)) return;
     if (!dragged) tap(...spotOf(event));
+    endTilt();
   };
-  canvas.onpointercancel = (event) => fingers.delete(event.pointerId);
+  canvas.onpointercancel = (event) => { fingers.delete(event.pointerId); endTilt(); };
   canvas.addEventListener('wheel', (event) => {
     event.preventDefault();
     zoomAt(...spotOf(event), Math.exp(-event.deltaY / 500));
@@ -381,7 +415,7 @@ export function createMap(canvas, { counties, stations: places }, { onCity, onSt
     if (view !== 'free') {
       if (first && !calm.matches) { // 第一次打開：從高處慢慢靠近
         const to = target();
-        camera = { ...to, zoom: to.zoom * .55, tilt: 8 };
+        camera = { ...to, zoom: to.zoom * .55, tilt: 0 };
         flight = { from: camera, to, start: performance.now() };
       } else {
         camera = target();

@@ -1,5 +1,4 @@
 // 程式進入點：啟動伺服器並接收 LINE 的 Webhook
-import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import express from 'express';
@@ -102,14 +101,6 @@ app.get('/weather/:city', async (req, res) => {
     console.error('互動天氣失敗：', err.message);
     res.status(503).type('text').send('🚧 目前無法取得天氣資料，請稍後再試一次。');
   }
-});
-
-// 天氣背景地圖上的縣市、地區範圍：[經度, 緯度, 經度, 緯度, …]，內政部資料（taiwan-atlas 整理）
-const AREAS = JSON.parse(readFileSync(join(import.meta.dirname, 'areas.json'), 'utf8'));
-app.get('/area/:place', (req, res) => {
-  const { place } = req.params;
-  if (!Object.hasOwn(AREAS, place)) return res.sendStatus(404);
-  res.set('Cache-Control', 'public, max-age=86400').json(AREAS[place]);
 });
 
 // 上拉視窗的發票中獎號碼：最新兩期
