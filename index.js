@@ -5,7 +5,7 @@ import express from 'express';
 import { LineBotClient, middleware, SignatureValidationFailed, JSONParseError } from '@line/bot-sdk';
 import { createReply } from './bot.js';
 import { chartSvg, toPng, weekSvg } from './chart.js';
-import { getHistory, getIntraday, MARKET, withLatest } from './history.js';
+import { getHistory, getIntraday, MARKET, refreshQuote, withLatest } from './history.js';
 import { getLatestInvoices } from './invoice.js';
 import { getMovies, keepNetflixFresh } from './movies.js';
 import { getQuotes, searchQuotes } from './quotes.js';
@@ -130,6 +130,17 @@ app.get('/quotes', async (req, res) => {
   const quotes = await getQuotes();
   if (quotes.length === 0) return res.status(503).type('text').send('🚧 目前無法取得個股資料，請稍後再試一次。');
   res.json(searchQuotes(quotes, String(req.query.q ?? '').slice(0, 25)));
+});
+
+// 自選股：codes 是「2330,0050」，依照順序回傳，最多 10 檔
+app.get('/watch', async (req, res) => {
+  const codes = String(req.query.codes ?? '').split(',').slice(0, 10);
+  const [quotes, stock] = await Promise.all([getQuotes(), getStock().catch(() => null)]);
+  const today = stock?.days[0].date ?? ''; // 最近一個交易日
+  const found = codes.map((code) => quotes.find((item) => item.code === code)).filter(Boolean);
+  // 已經是最新的收盤就直接用，比較舊的才去 FinMind 查，節省次數
+  const latest = await Promise.all(found.map((quote) => (quote.date < today ? refreshQuote(quote) : quote)));
+  res.json(latest.map(({ code, name, date, price, change, percent }) => ({ code, name, date, price, change, percent })));
 });
 
 // 曲線圖：最近一年每天的收盤；latest 是有更新的收盤時，換上新價格的個股資料

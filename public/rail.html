@@ -41,6 +41,17 @@
   #rail option { background: #262B34; color: #FFF; }
   #rail .stop select:last-child { justify-self: start; width: auto; field-sizing: content; max-width: 100%; padding-right: 24px; font-size: 22px; font-weight: 700; text-overflow: ellipsis; }
   #swap { position: absolute; right: 14px; top: 50%; display: grid; place-items: center; width: 44px; height: 44px; margin-top: -22px; border-radius: 50%; background: var(--accent); color: #14171D; }
+  /* 常用路線一排，左右拉動：第一顆是加入，後面每條路線右邊的 × 是移除 */
+  #routes { display: flex; gap: 8px; min-width: 0; margin: 0 -16px; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; }
+  #routes::-webkit-scrollbar { display: none; }
+  #routes > * { flex: none; height: 42px; border-radius: 12px; background: var(--box); }
+  #routes button { color: #FFF; font-size: 15px; white-space: nowrap; }
+  #routes > button { padding: 0 14px; font-weight: 400; }
+  #routes div { display: flex; overflow: hidden; }
+  #routes div button { padding: 0 4px 0 12px; border-radius: 0; background: none; }
+  #routes div small { margin-right: 6px; font-size: 13px; font-weight: 400; color: var(--accent); }
+  #routes div button + button { width: 38px; padding: 0; font-size: 18px; font-weight: 400; color: #AEB5C0; }
+  #pick.map #routes, #pick:has(#clock:not([hidden])) #routes { display: none; } /* 地圖和時間滾輪需要位置，先收起來 */
   /* 選站方式：選單或地圖，放在車種的右邊 */
   .hero { position: relative; }
   #views { position: absolute; right: 16px; bottom: 0; display: flex; border-radius: 20px; background: var(--box); }
@@ -267,11 +278,15 @@
   .chart svg { display: block; width: 100%; touch-action: pan-y; cursor: ew-resize; user-select: none; -webkit-user-select: none; }
   .chart svg:focus { outline: none; } .chart svg:focus-visible { outline: 1px solid #9AA0A6; }
   .up { color: #FF6B6B; } .down { color: #4CD07D; }
+  #watch { border-radius: 14px; background: rgb(32 33 36 / .92); overflow: hidden; }
+  #watch p { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 14px 4px; font-size: 13px; color: #BDC1C6; } #watch p b { font-size: 16px; color: #FFF; }
+  .panel h2 { flex: 1; } .panel button.star { width: auto; margin: 0; padding: 3px 11px; border-radius: 14px; font-size: 13px; }
+  .panel button.star[aria-pressed="true"] { background: #FFCC00; color: #17181A; }
   #others { display: grid; border-radius: 14px; background: rgb(32 33 36 / .92); overflow: hidden; }
-  #others button { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 0; background: none; color: #FFF; font-weight: 400; text-align: left; }
-  #others button + button { border-top: 1px solid rgb(255 255 255 / .12); }
-  #others span { flex: 1; min-width: 0; } #others span i { font-style: normal; font-size: 13px; color: #BDC1C6; }
-  #others b { flex: none; } #others em { flex: none; width: 64px; font-style: normal; font-size: 14px; text-align: right; }
+  :is(#others, #watch) button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 0; background: none; color: #FFF; font-weight: 400; text-align: left; }
+  :is(#others, #watch) button + button { border-top: 1px solid rgb(255 255 255 / .12); }
+  :is(#others, #watch) span { flex: 1; min-width: 0; } :is(#others, #watch) span i { font-style: normal; font-size: 13px; color: #BDC1C6; }
+  :is(#others, #watch) button b { flex: none; } :is(#others, #watch) em { flex: none; width: 64px; font-style: normal; font-size: 14px; text-align: right; }
   body.rail #status:empty { min-height: 0; } /* 沒有訊息時不佔位置，整頁才放得進一個畫面 */
   #status { min-height: 24px; font-size: 14px; text-align: center; color: #FFD84D; text-shadow: 0 1px 4px #000; }
 
@@ -279,7 +294,7 @@
   button, label, summary { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   button, .types label { transition: transform .12s, filter .12s, background-color .18s, color .18s, border-color .18s; }
   button:active, .types label:active { transform: scale(.94); filter: brightness(1.25); }
-  .tabs button:active, #others button:active, #movies summary:active { transform: none; background: rgb(255 255 255 / .14); }
+  .tabs button:active, :is(#others, #watch) button:active, #movies summary:active { transform: none; background: rgb(255 255 255 / .14); }
   [aria-pressed="true"], .types label:has(:checked) { animation: pick .28s ease-out; }
   .tabs [aria-pressed="true"] { animation: none; }
   main:not([hidden]), #clock, #trains, #entry, #prizes, #results, #quote, #market, #movies details[open] p { animation: rise .28s ease-out; }
@@ -367,6 +382,7 @@
       <button type="button" id="book">訂票</button>
       <button type="button" id="search">查詢班次</button>
     </div>
+    <div id="routes" role="group" aria-label="常用路線"></div>
   </div>
   </div>
   <div id="trains" hidden>
@@ -446,6 +462,7 @@
 <main id="stock" hidden>
   <input id="stockInput" type="search" autocomplete="off" enterkeyhint="search" maxlength="25" placeholder="輸入名稱或代號，例如 0050、南亞科" aria-label="股票名稱或代號">
   <div id="recent" aria-label="最近查過"></div>
+  <div id="watch" aria-label="自選股" hidden></div>
   <div id="market" class="panel" hidden></div>
   <div id="quote" class="panel" hidden></div>
   <div id="others" aria-label="其他符合的股票"></div>
@@ -507,13 +524,55 @@ const showEmpty = (select) => {
 function fillStations(side, wanted) {
   if (!$(side + 'City').value) {
     $(side + 'Station').replaceChildren();
-    return showEmpty($(side + 'Station'));
+    showEmpty($(side + 'Station'));
+    return drawRoutes();
   }
   const list = options.stations[type()].filter(({ city }) => city === $(side + 'City').value);
   fill($(side + 'Station'), list.map(({ name, text }) => [name, text]));
   const main = $(side + 'City').value.slice(0, 2); // 預設選和縣市同名的車站，例如臺中市 → 臺中
   const pick = [wanted, main].find((text) => list.some((station) => station.text === text));
   if (pick) $(side + 'Station').value = pick;
+  drawRoutes();
+}
+
+// ===== 常用路線：記在自己的手機裡，點一下就用目前選的日期時間直接查 =====
+const ROUTES_KEY = 'rail-routes';
+const MAX_ROUTES = 8;
+let routes = []; // 和 choice() 的格式一樣，最新加的在前
+try { routes = JSON.parse(localStorage.getItem(ROUTES_KEY)) ?? []; } catch {}
+const sameRoute = (a, b) => a.type === b.type && a.from[1] === b.from[1] && a.to[1] === b.to[1];
+
+function saveRoutes(list) {
+  routes = list.slice(0, MAX_ROUTES);
+  try { localStorage.setItem(ROUTES_KEY, JSON.stringify(routes)); } catch {}
+  drawRoutes();
+  $('routes').scrollLeft = 0;
+}
+
+function drawRoutes() {
+  const now = choice();
+  const make = (text, onclick, label) => {
+    const button = Object.assign(document.createElement('button'), { type: 'button', textContent: text, onclick });
+    if (label) button.setAttribute('aria-label', label);
+    return button;
+  };
+  const items = routes.map((route) => {
+    const text = `${route.from[1]} → ${route.to[1]}`;
+    const box = document.createElement('div');
+    const go = make(text, () => openRoute(route));
+    go.prepend(Object.assign(document.createElement('small'), { textContent: route.type === 'tra' ? '台鐵' : '高鐵' }));
+    box.append(go, make('×', () => saveRoutes(routes.filter((item) => item !== route)), `移除 ${text}`));
+    return box;
+  });
+  const canAdd = now.from[1] && now.to[1] && now.from[1] !== now.to[1] && !routes.some((route) => sameRoute(route, now));
+  if (canAdd) items.unshift(make('☆ 加入常用', () => saveRoutes([now, ...routes])));
+  $('routes').replaceChildren(...items);
+}
+
+function openRoute(route) {
+  document.querySelector(`[name=type][value=${route.type}]`).checked = true;
+  apply(route);
+  return search();
 }
 
 function select(side, city, station) {
@@ -536,7 +595,6 @@ function apply({ from, to }) {
 }
 
 // ===== 地圖選站：點縣市拉近，再點車站；選好出發會換選到達。選的結果和選單共用，兩邊切換都會記得 =====
-const VIEW_KEY = 'pick-view';
 let map; // public/map.js 的地圖，第一次按「地圖」才載入
 let mapLoading;
 let mapSide = 'from'; // 正在選哪一邊；兩站都選好是空白
@@ -549,7 +607,6 @@ async function chooseView(wantsMap) {
   $('mapView').setAttribute('aria-pressed', wantsMap);
   $('listView').setAttribute('aria-pressed', !wantsMap);
   $('status').textContent = '';
-  try { localStorage.setItem(VIEW_KEY, wantsMap ? 'map' : 'list'); } catch {}
   if (!wantsMap) return;
   startSide('from');
   if (map) return;
@@ -861,7 +918,7 @@ const isReturning = performance.getEntriesByType('navigation')[0]?.type === 'bac
 let shownTrip = null; // 正在看的班次，選站畫面是 null
 
 function openBooking() {
-  try { sessionStorage.setItem(BOOK_KEY, JSON.stringify({ choice: choice(), day, time: $('time').value, trip: shownTrip, scroll: $('trainBox').scrollTop, pageScroll: scrollY })); } catch {}
+  try { sessionStorage.setItem(BOOK_KEY, JSON.stringify({ choice: choice(), day, time: $('time').value, trip: shownTrip, isMap: isMap(), scroll: $('trainBox').scrollTop, pageScroll: scrollY })); } catch {}
   location.href = options.booking[type()]; // 直接在同一個視窗換成台鐵或高鐵的官方訂票網頁
 }
 
@@ -1450,6 +1507,64 @@ function showMarket({ days, report }) {
   });
 }
 
+// ===== 自選股：在個股按「☆ 自選」加入，記在自己的手機裡，一打開台股就看到收盤和漲跌 =====
+const WATCH_KEY = 'stock-watch';
+const MAX_WATCH = 10;
+let watch = []; // [{ code, name }]，先加的在前
+try { watch = JSON.parse(localStorage.getItem(WATCH_KEY)) ?? []; } catch {}
+let watchQuotes = {}; // 查到的價格，用代號當名稱
+
+function starButton({ code, name }) {
+  const button = Object.assign(node('button', '', 'star'), { type: 'button' });
+  const draw = () => {
+    const isOn = watch.some((item) => item.code === code);
+    button.textContent = isOn ? '★ 已自選' : '☆ 自選';
+    button.setAttribute('aria-pressed', isOn);
+  };
+  button.onclick = () => {
+    const isOn = watch.some((item) => item.code === code);
+    if (!isOn && watch.length >= MAX_WATCH) {
+      $('status').textContent = `自選股最多 ${MAX_WATCH} 檔，請先移除一檔。`;
+      return;
+    }
+    watch = isOn ? watch.filter((item) => item.code !== code) : [...watch, { code, name }];
+    try { localStorage.setItem(WATCH_KEY, JSON.stringify(watch)); } catch {}
+    $('status').textContent = '';
+    draw();
+    loadWatch();
+  };
+  draw();
+  return button;
+}
+
+// 一列一檔：名稱、價格、漲跌幅，點了看詳細；others 也用這個
+function quoteRow({ code, name, price: value, change, percent }) {
+  const button = Object.assign(node('button'), { type: 'button' });
+  const title = node('span', `${name} `);
+  title.append(node('i', code));
+  const isLoading = value === undefined;
+  button.append(title, node('b', isLoading ? '…' : price(value), upDown(change)), node('em', isLoading ? '' : percent === null ? '－' : `${arrow(change)} ${price(percent)}%`, upDown(change)));
+  button.onclick = () => { scrollTo(0, 0); pickStock(code); };
+  return button;
+}
+
+function drawWatch() {
+  $('watch').hidden = !watch.length || Boolean($('stockInput').value.trim()); // 查個股時先收起來
+  const dates = Object.values(watchQuotes).map(({ date }) => date).sort();
+  const head = node('p');
+  head.append(node('b', '自選股'), dates.length ? closeText(dates.at(-1)) : '');
+  $('watch').replaceChildren(head, ...watch.map((item) => quoteRow(watchQuotes[item.code] ?? item)));
+}
+
+async function loadWatch() {
+  drawWatch();
+  if (!watch.length) return;
+  const quotes = await loadChart(`/watch?codes=${watch.map(({ code }) => encodeURIComponent(code)).join(',')}`);
+  if (!quotes) return;
+  watchQuotes = Object.fromEntries(quotes.map((quote) => [quote.code, quote]));
+  drawWatch();
+}
+
 // chart 是畫好的曲線圖；還沒載入時先顯示其他資料
 function showQuote(quote, chart = '') {
   $('quote').hidden = !quote;
@@ -1465,8 +1580,10 @@ function showQuote(quote, chart = '') {
   ]) list.append(node('dt', label), node('dd', value));
   const button = Object.assign(node('button', '📈 看即時股價'), { type: 'button' });
   button.onclick = () => { location.href = `https://tw.stock.yahoo.com/quote/${code}.${market === '上市' ? 'TW' : 'TWO'}`; }; // 在同一個視窗打開
+  const header = panelHeader(`${name} ${code}`, closeText(date));
+  header.append(starButton(quote));
   $('quote').replaceChildren(
-    panelHeader(`${name} ${code}`, closeText(date)), node('div', price(quote.price), `big ${upDown(quote.change)}`), node('div', changeText(quote), `change ${upDown(quote.change)}`),
+    header, node('div', price(quote.price), `big ${upDown(quote.change)}`), node('div', changeText(quote), `change ${upDown(quote.change)}`),
     chart, list, button, node('small', `${market}｜來源：${market === '上市' ? '證交所' : '櫃買中心'}、FinMind`),
   );
 }
@@ -1501,6 +1618,7 @@ async function searchStock(keep = false) {
     showQuote(null);
     $('others').replaceChildren();
     $('market').hidden = !$('market').hasChildNodes();
+    drawWatch();
     return;
   }
   try {
@@ -1509,6 +1627,7 @@ async function searchStock(keep = false) {
     const { exact, others } = await res.json();
     if (no !== searchNo) return;
     $('market').hidden = true;
+    drawWatch();
     showQuote(exact);
     if (exact && keep) saveRecent(exact);
     if (exact) {
@@ -1516,15 +1635,7 @@ async function searchStock(keep = false) {
         if (history && no === searchNo) showQuote(history.latest ?? exact, drawHistory(history.days));
       });
     }
-    $('others').replaceChildren(...others.map((quote) => {
-      const button = Object.assign(node('button'), { type: 'button' });
-      const title = node('span', `${quote.name} `);
-      title.append(node('i', quote.code));
-      const percent = quote.percent === null ? '－' : `${arrow(quote.change)} ${price(quote.percent)}%`;
-      button.append(title, node('b', price(quote.price), upDown(quote.change)), node('em', percent, upDown(quote.change)));
-      button.onclick = () => { scrollTo(0, 0); pickStock(quote.code); };
-      return button;
-    }));
+    $('others').replaceChildren(...others.map(quoteRow));
     $('status').textContent = exact || others.length ? '' : `找不到「${text}」，請確認名稱或代號（只有上市、上櫃和 ETF）。`;
   } catch (err) {
     if (no === searchNo) $('status').textContent = err.message;
@@ -1535,6 +1646,7 @@ async function showStock() {
   $('stock').hidden = false;
   try { recent = JSON.parse(localStorage.getItem(RECENT_KEY)) ?? []; } catch {}
   showRecent();
+  loadWatch();
   $('status').textContent = '大盤載入中…';
   const res = await fetch('/stock');
   if (!res.ok) throw new Error(await res.text());
@@ -1629,7 +1741,7 @@ async function start() {
   apply(saved);
   fillWhen();
   $('rail').hidden = false;
-  try { if (localStorage.getItem(VIEW_KEY) === 'map') chooseView(true); } catch {}
+  if (before?.isMap) chooseView(true); // 重新打開都是從選單開始，只有從訂票網頁返回才回到地圖
   if (!before) return;
   [...$('dates').children].find((button) => before.day && button.querySelector('b').textContent === before.day)?.click();
   if (before.time) openClock(before.time);
@@ -1643,7 +1755,10 @@ document.addEventListener('click', ({ target }) => {
   const pressed = target.closest('button, .types label, summary, #trainRows tr');
   if (pressed) shine(pressed);
 }, true);
-for (const side of ['from', 'to']) $(side + 'City').onchange = () => fillStations(side);
+for (const side of ['from', 'to']) {
+  $(side + 'City').onchange = () => fillStations(side);
+  $(side + 'Station').onchange = drawRoutes;
+}
 for (const input of document.querySelectorAll('[name=type]')) input.onchange = () => { apply(choice()); startSide(mapSide || 'from'); };
 $('swap').onclick = () => { $('swap').firstChild.animate([{ transform: 'rotate(-180deg)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' }); const { from, to } = choice(); apply({ from: to, to: from }); };
 addEventListener('scroll', () => $('toTop').classList.toggle('on', scrollY > 300), { passive: true });
