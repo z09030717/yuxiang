@@ -108,7 +108,7 @@ test('逐時預報只取未來 24 小時，並畫成 PNG', () => {
   assert.equal(hoursOfDay({ temps, rains: [] }, '2026-12-31'), null);
   assert.equal(hoursOfDay(undefined, '2026-12-30'), null);
   const svg = weekSvg(parseWeek(fakeWeek).days, '2026-12-30');
-  assert.match(svg, />24°<.*>9°<.*>12\/30</s);
+  assert.match(svg, />24°<.*>16°<.*>12\/30</s);
   assert.doesNotMatch(svg, /NaN|undefined/);
 });
 
@@ -137,7 +137,7 @@ test('天氣卡片：一則訊息放一週，左右滑動換天', async () => {
     // 指定日期：從那一天開始；超出範圍就從今天開始
     const day = await createReply(say('花蓮 12/30 天氣'));
     assert.equal(day.contents.contents.length, 2);
-    assert.match(day.altText, /12\/30：晴時多雲，晚雨，9～24°C/);
+    assert.match(day.altText, /12\/30：晴時多雲，晚雨，16～24°C/);
     assert.equal((await createReply(say('花蓮 1/20'))).contents.contents.length, 3);
 
     // 逐時資料失敗時，仍然顯示一週預報
@@ -171,11 +171,20 @@ test('找出鄉鎮市區，並用該縣市的資料查詢', async () => {
   assert.ok(urls.some((url) => /F-D0047-071.*三重區/.test(url)) && urls.some((url) => /F-D0047-069.*三重區/.test(url)));
 });
 
+test('半夜查詢：今天的高低溫仍然用白天的預報', () => {
+  const starts = ['00', '06', '18'].map((time) => `2026-12-31T${time}:00:00+08:00`);
+  const element = (ElementName, key, values) => ({ ElementName, Time: values.map((value, i) => ({ StartTime: starts[i], ElementValue: [{ [key]: value }] })) });
+  const [day] = parseWeek({ records: { Locations: [{ Location: [{ LocationName: '泰山區', WeatherElement: [
+    element('天氣現象', 'Weather', ['陰天', '多雲', '短暫雨']), element('最低溫度', 'MinTemperature', ['15', '17', '14']), element('最高溫度', 'MaxTemperature', ['16', '22', '17']),
+  ] }] }] } }).days;
+  assert.deepEqual([day.weather, day.min, day.max, day.nightOnly], ['多雲，晚雨', 17, 22, false]);
+});
+
 test('一週預報整理成一天一筆', () => {
   const days = parseWeek(fakeWeek).days;
   assert.deepEqual(days.map(({ uv, feels, humidity, ...day }) => day), [
     { date: '2026-12-29', nightOnly: true, weather: '多雲', rain: 10, min: 15, max: 18 },
-    { date: '2026-12-30', nightOnly: false, weather: '晴時多雲，晚雨', rain: 60, min: 9, max: 24 },
+    { date: '2026-12-30', nightOnly: false, weather: '晴時多雲，晚雨', rain: 60, min: 16, max: 24 },
     { date: '2027-01-02', nightOnly: false, weather: '晴天', rain: null, min: 12, max: 22 },
   ]);
 });

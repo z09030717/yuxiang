@@ -130,23 +130,23 @@ export function parseWeek(data) {
   return {
     city: location.LocationName,
     days: [...days].map(([date, starts]) => {
-      const isNight = (start) => Number(start.slice(11, 13)) >= 18;
+      const hourOf = (start) => Number(start.slice(11, 13));
+      const isNight = (start) => hourOf(start) >= 18 || hourOf(start) < 6; // 半夜查詢時，第一段可能從 0 點開始
       const daytime = starts.find((start) => !isNight(start));
-      const night = starts.find(isNight);
+      const night = starts.findLast(isNight);
+      const main = daytime ?? night; // 和氣象署網站一樣用白天（6 點到 18 點）的預報，只剩晚上時才用晚上的
       const chances = starts.map((start) => rain.get(start)).filter((value) => /^\d+$/.test(value));
       const nightRain = daytime && night && !weather.get(daytime).includes('雨') && weather.get(night).includes('雨');
       return {
         date, // 例：2026-12-29
         nightOnly: !daytime, // 傍晚以後查詢，今天就只剩晚上
-        weather: weather.get(daytime ?? night) + (nightRain ? '，晚雨' : ''),
+        weather: weather.get(main) + (nightRain ? '，晚雨' : ''),
         rain: chances.length ? Math.max(...chances.map(Number)) : null, // 沒有資料時是 null
-        min: Math.min(...starts.map((start) => Number(min.get(start)))),
-        max: Math.max(...starts.map((start) => Number(max.get(start)))),
+        min: Number(min.get(main)),
+        max: Number(max.get(main)),
         uv: uv.get(daytime) ?? null,
-        humidity: humidity.get(daytime ?? night) ?? null,
-        feels: feelsMin.size
-          ? `${Math.min(...starts.map((start) => Number(feelsMin.get(start))))}～${Math.max(...starts.map((start) => Number(feelsMax.get(start))))}°`
-          : null,
+        humidity: humidity.get(main) ?? null,
+        feels: feelsMin.size ? `${feelsMin.get(main)}～${feelsMax.get(main)}°` : null,
       };
     }),
   };
