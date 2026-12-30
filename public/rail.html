@@ -74,7 +74,7 @@
   #trains .ok { color: #6BE09A; } #trains .late { color: #FF9C94; font-weight: 700; }
   #trains #none { margin-top: 10px; padding: 22px 16px; border-radius: 14px; background: var(--box); text-align: center; }
   #trainsNote { margin: 10px 0; font-size: 13px; text-align: center; text-shadow: 0 1px 4px #000; }
-  #bookTrip { width: 100%; padding: 13px; font-size: 18px; background: var(--accent); color: #14171D; }
+  .go:has(#sendTrip[hidden]) { grid-template-columns: 1fr; }
   .place { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   #city, #town { font-weight: 700; }
   #now { display: flex; align-items: center; gap: 10px; min-height: 76px; }
@@ -115,8 +115,8 @@
   #movies span { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
   #movies small { flex: none; text-align: right; font-size: 13px; color: #DADCE0; }
   .go { display: grid; grid-template-columns: 3fr 7fr; gap: 10px; }
-  #book { padding: 12px 0; font-size: 18px; background: var(--box); color: #FFF; border: 2px solid rgb(255 255 255 / .4); }
-  #search { padding: 14px; font-size: 18px; background: var(--accent); color: #14171D; }
+  #book, #bookTrip { padding: 12px 0; font-size: 18px; background: var(--box); color: #FFF; border: 2px solid rgb(255 255 255 / .4); }
+  #search, #sendTrip { padding: 14px; font-size: 18px; background: var(--accent); color: #14171D; }
   button:disabled { opacity: .5; }
   /* 對獎：上面大字顯示號碼和結果，下面是數字鍵盤 */
   #screen { display: grid; align-content: center; justify-items: center; gap: 8px; min-height: 150px; padding: 10px; border-radius: 14px; background: rgb(10 14 26 / .85); text-align: center; }
@@ -264,7 +264,10 @@
     </table>
     <p id="none">這個時間以後沒有班次了，請改查隔天。</p>
     <p id="trainsNote"></p>
-    <button type="button" id="bookTrip">訂票</button>
+    <div class="go">
+      <button type="button" id="bookTrip">訂票</button>
+      <button type="button" id="sendTrip">傳到聊天室</button>
+    </div>
   </div>
 </main>
 <main id="invoice" hidden>
@@ -333,6 +336,7 @@ const $ = (id) => document.getElementById(id);
 const SAVE_KEY = 'rail-choice';
 let options; // 伺服器給的 { liffId, basicId, stations: { tra: [{ city, name, text }], thsr: [...] } }
 let liffReady = false;
+const canSend = () => liffReady || /Android|iPhone|iPad/.test(navigator.userAgent); // 電腦版沒辦法把文字傳回聊天室
 
 const type = () => document.querySelector('[name=type]:checked').value;
 const fill = (select, items) => select.replaceChildren(...items.map(([label, value]) => new Option(label, value)));
@@ -432,7 +436,8 @@ function trainStatus(delay, notice) {
 }
 
 // 在同一個視窗列出班次，不會送出訊息
-function showTrains({ date, time, results }) {
+function showTrains(trip) {
+  const { date, time, results } = trip;
   const [result] = results;
   if (!result) throw new Error('這兩站沒有直達的車，請換一站。');
   const { system, name, from, to, trains, freeSeat, live, notice } = result;
@@ -452,16 +457,40 @@ function showTrains({ date, time, results }) {
   }));
   document.querySelector('#trains table').hidden = !trains.length;
   $('none').hidden = trains.length > 0;
-  $('bookTrip').hidden = !trains.length;
+  $('bookTrip').parentNode.hidden = !trains.length;
+  $('sendTrip').hidden = !canSend();
   const seats = system === 'thsr' ? `票價為標準座${freeSeat ? `，自由座 $${freeSeat}` : ''}｜` : '';
   const hasDelay = trains.some(({ delay }) => Number.isInteger(delay));
   const status = notice ? '狀態依全線營運狀況，非個別列車' : hasDelay ? `狀態是 ${live} 的資料` : live && trains.length ? '列車開出後才有誤點資料' : '不含誤點';
   $('trainsNote').textContent = `${seats}${status}｜資料：交通部 TDX`;
-  history.pushState('trains', ''); // 手機的返回鍵會回到選站，不會直接關掉視窗
+  shownTrip = trip;
+  if (history.state !== 'trains') history.pushState('trains', ''); // 手機的返回鍵會回到選站，不會直接關掉視窗
   togglePage(true);
 }
 
+// 到官方訂票網頁前，先記住目前的畫面；從那裡按返回時網頁會重新載入，要還原成離開時的樣子
+const BOOK_KEY = 'before-booking';
+const isReturning = performance.getEntriesByType('navigation')[0]?.type === 'back_forward';
+let shownTrip = null; // 正在看的班次，選站畫面是 null
+
+function openBooking() {
+  if (!options) return;
+  try { sessionStorage.setItem(BOOK_KEY, JSON.stringify({ choice: choice(), day, time: $('time').value, trip: shownTrip, scroll: scrollY })); } catch {}
+  location.href = options.booking[type()]; // 直接在同一個視窗換成台鐵或高鐵的官方訂票網頁
+}
+
+function takeSaved() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(BOOK_KEY));
+    sessionStorage.removeItem(BOOK_KEY);
+    return isReturning ? saved : null; // 重新打開視窗時，還是從選站開始
+  } catch {
+    return null;
+  }
+}
+
 function togglePage(isTrains) {
+  if (!isTrains) shownTrip = null;
   $('pick').hidden = isTrains;
   $('trains').hidden = !isTrains;
   $('status').textContent = '';
@@ -1148,7 +1177,7 @@ async function start() {
   if (wanted === 'stock') return showStock();
   if (wanted === 'weather') {
     $('weather').hidden = false;
-    $('askWeather').hidden = !liffReady && !/Android|iPhone|iPad/.test(navigator.userAgent); // 電腦版沒辦法把文字傳回聊天室
+    $('askWeather').hidden = !canSend();
     await showWeather(query.get('city'));
     return;
   }
@@ -1156,20 +1185,28 @@ async function start() {
   let saved = { type: 'tra', from: ['臺北市', '臺北'], to: ['臺中市', '臺中'] };
   try { saved = JSON.parse(localStorage.getItem(SAVE_KEY)) ?? saved; } catch {}
   if (['tra', 'thsr'].includes(wanted)) saved.type = wanted;
+  const before = takeSaved(); // 從訂票網頁返回
+  if (before) saved = before.choice;
   document.querySelector(`[name=type][value=${saved.type}]`).checked = true;
   apply(saved);
   fillWhen();
   $('rail').hidden = false;
+  if (!before) return;
+  [...$('dates').children].find((button) => before.day && button.querySelector('b').textContent === before.day)?.click();
+  $('time').value = before.time;
+  if (before.trip) showTrains(before.trip);
+  scrollTo(0, before.scroll);
 }
 
 for (const side of ['from', 'to']) $(side + 'City').onchange = () => fillStations(side);
 for (const input of document.querySelectorAll('[name=type]')) input.onchange = () => options && apply(choice());
 $('swap').onclick = () => { if (options) { const { from, to } = choice(); apply({ from: to, to: from }); } };
 $('search').onclick = search;
-$('back').onclick = () => history.back();
+$('back').onclick = () => { togglePage(false); if (history.state === 'trains') history.back(); };
 addEventListener('popstate', () => { if (!$('rail').hidden) togglePage(false); });
-$('bookTrip').onclick = () => $('book').click();
-$('book').onclick = () => { if (options) location.href = options.booking[type()]; }; // 直接在同一個視窗換成台鐵或高鐵的官方訂票網頁
+$('bookTrip').onclick = openBooking;
+$('sendTrip').onclick = () => send(buildText(), $('sendTrip')); // 送出文字，機器人會回覆車次卡片
+$('book').onclick = openBooking;
 $('askWeather').onclick = askWeather;
 $('city').onchange = () => { fillTowns(); showCity(); };
 $('town').onchange = showCity;
