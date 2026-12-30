@@ -221,13 +221,17 @@ const monthDay = (date) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 1
 // 107 分鐘 → 1:47
 const duration = (minutes) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
 
-// 台鐵的即時狀態；還沒開出的車沒有資料
-const delayText = (delay) => (delay === null ? '－' : delay > 0 ? `晚${delay}分` : '準點');
-const delayColor = (delay) => (delay === null ? '#999999' : delay > 0 ? '#D93025' : '#188038');
+// 每班車的狀態；沒有資料（還沒開出、不是今天的車）顯示「－」
+// 高鐵沒有每班車的誤點，用全線營運狀況 notice 代替：正常就顯示準點，有狀況就請對方看上面的公告
+function trainStatus(delay, notice) {
+  if (notice) return notice.ok ? ['準點', '#188038'] : ['看公告', '#D93025'];
+  if (!Number.isInteger(delay)) return ['－', '#999999'];
+  return delay > 0 ? [`晚${delay}分`, '#D93025'] : ['準點', '#188038'];
+}
 
-// 一班車一行：車次、時間、車程、票價，有即時資料時最後多一格狀態
+// 一班車一行：車次、時間、車程、票價、狀態
 function trainRow(texts, style = {}, cellStyles = []) {
-  const flex = texts.length > 4 ? [18, 21, 9, 11, 11] : [19, 20, 8, 10];
+  const flex = [18, 21, 9, 11, 11];
   return {
     type: 'box',
     layout: 'horizontal',
@@ -323,22 +327,23 @@ function railHeader({ system, name, from, to, notice }, when) {
 function railBubble({ system, name, from, to, trains, hasMore, freeSeat, live, notice }, { date, time }) {
   const last = trains.at(-1);
   const color = system === 'thsr' ? '#B8480E' : '#1F4E8C';
-  const showDelay = trains.some(({ delay }) => Number.isInteger(delay)); // 至少一班有資料才顯示「狀態」
   const headings = Array(5).fill({ size: 'xs', color: '#777777' });
   const contents = trains.length
     ? [
-        trainRow(['車次', '時間', '車程', '全票', ...(showDelay ? ['狀態'] : [])], { paddingAll: '4px', paddingStart: '8px', paddingEnd: '8px' }, headings),
-        ...trains.map(({ type, no, depart, arrive, minutes, price, delay }, i) =>
-          trainRow(
-            [`${type} ${no}`, `${depart}→${arrive}`, duration(minutes), price === null ? '－' : `$${price}`, ...(showDelay ? [delayText(delay)] : [])],
+        trainRow(['車次', '時間', '車程', '全票', '狀態'], { paddingAll: '4px', paddingStart: '8px', paddingEnd: '8px' }, headings),
+        ...trains.map(({ type, no, depart, arrive, minutes, price, delay }, i) => {
+          const [status, statusColor] = trainStatus(delay, notice);
+          return trainRow(
+            [`${type} ${no}`, `${depart}→${arrive}`, duration(minutes), price === null ? '－' : `$${price}`, status],
             i % 2 ? {} : { backgroundColor: '#F3F6FA' },
-            [{}, { weight: 'bold', color: '#111111' }, { color: '#666666' }, { weight: 'bold', color }, { weight: 'bold', color: delayColor(delay) }],
-          ),
-        ),
+            [{}, { weight: 'bold', color: '#111111' }, { color: '#666666' }, { weight: 'bold', color }, { weight: 'bold', color: statusColor }],
+          );
+        }),
       ]
     : [{ type: 'text', text: '這個時間以後沒有班次了，請改查隔天。', size: 'sm', color: '#444444', wrap: true, margin: 'md' }];
   const seats = system === 'thsr' ? `票價為標準座${freeSeat ? `，自由座 $${freeSeat}` : ''}｜` : '';
-  const delayNote = showDelay ? `狀態是 ${live} 的資料` : live && trains.length ? '列車開出後才有誤點資料' : '不含誤點';
+  const hasDelay = trains.some(({ delay }) => Number.isInteger(delay));
+  const delayNote = notice ? '狀態依全線營運狀況，非個別列車' : hasDelay ? `狀態是 ${live} 的資料` : live && trains.length ? '列車開出後才有誤點資料' : '不含誤點';
   const note = { type: 'text', text: `${seats}${delayNote}｜資料：交通部 TDX`, size: 'xxs', color: '#777777', align: 'center', wrap: true };
   // 從最後一班的下一分鐘開始找
   const next = last && new Date(Date.parse(`${date}T${last.depart}:00Z`) + 60_000).toISOString().slice(11, 16);

@@ -685,9 +685,9 @@ test('火車分頁：同時查高鐵和台鐵，停駛與已開走的不列出',
     assert.ok(calls.some((url) => /THSR\/DailyTimetable\/OD\/1000\/to\/1070\/\d{4}-\d\d-\d\d\?/.test(url)));
     // 誤點只有查今天才有；明天的不查
     assert.ok(!calls.some((url) => /LiveBoard|AlertInfo/.test(url)));
-    assert.match(traCard, /不含誤點/);
+    assert.match(traCard, /狀態.*－.*不含誤點/); // 「狀態」那格固定都在
     const live = JSON.stringify(await ask('台北到高雄 00:00'));
-    assert.match(live, /全線營運正常.*"自強 1".*準點.*"新自強 9".*晚4分.*狀態是 23:20 的資料/);
+    assert.match(live, /全線營運正常.*18:26→20:00.*準點.*非個別列車.*"自強 1".*準點.*"新自強 9".*晚4分.*狀態是 23:20 的資料/);
     const none = JSON.stringify(await ask('台鐵 台北到高雄 23:59'));
     assert.match(none, /沒有班次了/);
     assert.doesNotMatch(none, /訂票/);
