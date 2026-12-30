@@ -793,11 +793,6 @@ function showMarket({ days, report }) {
   });
 }
 
-function openPage(url) {
-  if (liffReady) liff.openWindow({ url, external: false });
-  else window.open(url, '_blank', 'noopener');
-}
-
 // chart 是畫好的曲線圖；還沒載入時先顯示其他資料
 function showQuote(quote, chart = '') {
   $('quote').hidden = !quote;
@@ -812,7 +807,7 @@ function showQuote(quote, chart = '') {
     ...(dividend === null && pb === null ? [] : [['殖利率', show(dividend, (n) => `${price(n)}%`)], ['股價淨值比', show(pb, price)]]),
   ]) list.append(node('dt', label), node('dd', value));
   const button = Object.assign(node('button', '📈 看即時股價'), { type: 'button' });
-  button.onclick = () => openPage(`https://tw.stock.yahoo.com/quote/${code}.${market === '上市' ? 'TW' : 'TWO'}`);
+  button.onclick = () => { location.href = `https://tw.stock.yahoo.com/quote/${code}.${market === '上市' ? 'TW' : 'TWO'}`; }; // 在同一個視窗打開
   $('quote').replaceChildren(
     panelHeader(`${name} ${code}`, closeText(date)), node('div', price(quote.price), `big ${upDown(quote.change)}`), node('div', changeText(quote), `change ${upDown(quote.change)}`),
     chart, list, button, node('small', `${market}｜來源：${market === '上市' ? '證交所' : '櫃買中心'}、FinMind`),
@@ -915,9 +910,15 @@ async function start() {
   const query = params.has('type') ? params : new URLSearchParams((params.get('liff.state') ?? '').split('?')[1]);
   const wanted = query.get('type');
   document.body.className = ['weather', 'invoice', 'movie', 'stock'].includes(wanted) ? wanted : 'rail'; // 決定背景照片
+  // 從卡片按「看原文」「看即時股價」進來，直接換成中央社、Yahoo 股市的網頁
+  const path = query.get('path'); // 例如 aipl/202612300047
+  if (/^\w+\/\w+$/.test(path)) return location.replace(`https://www.cna.com.tw/news/${path}.aspx`);
+  const quote = query.get('quote'); // 例如 2330.TW
+  if (/^\w+\.TWO?$/.test(quote)) return location.replace(`https://tw.stock.yahoo.com/quote/${quote}`);
   const res = await fetch('/rail/options');
   if (!res.ok) throw new Error(await res.text());
   options = await res.json();
+  if (query.has('book') && options.booking[wanted]) return location.replace(options.booking[wanted]); // 從卡片按「訂票」進來，直接換成官方訂票網頁
   await startLiff(); // 可能會重新載入網頁，所以要在顯示表單之前
   $('status').textContent = '';
   if (wanted === 'invoice') {

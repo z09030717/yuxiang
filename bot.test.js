@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { findCity, findDate, findPlace, hoursOfDay, isWeatherQuestion, next24Hours, parseHourly, parseWeek } from './weather.js';
-import { commentType, quoteMessage, videoMessage, weatherIcon } from './messages.js';
+import { newsMessage, commentType, quoteMessage, videoMessage, weatherIcon } from './messages.js';
 import { chartSvg, toPng, weekSvg } from './chart.js';
 import { createReply } from './bot.js';
 import { checkNumber, claimable, parseInvoice } from './invoice.js';
@@ -336,7 +336,7 @@ test('點分頁會切換功能，但不回覆訊息', async () => {
   assert.equal((await createReply(sayAs('T', '說明'))).text, RAIL_HELP);
   assert.equal(await tap(INVOICE, 'FAILED'), null); // LINE 沒切換成功，功能也不切換
   assert.equal((await createReply(sayAs('T', '說明'))).text, RAIL_HELP);
-  // 點 AI 分頁的輸入框只會打開鍵盤，不回覆也不換功能
+  // 點 AI 分頁的「輸入問題」只會打開鍵盤，不回覆也不換功能
   assert.equal(await createReply({ type: 'postback', source: { type: 'user', userId: 'T' }, postback: { data: 'keyboard' } }), null);
   assert.equal((await createReply(sayAs('T', '說明'))).text, RAIL_HELP);
   assert.equal(await tap(WEATHER), null);
@@ -409,6 +409,12 @@ test('今日新聞：抓中央社、由 AI 挑選，標題用原文，每次換�
   assert.equal(parseFeed('<html>').length, 0);
 });
 
+test('新聞原文：中央社在上拉視窗打開，其他網址照原本的方式', () => {
+  const uri = (url) => JSON.stringify(newsMessage({ news: [{ no: 1, title: '標題', url, summary: '' }], time: 0 }));
+  assert.match(uri('https://www.cna.com.tw/news/aipl/202612300047.aspx'), /liff\.line\.me[^"]*type=news&path=aipl\/202612300047"/);
+  assert.match(uri('https://example.com/a'), /"uri":"https:\/\/example\.com\/a"/);
+});
+
 test('台股行情：今天的消息用中央社，前幾天用證交所，抓不到時改問 AI', async () => {
   const day = (Date, TAIEX, Change) => ({ Date, TAIEX, Change, TradeValue: '546716153171' });
   const rows = [day('1151224', '38040.02', '768.89'), day('1151228', '37870.34', '-169.68')];
@@ -470,8 +476,8 @@ test('個股：用名稱或代號查，問句仍交給 AI', () => {
   const card = quoteMessage(matchQuote(quotes, '2330'));
   assert.equal(card.altText, '台積電（2330）12/28 收盤 2,120.00 ▼ 10.00（0.47%）');
   assert.match(JSON.stringify(card), /19,344 張.*409\.52 億.*21\.58/);
-  assert.match(JSON.stringify(card), /quote\/2330\.TW"/);
-  assert.match(JSON.stringify(quoteMessage(matchQuote(quotes, '環球晶'))), /quote\/6488\.TWO"/);
+  assert.match(JSON.stringify(card), /liff\.line\.me[^"]*quote=2330\.TW"/);
+  assert.match(JSON.stringify(quoteMessage(matchQuote(quotes, '環球晶'))), /liff\.line\.me[^"]*quote=6488\.TWO"/);
   assert.match(quoteMessage(matchQuote(quotes, '三星')).altText, /50\.00 除權息日/);
 });
 
@@ -680,8 +686,8 @@ test('火車分頁：同時查高鐵和台鐵，停駛與已開走的不列出',
     assert.match(thsr, /高鐵.*臺北.*左營.*18:26→20:00.*1:34.*\$1490.*自由座 \$1445/);
     assert.match(traCard, /台鐵.*臺北.*高雄.*"新自強 9".*23:30→00:40.*1:10.*\$843/);
     assert.doesNotMatch(traCard, /17:00|19:00/);
-    assert.match(thsr, /訂票.*irs\.thsrc\.com\.tw/);
-    assert.match(traCard, /訂票.*www\.railway\.gov\.tw/);
+    assert.match(thsr, /訂票.*liff\.line\.me[^"]*type=thsr&book=1/);
+    assert.match(traCard, /訂票.*liff\.line\.me[^"]*type=tra&book=1/);
     assert.ok(calls.some((url) => /THSR\/DailyTimetable\/OD\/1000\/to\/1070\/\d{4}-\d\d-\d\d\?/.test(url)));
     // 誤點只有查今天才有；明天的不查
     assert.ok(!calls.some((url) => /LiveBoard|AlertInfo/.test(url)));

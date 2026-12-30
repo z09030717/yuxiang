@@ -199,11 +199,6 @@ export const INVOICE_MENU = [
 ];
 
 // 「AI 問答」的圖文選單，2～4 格，改完一樣要執行 npm run menu
-export const AI_INPUT = {
-  icon: "ph:pencil-simple-fill",
-  color: "#FFD23F",
-  label: "點這裡輸入問題，Gemini API 簡易版",
-}; // 最上面那條輸入框，點了會打開鍵盤
 export const AI_MENU = [
   {
     icon: "ph:newspaper-fill",

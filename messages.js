@@ -254,6 +254,9 @@ function trainRow(texts, style = {}, cellStyles = []) {
 }
 
 // 官方訂票網頁：身分證和付款都在官網填，不會經過機器人；官網不能用網址帶入站名和日期
+// 外部網頁改在上拉視窗打開：query 交給 public/rail.html 轉過去；沒有設定 LIFF 時直接開 url
+const popup = (query, url) => (LIFF_ID ? `https://liff.line.me/${LIFF_ID}?${query}` : url);
+
 export const BOOKING = {
   tra: 'https://www.railway.gov.tw/tra-tip-web/tip/tip001/tip121/query',
   thsr: 'https://irs.thsrc.com.tw/IMINT/?locale=tw',
@@ -364,7 +367,7 @@ function railBubble({ system, name, from, to, trains, hasMore, freeSeat, live, n
           spacing: 'sm',
           contents: [
             ...(hasMore ? [{ type: 'button', style: 'secondary', height: 'sm', action: later }] : []),
-            { type: 'button', style: 'primary', color, height: 'sm', action: { type: 'uri', label: '🎫 訂票', uri: BOOKING[system] } },
+            { type: 'button', style: 'primary', color, height: 'sm', action: { type: 'uri', label: '🎫 訂票', uri: popup(`type=${system}&book=1`, BOOKING[system]) } },
           ],
         }] : []),
         note,
@@ -456,6 +459,7 @@ export const quoteText = (quote) =>
 
 export function quoteMessage(quote) {
   const { market, code, name, date, price, change, open, high, low, volume, money, pe, dividend, pb } = quote;
+  const symbol = `${code}.${market === '上市' ? 'TW' : 'TWO'}`; // Yahoo 股市的代號
   const show = (value, text) => (value === null ? '－' : text(value));
   const moneyText = (value) => (value >= 1e8 ? `${points(value / 1e8)} 億` : `${Math.round(value / 1e4).toLocaleString('en-US')} 萬`);
   const cells = [
@@ -512,7 +516,7 @@ export function quoteMessage(quote) {
             height: 'sm',
             margin: 'md',
             // 卡片是最近一個交易日的收盤，當下的價格要到 Yahoo 股市看；上市代號加 .TW，上櫃加 .TWO
-            action: { type: 'uri', label: '📈 看即時股價', uri: `https://tw.stock.yahoo.com/quote/${code}.${market === '上市' ? 'TW' : 'TWO'}` },
+            action: { type: 'uri', label: '📈 看即時股價', uri: popup(`type=stock&quote=${symbol}`, `https://tw.stock.yahoo.com/quote/${symbol}`) },
           },
           smallText(`${market}｜來源：${market === '上市' ? '證交所' : '櫃買中心'}、FinMind`, { align: 'center', margin: 'md' }),
         ],
@@ -525,6 +529,12 @@ export function quoteMessage(quote) {
 // 一則一列：標題和一句話摘要，點了會打開中央社的原文；「換一批」不會在聊天室送出文字
 export const NEWS_MORE = 'news-more';
 
+// 中央社的網址是 https://www.cna.com.tw/news/分類/編號.aspx，只把「分類/編號」帶進上拉視窗
+const newsLink = (url) => {
+  const path = url.match(/^https:\/\/www\.cna\.com\.tw\/news\/(\w+\/\w+)\.aspx$/)?.[1];
+  return path ? popup(`type=news&path=${path}`, url) : url;
+};
+
 export function newsMessage({ news, time }) {
   const [date, clock] = new Date(time + 8 * 60 * 60 * 1000).toISOString().split('T'); // 臺灣時間
   const rows = news.map(({ no, title, url, summary }) => ({
@@ -533,7 +543,7 @@ export function newsMessage({ news, time }) {
     spacing: 'md',
     paddingTop: '10px',
     paddingBottom: '10px',
-    action: { type: 'uri', label: '看原文', uri: url },
+    action: { type: 'uri', label: '看原文', uri: newsLink(url) },
     contents: [
       { type: 'text', text: `${no}`, size: 'lg', weight: 'bold', color: '#FFCC00', flex: 0 },
       {

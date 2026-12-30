@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { LineBotClient } from '@line/bot-sdk';
 import { AI, INVOICE, menuAlias, MENU_NAMES, RAIL, WEATHER } from './mode.js';
-import { AI_INPUT, AI_MENU, AI_MENU_BAR, INVOICE_MENU, LIFF_ID, MENU, MENU_BAR } from './texts.js';
+import { AI_MENU, AI_MENU_BAR, INVOICE_MENU, LIFF_ID, MENU, MENU_BAR } from './texts.js';
 
 const WIDTH = 2500;
 const TAB_HEIGHT = 236;
@@ -39,12 +39,7 @@ const MENUS = [
     { icon: 'ph:train-fill', color: '#FF9A3D', label: '查高鐵', note: '選車站、時間、訂票', page: '?type=thsr' },
   ]),
   menuOf(INVOICE, 'richmenu-invoice.jpg', INVOICE_MENU),
-  // AI 問答：上面多一條輸入框，點了會打開鍵盤
-  {
-    ...menuOf(AI, 'richmenu-ai.jpg', [{ ...AI_INPUT, keyboard: true, bar: true }, ...AI_MENU]),
-    areas: [{ x: 0, y: 236, width: WIDTH, height: 214 }, ...split(AI_MENU.length, 450, 393)],
-    small: true,
-  },
+  menuOf(AI, 'richmenu-ai.jpg', AI_MENU),
 ];
 
 // 背景照片和上拉視窗共用，放在 public 資料夾，換掉同名檔案就能換照片
@@ -69,16 +64,16 @@ async function iconHtml(icon, color) {
   return `<i><img src="data:image/svg+xml;base64,${svg}"></i>`;
 }
 
-async function buildHtml({ mode, height, items, areas, small }) {
+async function buildHtml({ mode, height, items, areas }) {
   const { file, shade, position, accent } = PHOTOS[mode];
   const photo = pathToFileURL(join(import.meta.dirname, 'public', file)).href;
   const place = ({ x, y, width, height: h }) => `left:${x}px;top:${y}px;width:${width}px;height:${h}px`;
   const tabs = split(TABS.length, 0, TAB_HEIGHT).map((area, i) =>
     `<div class="tab ${TABS[i].mode === mode ? 'on' : ''}" style="${place(area)}"><span>${TABS[i].label}</span></div>`,
   );
-  const size = small ? 'small' : items.length === 2 ? 'large' : '';
-  const cells = await Promise.all(items.map(async ({ icon, label, note, bar, color = '#FFFFFF' }, i) =>
-    `<div class="${bar ? 'input' : `cell ${size}`} ${areas[i].x > 0 ? 'line' : ''}" style="${place(areas[i])};--color:${color}">${await iconHtml(icon, color)}<b>${escapeHtml(label)}</b>${note ? `<small>${escapeHtml(note)}</small>` : ''}</div>`,
+  const size = items.length === 2 ? 'large' : '';
+  const cells = await Promise.all(items.map(async ({ icon, label, note, color = '#FFFFFF' }, i) =>
+    `<div class="cell ${size} ${areas[i].x > 0 ? 'line' : ''}" style="${place(areas[i])};--color:${color}">${await iconHtml(icon, color)}<b>${escapeHtml(label)}</b>${note ? `<small>${escapeHtml(note)}</small>` : ''}</div>`,
   ));
   return `<!doctype html><meta charset="utf-8"><style>
     * { box-sizing: border-box; margin: 0; }
@@ -98,13 +93,7 @@ async function buildHtml({ mode, height, items, areas, small }) {
     .cell b { font-size: 120px; line-height: 1.3; color: color-mix(in srgb, var(--color) 55%, white); }
     .cell small { font-size: 68px; font-weight: 500; }
     .large b { font-size: 136px; }
-    .small { padding: 0 0 40px 84px; }
-    .small i { margin-bottom: 14px; font-size: 144px; }
-    .small b { font-size: 98px; }
     .line { border-left: 3px solid rgba(255, 255, 255, 0.35); }
-    .input { display: flex; align-items: center; gap: 34px; padding: 0 84px; font-size: 92px;
-      background: rgba(255, 255, 255, 0.2); border-bottom: 3px solid rgba(255, 255, 255, 0.35); }
-    .input b { font-weight: 500; }
   </style>${tabs.join('')}${cells.join('')}`;
 }
 
