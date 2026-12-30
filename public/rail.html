@@ -11,6 +11,7 @@
   body.weather { --photo: url(bg-weather.jpg); --shade: .66; }
   body.rail { --photo: url(bg-rail.webp); --shade: .2; }
   body.invoice { --photo: url(bg-invoice.jpg); --shade: .5; }
+  body.game { --photo: url(bear.jpg); --shade: .45; }
   body.movie, body.stock, body.news { --photo: url(bg-movie.jpg); --shade: .86; }
   body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(rgb(10 14 26 / var(--shade)), rgb(10 14 26 / var(--shade))), var(--photo) center / cover no-repeat; }
   [hidden] { display: none !important; }
@@ -244,6 +245,7 @@
   <div id="quote" class="panel" hidden></div>
   <div id="others" aria-label="其他符合的股票"></div>
 </main>
+<main id="game" hidden></main>
 <main id="news" hidden>
   <article class="panel">
     <time id="newsTime"></time>
@@ -935,11 +937,16 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const query = params.has('type') ? params : new URLSearchParams((params.get('liff.state') ?? '').split('?')[1]);
   const wanted = query.get('type');
-  document.body.className = ['weather', 'invoice', 'movie', 'stock', 'news'].includes(wanted) ? wanted : 'rail'; // 決定背景照片
+  document.body.className = ['weather', 'invoice', 'movie', 'stock', 'news', 'game'].includes(wanted) ? wanted : 'rail'; // 決定背景照片
   const path = query.get('path'); // 例如 aipl/202612300047
   if (/^\w+\/\w+$/.test(path)) return showNews(path);
   const quote = query.get('quote'); // 從卡片按「看即時股價」進來，例如 2330.TW，直接換成 Yahoo 股市的網頁
   if (/^\w+\.TWO?$/.test(quote)) return location.replace(`https://tw.stock.yahoo.com/quote/${quote}`);
+  if (wanted === 'game') { // 熊練等，程式在 public/game.js
+    const { startGame } = await import('./game.js');
+    $('status').textContent = '';
+    return startGame($('game'));
+  }
   const res = await fetch('/rail/options');
   if (!res.ok) throw new Error(await res.text());
   options = await res.json();

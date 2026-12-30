@@ -169,6 +169,13 @@ export const MENU = [
     note: "點我看影片",
     text: "看熊熊",
   },
+  {
+    icon: "ph:sword-fill",
+    color: "#FF8A7A",
+    label: "熊練等",
+    note: "打怪升級小遊戲",
+    page: "?type=game",
+  },
 ];
 
 // 台鐵高鐵的選單是「查台鐵」「查高鐵」兩個按鈕，點下去會打開 public/rail.html 選車站
