@@ -25,12 +25,12 @@
   /* 查車次：照片鋪滿整頁，方框之間會透出照片；--accent 是代表色，--box 是方框顏色（最後的數字越小越透明） */
   #rail { --accent: #FF9A3D; --box: rgb(20 24 32 / .8); gap: 0; padding: 0; }
   #rail :focus-visible { outline-color: var(--accent); }
-  .hero { padding: 16px 16px 0; }
+  .hero { padding: 12px 16px 0; }
   .hero h1 { font-size: 24px; line-height: 1.4; text-shadow: 0 1px 6px rgb(0 0 0 / .5); }
   #rail .types { display: flex; gap: 8px; margin-top: 10px; }
   #rail .types label { padding: 6px 22px; border-radius: 20px; font-size: 16px; font-weight: 400; background: var(--box); }
   #rail .types label:has(:checked) { font-weight: 700; background: var(--accent); color: #14171D; }
-  .sheet { display: grid; gap: 12px; padding: 14px 16px 20px; }
+  .sheet { display: grid; gap: 10px; padding: 12px 16px 10px; }
   .box { position: relative; min-width: 0; padding: 0 16px; border-radius: 14px; background: var(--box); }
   .box small { font-size: 13px; color: #C9CED8; }
   .stop { display: grid; grid-template-columns: 28px 72px 1fr; align-items: center; gap: 14px; height: 60px; margin-right: 50px; }
@@ -50,22 +50,22 @@
   /* 時間：「現在出發」和「選時間」兩個分頁，選時間會展開滾輪，小時和分鐘上下滑動 */
   .box.when { padding: 0; overflow: hidden; }
   .tabs { display: grid; grid-template-columns: 1fr 1fr; }
-  .tabs button { height: 54px; border-radius: 0; border-bottom: 3px solid rgb(255 255 255 / .12); background: none; color: #AEB5C0; font-size: 17px; }
+  .tabs button { height: 48px; border-radius: 0; border-bottom: 3px solid rgb(255 255 255 / .12); background: none; color: #AEB5C0; font-size: 17px; }
   .tabs button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
   #rail .tabs button:focus-visible { outline-offset: -4px; }
-  #clock { display: grid; grid-template-columns: 1fr 24px 1fr 24px; align-items: center; padding: 6px 40px 8px; text-align: center; }
+  #clock { display: grid; grid-template-columns: 1fr 24px 1fr 24px; align-items: center; padding: 4px 40px; text-align: center; }
   #clock span { font-size: 16px; color: #C9CED8; }
-  .wheel { position: relative; height: 126px; padding: 42px 0; overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; scrollbar-width: none; }
+  .wheel { position: relative; height: 108px; padding: 36px 0; overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; scrollbar-width: none; }
   .wheel::-webkit-scrollbar { display: none; }
-  .wheel div { height: 42px; line-height: 42px; font-size: 20px; color: #8D95A2; font-variant-numeric: tabular-nums; scroll-snap-align: center; cursor: pointer; user-select: none; -webkit-user-select: none; }
-  .wheel .on { font-size: 34px; font-weight: 700; color: var(--accent); }
+  .wheel div { height: 36px; line-height: 36px; font-size: 20px; color: #8D95A2; font-variant-numeric: tabular-nums; scroll-snap-align: center; cursor: pointer; user-select: none; -webkit-user-select: none; }
+  .wheel .on { font-size: 32px; font-weight: 700; color: var(--accent); }
   @media (max-width: 359px) {
     .box { padding: 0 12px; } .stop { gap: 8px; margin-right: 44px; }
     #swap { right: 10px; width: 40px; height: 40px; margin-top: -20px; }
     #rail .stop select:last-child { padding-right: 17px; font-size: 19px; }
   }
   /* 查到的班次：同一個視窗換成清單，按「重新選」回到選站 */
-  #trains { padding: 14px 16px 20px; }
+  #trains { padding: 12px 16px 10px; }
   .trip { padding: 12px 16px 14px; border-radius: 14px; background: var(--box); text-align: center; }
   .trip header { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 0 -4px; font-size: min(15px, 3.9vw); white-space: nowrap; }
   .trip header b { padding: 2px 14px; border-radius: 14px; background: var(--accent); color: #14171D; }
@@ -82,7 +82,7 @@
   #trains td:nth-child(2), #trains td:nth-child(4) { font-weight: 700; } #trains td:nth-child(4) { color: var(--accent); }
   #trains .ok { color: #6BE09A; } #trains .late { color: #FF9C94; font-weight: 700; }
   #trains #none { margin-top: 10px; padding: 22px 16px; border-radius: 14px; background: var(--box); text-align: center; }
-  #trainsNote { margin: 10px 0; font-size: 13px; text-align: center; text-shadow: 0 1px 4px #000; }
+  #trainsNote { margin: 8px 0; font-size: min(13px, 3.4vw); text-align: center; text-shadow: 0 1px 4px #000; }
   #more { width: 100%; margin-top: 8px; padding: 9px; font-size: 15px; background: var(--box); color: #FFF; }
   /* 展開後清單很長，訂票和傳到聊天室固定在畫面下方 */
   #trains .go { position: sticky; bottom: 10px; }
@@ -216,6 +216,7 @@
   #others button + button { border-top: 1px solid rgb(255 255 255 / .12); }
   #others span { flex: 1; min-width: 0; } #others span i { font-style: normal; font-size: 13px; color: #BDC1C6; }
   #others b { flex: none; } #others em { flex: none; width: 64px; font-style: normal; font-size: 14px; text-align: right; }
+  body.rail #status:empty { min-height: 0; } /* 沒有訊息時不佔位置，整頁才放得進一個畫面 */
   #status { min-height: 24px; font-size: 14px; text-align: center; color: #FFD84D; text-shadow: 0 1px 4px #000; }
 
   /* ===== 點擊的回饋 ===== 按下去縮一下，選到時彈一下，新內容往上滑進來 */
@@ -435,7 +436,7 @@ function fillWhen() {
 }
 
 // ===== 時間滾輪 =====
-const WHEEL_ROW = 42; // 滾輪一格的高度，和上面的樣式相同
+const WHEEL_ROW = 36; // 滾輪一格的高度，和上面的樣式相同
 const two = (number) => String(number).padStart(2, '0');
 
 // 選定時間，例如「14:13」；空白代表「現在出發」（今天）或「整天」（其他天），滾輪會收起來
@@ -550,10 +551,10 @@ function showTrains(trip, isExpanded = false) {
   $('none').hidden = trains.length > 0;
   $('bookTrip').parentNode.hidden = !trains.length;
   $('sendTrip').hidden = !canSend();
-  const seats = system === 'thsr' ? `票價為標準座${freeSeat ? `，自由座 $${freeSeat}` : ''}｜` : '';
+  const seats = freeSeat ? `自由座 $${freeSeat}｜` : '';
   const hasDelay = trains.some(({ delay }) => Number.isInteger(delay));
-  const status = notice ? '狀態依全線營運狀況，非個別列車' : hasDelay ? `狀態是 ${live} 的資料` : live && trains.length ? '列車開出後才有誤點資料' : '不含誤點';
-  $('trainsNote').textContent = `${seats}${status}｜資料：交通部 TDX`;
+  const status = notice ? '狀態為全線營運狀況' : hasDelay ? `狀態是 ${live} 的資料` : live && trains.length ? '列車開出後才有誤點資料' : '不含誤點';
+  $('trainsNote').textContent = `${seats}${status}｜資料：TDX`;
   shownTrip = trip;
   if (history.state !== 'trains') history.pushState('trains', ''); // 手機的返回鍵會回到選站，不會直接關掉視窗
   togglePage(true);
@@ -569,7 +570,7 @@ function expandTrains(isExpanded) {
   if (rows.length && $('trains').offsetHeight > innerHeight) {
     $('more').hidden = false;
     const extra = $('trains').offsetHeight - innerHeight;
-    count = Math.min(Math.max(rows.length - Math.ceil(extra / rows[0].offsetHeight), 3), rows.length); // 至少列 3 班
+    count = Math.min(Math.max(rows.length - Math.ceil(extra / rows[0].getBoundingClientRect().height), 3), rows.length); // 至少列 3 班
     if (count === rows.length) $('more').hidden = true;
   }
   $('more').textContent = isExpanded ? '收起 ▴' : `展開全部 ${rows.length} 班 ▾`;
