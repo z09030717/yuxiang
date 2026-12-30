@@ -948,7 +948,7 @@ for (const side of ['from', 'to']) $(side + 'City').onchange = () => fillStation
 for (const input of document.querySelectorAll('[name=type]')) input.onchange = () => options && apply(choice());
 $('swap').onclick = () => { if (options) { const { from, to } = choice(); apply({ from: to, to: from }); } };
 $('search').onclick = search;
-$('book').onclick = () => { if (options) openPage(options.booking[type()]); }; // 台鐵或高鐵的官方訂票網頁
+$('book').onclick = () => { if (options) location.href = options.booking[type()]; }; // 直接在同一個視窗換成台鐵或高鐵的官方訂票網頁
 $('askWeather').onclick = askWeather;
 $('city').onchange = () => { fillTowns(); showCity(); };
 $('town').onchange = showCity;
