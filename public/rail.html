@@ -14,6 +14,14 @@
   body.movie, body.stock { --photo: url(bg-movie.jpg); --shade: .86; }
   body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(rgb(10 14 26 / var(--shade)), rgb(10 14 26 / var(--shade))), var(--photo) center / cover no-repeat; }
   [hidden] { display: none !important; }
+  /* 可以手動拉高拉低的面板：LIFF 的尺寸設成 Full 才會用到；--height 是面板高度（%） */
+  html.resizable { height: 100%; overflow: hidden; background: #08090C; }
+  .resizable body { position: fixed; inset: auto 0 0; height: calc(var(--height) * 1%); overflow-y: auto; overscroll-behavior: contain; border-radius: 18px 18px 0 0;
+    background: linear-gradient(rgb(10 14 26 / var(--shade)), rgb(10 14 26 / var(--shade))), var(--photo) center / cover no-repeat; }
+  .resizable body::before { display: none; }
+  #grip { position: sticky; top: 0; z-index: 5; display: grid; place-items: center; height: 30px; background: rgb(10 14 26 / .7); cursor: ns-resize; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #grip::before { content: ""; width: 44px; height: 5px; border-radius: 3px; background: #C9CED8; }
+  #grip:focus-visible { outline: 2px solid #FFF; outline-offset: -3px; }
   main { max-width: 480px; margin: 0 auto; padding: 12px 14px 20px; display: grid; gap: 10px; }
   .types { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .types label { position: relative; text-align: center; font-weight: 700; padding: 11px; border-radius: 12px; background: rgb(10 14 26 / .6); }
@@ -154,6 +162,7 @@
 </style>
 </head>
 <body>
+<div id="grip" role="slider" tabindex="0" aria-label="面板高度" aria-orientation="vertical" aria-valuemin="40" aria-valuemax="100" hidden></div>
 <!-- 這個網頁有五個視窗，用網址分辨：?type=weather 查天氣，?type=tra 或 thsr 查車次，?type=invoice 發票對獎，?type=movie 電影排行，?type=stock 台股 -->
 <main id="weather" hidden>
   <div class="place">
@@ -476,7 +485,7 @@ const placeNow = () => $('city').value + $('town').value;
 
 function fillTowns(town = '') {
   const city = $('city').value;
-  fill($('town'), [['', city.endsWith('市') ? '全市' : '全縣'], ...options.towns[city].map((name) => [name, name])]);
+  fill($('town'), [[city.endsWith('市') ? '全市' : '全縣', ''], ...options.towns[city].map((name) => [name, name])]);
   $('town').value = options.towns[city].includes(town) ? town : '';
 }
 
@@ -865,7 +874,7 @@ async function searchStock(keep = false) {
       title.append(node('i', quote.code));
       const percent = quote.percent === null ? '－' : `${arrow(quote.change)} ${price(quote.percent)}%`;
       button.append(title, node('b', price(quote.price), upDown(quote.change)), node('em', percent, upDown(quote.change)));
-      button.onclick = () => { scrollTo(0, 0); pickStock(quote.code); };
+      button.onclick = () => { scrollTo(0, 0); document.body.scrollTo(0, 0); pickStock(quote.code); };
       return button;
     }));
     $('status').textContent = exact || others.length ? '' : `找不到「${text}」，請確認名稱或代號（只有上市、上櫃和 ETF）。`;
@@ -893,12 +902,53 @@ function loadScript(src) {
   });
 }
 
+// ===== 可以手動拉動的面板：按住上面的橫條往上拉變高、往下拉變矮，拉到最底就關掉 =====
+const HEIGHT_KEY = 'sheet-height';
+const MIN_HEIGHT = 40; // 最矮是螢幕的幾 %
+
+function setHeight(height) {
+  document.documentElement.style.setProperty('--height', height);
+  $('grip').ariaValueNow = Math.round(height);
+}
+
+function showSheet() {
+  const grip = $('grip');
+  let height = 80; // 第一次打開的高度，之後會記得上次拉到哪裡
+  try { height = Number(localStorage.getItem(HEIGHT_KEY)) || height; } catch {}
+  const finish = (value) => {
+    height = value > 95 ? 100 : Math.max(MIN_HEIGHT, value);
+    setHeight(height);
+    try { localStorage.setItem(HEIGHT_KEY, height); } catch {}
+  };
+  let offset = null; // 手指和面板上緣的距離，沒有在拉的時候是 null
+  const heightAt = ({ clientY }) => Math.min(100, (1 - (clientY - offset) / innerHeight) * 100);
+  grip.onpointerdown = (event) => {
+    grip.setPointerCapture(event.pointerId);
+    offset = event.clientY - document.body.getBoundingClientRect().top;
+  };
+  grip.onpointermove = (event) => { if (offset !== null) setHeight(Math.max(10, heightAt(event))); };
+  grip.onpointerup = (event) => {
+    if (offset === null) return;
+    const value = heightAt(event);
+    offset = null;
+    if (value < MIN_HEIGHT - 12) liff.closeWindow();
+    else finish(value);
+  };
+  grip.onpointercancel = () => { offset = null; setHeight(height); };
+  grip.onkeydown = ({ key }) => { const step = { ArrowUp: 10, ArrowDown: -10 }[key]; if (step) finish(height + step); };
+  document.documentElement.onclick = ({ target }) => { if (target === document.documentElement) liff.closeWindow(); }; // 點面板外面也會關掉
+  setHeight(height);
+  grip.hidden = false;
+  document.documentElement.classList.add('resizable');
+}
+
 async function startLiff() {
   if (!options.liffId) return;
   try {
     await loadScript('https://static.line-scdn.net/liff/edge/2/sdk.js');
     await liff.init({ liffId: options.liffId });
     liffReady = liff.isInClient();
+    if (liffReady && liff.getContext()?.viewType === 'full') showSheet();
   } catch (err) {
     console.error('LIFF 無法使用：', err);
   }
