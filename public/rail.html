@@ -65,7 +65,9 @@
     #rail .stop select:last-child { padding-right: 17px; font-size: 19px; }
   }
   /* 查到的班次：同一個視窗換成清單，按「重新選」回到選站 */
-  #trains { padding: 12px 16px 10px; }
+  /* 整頁剛好一個畫面高；班次太多時只有清單的框會變矮，在框裡面滑動 */
+  #trains { display: flex; flex-direction: column; max-height: 100vh; max-height: 100dvh; padding: 12px 16px 10px; }
+  #trains > * { flex: none; }
   .trip { padding: 12px 16px 14px; border-radius: 14px; background: var(--box); text-align: center; }
   .trip header { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 0 -4px; font-size: min(15px, 3.9vw); white-space: nowrap; }
   .trip header b { padding: 2px 14px; border-radius: 14px; background: var(--accent); color: #14171D; }
@@ -73,8 +75,9 @@
   .route { display: grid; grid-template-columns: 1fr 64px 1fr; align-items: center; gap: 10px; margin-top: 10px; font-size: 24px; font-weight: 700; line-height: 1.25; }
   .route i { height: 3px; border-radius: 2px; background: var(--accent); }
   .trip p { margin-top: 8px; font-size: 14px; color: #E8EAED; } .trip p.bad { color: #FFD84D; }
-  #trains table { width: 100%; margin-top: 10px; border-collapse: collapse; border-radius: 14px; background: var(--box); overflow: hidden; font-size: min(15px, 3.8vw); font-variant-numeric: tabular-nums; }
-  #trains th { padding: 9px 0; font-size: 13px; font-weight: 400; color: #C9CED8; }
+  #trains > #trainBox { flex: 0 1 auto; min-height: 80px; margin-top: 10px; border-radius: 14px; background: var(--box); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #8D95A2 transparent; }
+  #trains table { width: 100%; border-collapse: collapse; font-size: min(15px, 3.8vw); font-variant-numeric: tabular-nums; }
+  #trains th { position: sticky; top: 0; z-index: 1; background: #1B2029; padding: 9px 0; font-size: 13px; font-weight: 400; color: #C9CED8; }
   #trains td { padding: 11px 0; border-top: 1px solid rgb(255 255 255 / .14); }
   #trains th, #trains td { text-align: right; white-space: nowrap; }
   #trains :is(th, td):first-child { padding-left: 12px; text-align: left; } #trains :is(th, td):last-child { padding-right: 12px; }
@@ -83,10 +86,7 @@
   #trains .ok { color: #6BE09A; } #trains .late { color: #FF9C94; font-weight: 700; }
   #trains #none { margin-top: 10px; padding: 22px 16px; border-radius: 14px; background: var(--box); text-align: center; }
   #trainsNote { margin: 8px 0; font-size: min(13px, 3.4vw); text-align: center; text-shadow: 0 1px 4px #000; }
-  #more { width: 100%; margin-top: 8px; padding: 9px; font-size: 15px; background: var(--box); color: #FFF; }
-  /* 展開後清單很長，訂票和傳到聊天室固定在畫面下方 */
-  #trains .go { position: sticky; bottom: 10px; }
-  .go #bookTrip { background: #1B2029; } #trains .go button { box-shadow: 0 2px 10px rgb(0 0 0 / .5); }
+  #more { margin-top: 8px; font-size: 14px; font-weight: 700; text-align: center; color: var(--accent); text-shadow: 0 1px 4px #000; }
   .go:has(#sendTrip[hidden]) { grid-template-columns: 1fr; }
   .place { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   #city, #town { font-weight: 700; }
@@ -297,11 +297,13 @@
       <div class="route"><span id="tripFrom"></span><i></i><span id="tripTo"></span></div>
       <p id="tripNotice"></p>
     </div>
+    <div id="trainBox">
     <table>
       <thead><tr><th>車次</th><th>時間</th><th>車程</th><th>全票</th><th>狀態</th></tr></thead>
       <tbody id="trainRows"></tbody>
     </table>
-    <button type="button" id="more"></button>
+    </div>
+    <p id="more"></p>
     <p id="none">這個時間以後沒有班次了，請改查隔天。</p>
     <p id="trainsNote"></p>
     <div class="go">
@@ -527,7 +529,7 @@ function trainStatus(delay, notice) {
 }
 
 // 在同一個視窗列出班次，不會送出訊息
-function showTrains(trip, isExpanded = false) {
+function showTrains(trip) {
   const { date, time, results } = trip;
   const [result] = results;
   if (!result) throw new Error('這兩站沒有直達的車，請換一站。');
@@ -547,7 +549,7 @@ function showTrains(trip, isExpanded = false) {
     row.append(node('td', `${kind} ${no}`), node('td', `${depart}→${arrive}`), node('td', length), node('td', fare === null ? '－' : `$${fare}`), node('td', status, className));
     return row;
   }));
-  document.querySelector('#trains table').hidden = !trains.length;
+  $('trainBox').hidden = !trains.length;
   $('none').hidden = trains.length > 0;
   $('bookTrip').parentNode.hidden = !trains.length;
   $('sendTrip').hidden = !canSend();
@@ -558,27 +560,11 @@ function showTrains(trip, isExpanded = false) {
   shownTrip = trip;
   if (history.state !== 'trains') history.pushState('trains', ''); // 手機的返回鍵會回到選站，不會直接關掉視窗
   togglePage(true);
-  expandTrains(isExpanded);
-}
-
-// 班次太多時只列出放得下的，讓訂票和傳到聊天室不用滑就看得到；按「展開」才列出全部
-function expandTrains(isExpanded) {
-  const rows = [...$('trainRows').children];
-  for (const row of rows) row.hidden = false;
+  const box = $('trainBox');
+  box.scrollTop = 0;
+  $('more').textContent = `滑動全部 ${trains.length} 班 ▾`;
   $('more').hidden = true;
-  let count = rows.length;
-  if (rows.length && $('trains').offsetHeight > innerHeight) {
-    $('more').hidden = false;
-    const extra = $('trains').offsetHeight - innerHeight;
-    count = Math.min(Math.max(rows.length - Math.ceil(extra / rows[0].getBoundingClientRect().height), 3), rows.length); // 至少列 3 班
-    if (count === rows.length) $('more').hidden = true;
-  }
-  $('more').textContent = isExpanded ? '收起 ▴' : `展開全部 ${rows.length} 班 ▾`;
-  $('more').setAttribute('aria-expanded', isExpanded);
-  rows.slice(count).forEach((row, i) => {
-    row.hidden = !isExpanded;
-    row.style.setProperty('--i', i);
-  });
+  $('more').hidden = box.firstElementChild.offsetHeight <= box.clientHeight + 1; // 放得下就不用提示
 }
 
 // 到官方訂票網頁前，先記住目前的畫面；從那裡按返回時網頁會重新載入，要還原成離開時的樣子
@@ -588,7 +574,7 @@ let shownTrip = null; // 正在看的班次，選站畫面是 null
 
 function openBooking() {
   if (!options) return;
-  try { sessionStorage.setItem(BOOK_KEY, JSON.stringify({ choice: choice(), day, time: $('time').value, trip: shownTrip, isExpanded: $('more').getAttribute('aria-expanded') === 'true', scroll: scrollY })); } catch {}
+  try { sessionStorage.setItem(BOOK_KEY, JSON.stringify({ choice: choice(), day, time: $('time').value, trip: shownTrip, scroll: $('trainBox').scrollTop })); } catch {}
   location.href = options.booking[type()]; // 直接在同一個視窗換成台鐵或高鐵的官方訂票網頁
 }
 
@@ -1309,8 +1295,8 @@ async function start() {
   if (!before) return;
   [...$('dates').children].find((button) => before.day && button.querySelector('b').textContent === before.day)?.click();
   if (before.time) openClock(before.time);
-  if (before.trip) showTrains(before.trip, before.isExpanded);
-  scrollTo(0, before.scroll);
+  if (before.trip) showTrains(before.trip);
+  $('trainBox').scrollTop = before.scroll;
 }
 
 for (const side of ['from', 'to']) $(side + 'City').onchange = () => fillStations(side);
@@ -1322,11 +1308,6 @@ $('anyTime').onclick = () => setTime('');
 $('back').onclick = () => { togglePage(false); if (history.state === 'trains') history.back(); };
 addEventListener('popstate', () => { if (!$('rail').hidden) togglePage(false); });
 $('bookTrip').onclick = openBooking;
-$('more').onclick = () => {
-  const isExpanded = $('more').getAttribute('aria-expanded') !== 'true';
-  expandTrains(isExpanded);
-  if (!isExpanded) scrollTo({ top: 0, behavior: 'smooth' });
-};
 $('sendTrip').onclick = () => send(buildText(), $('sendTrip')); // 送出文字，機器人會回覆車次卡片
 $('book').onclick = openBooking;
 $('askWeather').onclick = askWeather;
