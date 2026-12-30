@@ -43,11 +43,40 @@ async function loadBasicId() {
   }
 }
 
+// 每個人看到的都一樣的資料，在背景先準備好；打開上拉視窗時直接跟網頁一起送出，手機不用再多問一次
+const getChart = async (code) => ({ days: (await getHistory(code)).map(({ date, price }) => [date, price]), latest: null });
+const SHARED = {
+  stock: { '/stock': getStock, [`/history/${MARKET}`]: () => getChart(MARKET), '/intraday': getIntraday },
+  movie: { '/movies': getMovies },
+  invoice: { '/invoices': getLatestInvoices },
+};
+const WARM_MS = 3 * 60 * 1000;
+const ready = new Map(); // 網址 → { data, time }
+
+async function keepReady() {
+  await Promise.all(Object.values(SHARED).flatMap(Object.entries).map(async ([url, load]) => {
+    try {
+      ready.set(url, { data: await load(), time: Date.now() });
+    } catch (err) {
+      console.error(`準備 ${url} 失敗：`, err.message);
+    }
+  }));
+  setTimeout(keepReady, WARM_MS).unref();
+}
+
+// 太舊的（一直更新失敗）就不附上，讓網頁自己來問
+function readyFor(query) {
+  const type = query.type ?? new URLSearchParams(String(query['liff.state'] ?? '').split('?')[1]).get('type');
+  const urls = Object.hasOwn(SHARED, type) ? Object.keys(SHARED[type]) : [];
+  return Object.fromEntries(urls.filter((url) => Date.now() - ready.get(url)?.time < 3 * WARM_MS).map((url) => [url, ready.get(url).data]));
+}
+
 app.get('/rail.html', async (req, res) => {
   const [html] = await Promise.all([readFile(PAGE, 'utf8'), loadBasicId()]);
   const options = { liffId: LIFF_ID, basicId, cities: CITIES, towns: TOWNS, booking: BOOKING, stations: hasRailKey() ? STATIONS : null };
-  const json = JSON.stringify(options).replaceAll('<', '\\u003c');
-  res.set('Cache-Control', 'no-cache').type('html').send(html.replace('/*OPTIONS*/ null', () => json));
+  const toJson = (data) => JSON.stringify(data).replaceAll('<', '\\u003c');
+  const page = html.replace('/*OPTIONS*/ null', () => toJson(options)).replace('/*READY*/ {}', () => toJson(readyFor(req.query)));
+  res.set('Cache-Control', 'no-cache').type('html').send(page);
 });
 
 // public 資料夾裡的檔案（影片、圖片）任何人都能用網址打開
@@ -140,11 +169,12 @@ app.get('/quotes', async (req, res) => {
 // 曲線圖：最近一年每天的收盤；latest 是有更新的收盤時，換上新價格的個股資料
 app.get('/history/:code', async (req, res) => {
   const { code } = req.params;
-  const quote = (await getQuotes()).find((item) => item.code === code);
-  if (code !== MARKET && !quote) return res.sendStatus(404);
   try {
+    if (code === MARKET) return res.json(await getChart(MARKET));
+    const quote = (await getQuotes()).find((item) => item.code === code);
+    if (!quote) return res.sendStatus(404);
     const days = await getHistory(code);
-    const latest = quote && withLatest(quote, days);
+    const latest = withLatest(quote, days);
     res.json({ days: days.map(({ date, price }) => [date, price]), latest: latest === quote ? null : latest });
   } catch (err) {
     console.error('歷史股價失敗：', err.message);
@@ -217,7 +247,7 @@ app.listen(PORT, (err) => {
   keepNetflixFresh();
   keepStockFresh();
   if (process.env.GEMINI_API_KEY) keepNewsFresh();
-  getIntraday().catch((err) => console.error('大盤盤中資料失敗：', err.message));
+  keepReady();
   getQuotes(); // 先載入個股資料，第一個人查的時候就不用等
   console.log(`伺服器已啟動：http://localhost:${PORT}（Webhook 路徑：/webhook）`);
 });

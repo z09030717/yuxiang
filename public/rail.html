@@ -464,6 +464,13 @@
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = 'rail-choice';
 const options = /*OPTIONS*/ null; // 伺服器送出網頁時會填進來（index.js），內容是 { liffId, basicId, stations: { tra: [{ city, name, text }], thsr: [...] } }
+const ready = /*READY*/ {}; // 伺服器先準備好的資料：網址 → 內容，有的話就不用再問一次
+function load(url) {
+  if (!(url in ready)) return fetch(url);
+  const res = Response.json(ready[url]);
+  delete ready[url]; // 只用一次，之後都拿新的
+  return Promise.resolve(res);
+}
 let liffReady = false;
 let liffStart; // LIFF 在背後準備，畫面不用等它
 const canSend = () => liffReady || /Android|iPhone|iPad/.test(navigator.userAgent); // 電腦版沒辦法把文字傳回聊天室
@@ -1209,7 +1216,7 @@ function showKeys() {
 
 // 最新兩期的中獎號碼，左邊是上一期、右邊是最新一期，末三碼用黃色標出來
 async function showPeriods() {
-  const [res, rules] = await Promise.all([fetch('/invoices'), import('/invoice.js')]);
+  const [res, rules] = await Promise.all([load('/invoices'), import('/invoice.js')]);
   if (!res.ok) throw new Error(await res.text());
   checkNumber = rules.checkNumber;
   periods = await res.json();
@@ -1304,7 +1311,7 @@ function showChart() {
 
 async function showMovies() {
   $('status').textContent = '排行載入中…';
-  const res = await fetch('/movies');
+  const res = await load('/movies');
   if (!res.ok) throw new Error('🚧 目前無法取得排行，請稍後再試一次。');
   charts = await res.json();
   $('movie').hidden = false;
@@ -1415,7 +1422,7 @@ function drawHistory(days, intraday) {
 // 抓不到曲線圖時就不顯示，其他資料照常
 async function loadChart(url) {
   try {
-    const res = await fetch(url);
+    const res = await load(url);
     return res.ok ? await res.json() : null;
   } catch {
     return null;
@@ -1534,7 +1541,7 @@ async function showStock() {
   try { recent = JSON.parse(localStorage.getItem(RECENT_KEY)) ?? []; } catch {}
   showRecent();
   $('status').textContent = '大盤載入中…';
-  const res = await fetch('/stock');
+  const res = await load('/stock');
   if (!res.ok) throw new Error(await res.text());
   showMarket(await res.json());
   if ($('stockInput').value.trim()) return; // 載入時已經開始查個股了

@@ -5,6 +5,7 @@ import { parseFeed } from './news.js';
 
 const DAILY_URL = 'https://openapi.twse.com.tw/v1/exchangeReport/FMTQIK';
 const NEWS_URL = 'https://feeds.feedburner.com/rsscna/finance';
+const BACKUP_MS = 1_500; // 證交所超過這麼久沒回應，就同時問備援
 const SHOW_DAYS = 5; // 卡片顯示最近幾個交易日
 const MINUTE = 60 * 1000;
 
@@ -63,13 +64,33 @@ export async function getStock() {
   return Date.now() < saved.expires ? saved.stock : updateStock();
 }
 
-async function updateStock() {
-  const failed = (err) => console.error('台股資料失敗：', err.message);
-  const [days = []] = await Promise.all([
-    download(DAILY_URL).then((res) => res.json()).then(parseStock).catch((err) => {
+const failed = (err) => console.error('台股資料失敗：', err.message);
+
+// 證交所失敗或太慢時改用備援，誰先成功就用誰
+function getDays() {
+  const main = download(DAILY_URL).then((res) => res.json()).then(parseStock);
+  const backup = new Promise((resolve, reject) => {
+    const start = () => getBackupDays().then(resolve, reject);
+    const timer = setTimeout(start, BACKUP_MS);
+    main.then(() => clearTimeout(timer), (err) => {
+      clearTimeout(timer);
       failed(err);
-      return getBackupDays();
-    }).catch(failed),
+      start();
+    });
+  });
+  return Promise.any([main, backup]);
+}
+
+let updating = null; // 同時有很多人問也只抓一次
+
+function updateStock() {
+  updating ??= loadStock().finally(() => { updating = null; });
+  return updating;
+}
+
+async function loadStock() {
+  const [days = []] = await Promise.all([
+    getDays().catch(failed),
     updateReports().catch(failed),
   ]);
   const today = taiwanDate(Date.now());

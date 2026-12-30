@@ -6,7 +6,9 @@ const API_URL = 'https://opendata.cwa.gov.tw/api/v1/rest/datastore';
 const DATASET_HOURLY = 'F-D0047-089'; // 全臺各縣市未來 3 天逐時天氣預報
 const DATASET_WEEK = 'F-D0047-091'; // 全臺各縣市未來 1 週天氣預報
 const CACHE_MS = 10 * 60 * 1000; // 同一縣市 10 分鐘內不重複呼叫 API
+const OLD_MS = 60 * 60 * 1000; // 一小時內的先拿來用，同時在背景更新（氣象署約 6 小時才更新一次預報）
 const cache = new Map();
+const loading = new Map(); // 正在抓的，同時有很多人問也只抓一次
 
 export const CITIES = [
   '基隆市', '臺北市', '新北市', '桃園市', '新竹市', '新竹縣',
@@ -207,11 +209,7 @@ export function hoursOfDay(hourly, date) {
   return { temps, rains: hourly.rains.filter(({ start, end }) => end > begin && start < finish) };
 }
 
-async function fetchForecast(dataset, query, parse) {
-  const key = `${dataset} ${Object.values(query)[0]}`;
-  const cached = cache.get(key);
-  if (cached && Date.now() - cached.time < CACHE_MS) return cached.forecast;
-
+async function downloadForecast(key, dataset, query, parse) {
   const params = new URLSearchParams({ Authorization: process.env.CWA_API_KEY, ...query });
   const res = await fetch(`${API_URL}/${dataset}?${params}`, { signal: AbortSignal.timeout(10_000) });
   if (res.status === 401) throw new Error('氣象署授權碼錯誤，請檢查 .env 的 CWA_API_KEY');
@@ -220,6 +218,17 @@ async function fetchForecast(dataset, query, parse) {
   const forecast = parse(await res.json());
   cache.set(key, { time: Date.now(), forecast });
   return forecast;
+}
+
+async function fetchForecast(dataset, query, parse) {
+  const key = `${dataset} ${Object.values(query)[0]}`;
+  const cached = cache.get(key);
+  const age = cached ? Date.now() - cached.time : Infinity;
+  if (age < CACHE_MS) return cached.forecast;
+  if (!loading.has(key)) loading.set(key, downloadForecast(key, dataset, query, parse).finally(() => loading.delete(key)));
+  if (age > OLD_MS) return loading.get(key);
+  loading.get(key).catch((err) => console.error('天氣更新失敗，先用剛才的：', err.message));
+  return cached.forecast;
 }
 
 const townDataset = (city, offset) => `F-D0047-${String(TOWN_DATA[city].id + offset).padStart(3, '0')}`;

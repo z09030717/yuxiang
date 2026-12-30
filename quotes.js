@@ -9,6 +9,7 @@ const TWSE = 'https://openapi.twse.com.tw/v1/exchangeReport';
 const TPEX = 'https://www.tpex.org.tw/openapi/v1';
 // 專案裡存的一份收盤，證交所或櫃買中心連不上時用；更新：npm run stocks
 export const STOCKS_FILE = join(import.meta.dirname, 'stocks.json');
+const FIRST_WAIT_MS = 1_500;
 const MAX_AGE_DAYS = 7; // 存的收盤超過幾天就只用名稱，不顯示舊價格
 const MINUTE = 60 * 1000;
 
@@ -114,7 +115,11 @@ export async function getQuotes() {
       saved = { ...saved, expires: Date.now() + 5 * MINUTE, request: null };
     });
   }
-  if (saved.quotes.length === 0) await saved.request;
+  if (saved.quotes.length === 0) {
+    // 剛啟動時最多等一下下，還沒好就先用專案裡存的那一份
+    await Promise.race([saved.request, new Promise((resolve) => { setTimeout(resolve, FIRST_WAIT_MS).unref(); })]);
+    if (saved.quotes.length === 0) saved.quotes = fillMissing([], []);
+  }
   return saved.quotes;
 }
 

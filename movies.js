@@ -92,7 +92,7 @@ async function updateNetflix() {
 
 // 伺服器啟動時檢查一次，之後每 6 小時檢查一次有沒有新的一週
 export function keepNetflixFresh() {
-  updateNetflix().then(getMovies); // 先查好中文片名和分類，第一個人打開時就不用等
+  updateNetflix();
   setInterval(updateNetflix, 6 * HOUR).unref();
 }
 
