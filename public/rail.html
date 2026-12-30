@@ -47,9 +47,20 @@
   #dates b { display: block; font-size: 17px; color: #FFF; }
   #dates button[aria-pressed="true"] { background: var(--accent); }
   #dates button[aria-pressed="true"], #dates button[aria-pressed="true"] b { color: #14171D; }
-  .time { display: flex; align-items: center; gap: 12px; padding-top: 4px; padding-bottom: 4px; font-size: 15px; color: #C9CED8; }
-  .time span { flex: none; }
-  #rail .time select { font-size: 17px; font-weight: 700; text-align: right; text-align-last: right; }
+  /* 時間：點一下展開，小時和分鐘上下滑動 */
+  #time { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 52px; padding: 0; background: none; color: #C9CED8; font-size: 15px; font-weight: 400; }
+  #time b { font-size: 17px; color: #FFF; }
+  #time b::after { content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23A9B1BE' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"); display: inline-block; margin-left: 8px; } #time[aria-expanded="true"] b::after { transform: rotate(180deg); }
+  #clock { position: relative; display: grid; grid-template-columns: auto 1fr 12px 1fr; align-items: center; gap: 8px; padding-bottom: 12px; }
+  #clock::before { content: ""; grid-area: 1 / 2 / 2 / 5; align-self: center; height: 38px; border-radius: 10px; background: rgb(255 255 255 / .16); }
+  #anyTime { grid-area: 1 / 1; padding: 8px 16px; font-size: 15px; background: rgb(255 255 255 / .16); color: #FFF; }
+  #anyTime[aria-pressed="true"] { background: var(--accent); color: #14171D; }
+  #clock span { grid-area: 1 / 3; text-align: center; font-size: 20px; font-weight: 700; }
+  .wheel { position: relative; height: 114px; padding: 38px 0; overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; scrollbar-width: none; text-align: center;
+    -webkit-mask-image: linear-gradient(transparent, #000 38%, #000 62%, transparent); mask-image: linear-gradient(transparent, #000 38%, #000 62%, transparent); }
+  .wheel::-webkit-scrollbar { display: none; }
+  #hours { grid-area: 1 / 2; } #minutes { grid-area: 1 / 4; }
+  .wheel div { height: 38px; line-height: 38px; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; scroll-snap-align: center; cursor: pointer; user-select: none; -webkit-user-select: none; }
   @media (max-width: 359px) {
     .box { padding: 0 12px; } .stop { gap: 8px; margin-right: 44px; }
     #swap { right: 10px; width: 40px; height: 40px; margin-top: -20px; }
@@ -245,7 +256,15 @@
       <button type="button" id="swap" aria-label="起訖對調"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg></button>
     </div>
     <div id="dates" role="group" aria-label="日期"></div>
-    <label class="box time"><span>幾點以後</span><select id="time"></select></label>
+    <div class="box">
+      <button type="button" id="time" aria-expanded="false" aria-controls="clock"><span>幾點以後</span><b></b></button>
+      <div id="clock" hidden>
+        <button type="button" id="anyTime"></button>
+        <div class="wheel" id="hours" tabindex="0" role="group" aria-label="小時，上下滑動"></div>
+        <span>:</span>
+        <div class="wheel" id="minutes" tabindex="0" role="group" aria-label="分鐘，上下滑動"></div>
+      </div>
+    </div>
     <div class="go">
       <button type="button" id="book">訂票</button>
       <button type="button" id="search">查詢班次</button>
@@ -387,18 +406,72 @@ function fillWhen() {
     button.onclick = () => {
       day = i ? text : '';
       for (const other of $('dates').children) other.setAttribute('aria-pressed', other === button);
-      fillTimes();
+      setTime($('time').value);
+      if (!$('time').value) turnWheels();
     };
     return button;
   }));
-  fillTimes();
+  fillWheels();
+  setTime('');
 }
 
-function fillTimes() {
-  const old = $('time').value;
-  const hours = Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, '0')}:00`);
-  fill($('time'), [day ? ['整天', ''] : ['現在', ''], ...hours.map((hour) => [`${hour} 後`, hour])]);
-  $('time').value = old;
+// ===== 時間滾輪 =====
+const WHEEL_ROW = 38; // 滾輪一格的高度，和上面的樣式相同
+const MINUTE_STEP = 5; // 分鐘一格是幾分
+let wheelTime = ''; // 滾輪目前停在的時間
+
+// 選定時間，空白代表「現在」（今天）或「整天」（其他天）
+function setTime(value) {
+  const any = day ? '整天' : '現在';
+  $('time').value = value;
+  $('time').querySelector('b').textContent = value ? `${value} 後` : any;
+  $('anyTime').textContent = any;
+  $('anyTime').setAttribute('aria-pressed', !value);
+}
+
+// 把滾輪轉到選好的時間；還沒選時，今天停在現在、其他天停在早上 8 點
+function turnWheels() {
+  const now = taiwanTime(Date.now()).toISOString().slice(11, 16);
+  const [hour, minute] = ($('time').value || (day ? '08:00' : now)).split(':').map(Number);
+  const row = Math.floor(minute / MINUTE_STEP);
+  wheelTime = `${String(hour).padStart(2, '0')}:${String(row * MINUTE_STEP).padStart(2, '0')}`;
+  $('hours').scrollTop = hour * WHEEL_ROW;
+  $('minutes').scrollTop = row * WHEEL_ROW;
+}
+
+function readWheels() {
+  if ($('clock').hidden) return;
+  const read = (id) => {
+    const rows = $(id).children;
+    return rows[Math.min(Math.max(Math.round($(id).scrollTop / WHEEL_ROW), 0), rows.length - 1)].textContent;
+  };
+  const value = `${read('hours')}:${read('minutes')}`;
+  if (value === wheelTime) return; // 程式自己轉的，不算選了時間
+  wheelTime = value;
+  setTime(value);
+}
+
+function fillWheels() {
+  for (const [id, count, step] of [['hours', 24, 1], ['minutes', 60 / MINUTE_STEP, MINUTE_STEP]]) {
+    $(id).replaceChildren(...Array.from({ length: count }, (_, i) => {
+      const row = Object.assign(document.createElement('div'), { textContent: String(i * step).padStart(2, '0') });
+      row.onclick = () => { // 也可以直接點上下的數字；點中間的就是選目前這個時間
+        if (Math.round($(id).scrollTop / WHEEL_ROW) === i) setTime(wheelTime);
+        else $(id).scrollTo({ top: i * WHEEL_ROW, behavior: 'smooth' });
+      };
+      return row;
+    }));
+    $(id).onscroll = readWheels;
+  }
+}
+
+function toggleClock() {
+  const isOpen = $('clock').hidden;
+  $('clock').hidden = !isOpen;
+  $('time').setAttribute('aria-expanded', isOpen);
+  if (!isOpen) return;
+  turnWheels();
+  $('search').scrollIntoView({ block: 'nearest' }); // 展開後還是看得到查詢按鈕
 }
 
 // 組成和手動輸入一樣的文字，例如「台鐵 臺北到花蓮 12/30 08:00」
@@ -1193,7 +1266,7 @@ async function start() {
   $('rail').hidden = false;
   if (!before) return;
   [...$('dates').children].find((button) => before.day && button.querySelector('b').textContent === before.day)?.click();
-  $('time').value = before.time;
+  setTime(before.time);
   if (before.trip) showTrains(before.trip);
   scrollTo(0, before.scroll);
 }
@@ -1202,6 +1275,8 @@ for (const side of ['from', 'to']) $(side + 'City').onchange = () => fillStation
 for (const input of document.querySelectorAll('[name=type]')) input.onchange = () => options && apply(choice());
 $('swap').onclick = () => { if (options) { const { from, to } = choice(); apply({ from: to, to: from }); } };
 $('search').onclick = search;
+$('time').onclick = toggleClock;
+$('anyTime').onclick = () => { setTime(''); turnWheels(); };
 $('back').onclick = () => { togglePage(false); if (history.state === 'trains') history.back(); };
 addEventListener('popstate', () => { if (!$('rail').hidden) togglePage(false); });
 $('bookTrip').onclick = openBooking;
