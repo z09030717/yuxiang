@@ -11,7 +11,7 @@ import { getQuotes, searchQuotes } from './quotes.js';
 import { hasRailKey, STATIONS } from './rail.js';
 import { getStock, keepStockFresh } from './stock.js';
 import { LIFF_ID } from './texts.js';
-import { CITIES, getHourly, getWeekForecast, hoursOfDay, next24Hours } from './weather.js';
+import { CITIES, getHourly, getWeekForecast, hoursOfDay, isPlace, next24Hours, TOWNS } from './weather.js';
 
 const { LINE_CHANNEL_SECRET, LINE_CHANNEL_ACCESS_TOKEN, PORT = 3000 } = process.env;
 
@@ -44,9 +44,9 @@ async function drawChart(city, day) {
 }
 
 app.get('/chart/:file', async (req, res) => {
-  const city = CITIES.find((name) => req.params.file === `${name}.png`);
+  const city = req.params.file.replace(/\.png$/, ''); // 臺中市，或加上地區的「新北市三重區」
   const day = /^\d{4}-\d{2}-\d{2}$/.test(req.query.day) ? req.query.day : '';
-  if (!city) return res.sendStatus(404);
+  if (!isPlace(city)) return res.sendStatus(404);
   try {
     const now = Date.now();
     for (const [key, chart] of charts) if (now > chart.expires) charts.delete(key);
@@ -66,7 +66,7 @@ app.get('/chart/:file', async (req, res) => {
 // 上拉視窗的互動天氣：一週預報加逐時預報
 app.get('/weather/:city', async (req, res) => {
   const { city } = req.params;
-  if (!CITIES.includes(city)) return res.sendStatus(404);
+  if (!isPlace(city)) return res.sendStatus(404);
   try {
     const [week, hourly] = await Promise.all([getWeekForecast(city), getHourly(city).catch(() => null)]);
     res.json({ days: week.days.slice(0, 7), hourly });
@@ -135,7 +135,7 @@ let basicId; // 官方帳號的 ID（@ 開頭），用來回到聊天室
 app.get('/rail/options', async (req, res) => {
   try {
     basicId ??= (await client.getBotInfo()).basicId;
-    res.json({ liffId: LIFF_ID, basicId, cities: CITIES, stations: hasRailKey() ? STATIONS : null });
+    res.json({ liffId: LIFF_ID, basicId, cities: CITIES, towns: TOWNS, stations: hasRailKey() ? STATIONS : null });
   } catch (err) {
     console.error('上拉視窗失敗：', err.message);
     res.status(503).type('text').send('🚧 目前無法使用，請稍後再試一次。');

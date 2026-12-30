@@ -33,7 +33,7 @@ import {
   WEATHER_KEYWORDS,
   WEATHER_ONLY,
 } from './texts.js';
-import { findCity, findDate, getHourly, getWeekForecast, isWeatherQuestion } from './weather.js';
+import { findDate, findPlace, getHourly, getWeekForecast, isWeatherQuestion } from './weather.js';
 import {
   busyMessage,
   chatMessage,
@@ -73,7 +73,7 @@ async function weatherCard(city, text) {
 }
 
 async function replyInWeatherMode(text) {
-  const city = findCity(text);
+  const city = findPlace(text);
   if (city && isWeatherQuestion(text, city)) return weatherCard(city, text);
   if (needsCare(text)) return textMessage(CARE);
   if (isCommand(text, HELP_KEYWORDS)) return helpMessage();
@@ -187,7 +187,7 @@ export async function createReply(event) {
   const text = event.message.text.trim();
   if (event.source.type !== 'user') {
     // 在群組裡只有真的問天氣才回覆
-    const city = findCity(text);
+    const city = findPlace(text);
     return city && isWeatherQuestion(text, city) ? weatherCard(city, text) : null;
   }
 

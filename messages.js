@@ -76,7 +76,7 @@ function smallText(text, style) {
   return { type: 'text', text, size: 'xs', color: '#BDC1C6', ...style };
 }
 
-// 卡片最上面：圖示、氣溫、細項，右邊是縣市、日期、天氣
+// 卡片最上面：圖示、氣溫、細項，右邊是地點、日期、天氣
 function weatherHeader(city, day, { temp, weather, details }) {
   return {
     type: 'box',
@@ -101,7 +101,7 @@ function weatherHeader(city, day, { temp, weather, details }) {
         flex: 4,
         justifyContent: 'center',
         contents: [
-          smallText(city, { size: 'md', weight: 'bold', color: '#FFFFFF', align: 'end' }),
+          smallText(city, { size: city.length > 3 ? 'sm' : 'md', weight: 'bold', color: '#FFFFFF', align: 'end', wrap: true }),
           smallText(`${monthDay(day.date)} ${weekday(day.date)}`, { align: 'end' }),
           smallText(weather, { align: 'end', wrap: true }),
         ],

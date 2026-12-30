@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { findCity, findDate, hoursOfDay, isWeatherQuestion, next24Hours, parseHourly, parseWeek } from './weather.js';
+import { findCity, findDate, findPlace, hoursOfDay, isWeatherQuestion, next24Hours, parseHourly, parseWeek } from './weather.js';
 import { commentType, quoteMessage, videoMessage, weatherIcon } from './messages.js';
 import { chartSvg, toPng, weekSvg } from './chart.js';
 import { createReply } from './bot.js';
@@ -147,6 +147,28 @@ test('天氣卡片：一則訊息放一週，左右滑動換天', async () => {
     mock.timers.reset();
     delete process.env.RENDER_EXTERNAL_URL;
   }
+});
+
+test('找出鄉鎮市區，並用該縣市的資料查詢', async () => {
+  const cases = {
+    新北市三重區: '新北市三重區', 新北三重: '新北市三重區', 三重區: '新北市三重區', 三重天氣: '新北市三重區', 三重明天天氣: '新北市三重區',
+    台北中山區: '臺北市中山區', 基隆市中山區: '基隆市中山區', 中山區: '臺北市中山區', 台中北區: '臺中市北區', 台中市中區: '臺中市中區',
+    桃園: '桃園市', 桃園市桃園區: '桃園市桃園區', 台東縣台東市: '臺東縣臺東市', 新竹竹北: '新竹縣竹北市', 新竹東區: '新竹市東區', 嘉義太保: '嘉義縣太保市',
+    台中: '臺中市', 高雄天氣: '高雄市', 台北平均薪資: '臺北市', 三重: null, 成功: null, 你好: null,
+  };
+  for (const [text, place] of Object.entries(cases)) assert.equal(findPlace(text), place, text);
+  assert.equal(isWeatherQuestion('新北市三重區', '新北市三重區'), true);
+  assert.equal(isWeatherQuestion('台中市中區', '臺中市中區'), true);
+  assert.equal(isWeatherQuestion('三重區房價', '新北市三重區'), false);
+
+  const urls = [];
+  mock.method(globalThis, 'fetch', async (url) => {
+    urls.push(decodeURIComponent(url));
+    return Response.json(url.includes('F-D0047-071') ? fakeWeek : fakeHourly());
+  });
+  const reply = await createReply(say('新北三重'));
+  assert.match(reply.altText, /^新北市三重區/);
+  assert.ok(urls.some((url) => /F-D0047-071.*三重區/.test(url)) && urls.some((url) => /F-D0047-069.*三重區/.test(url)));
 });
 
 test('一週預報整理成一天一筆', () => {

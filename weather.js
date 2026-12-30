@@ -1,4 +1,6 @@
-// 負責：判斷縣市名稱、向中央氣象署開放資料平臺取得天氣預報
+// 負責：判斷縣市和鄉鎮市區名稱、向中央氣象署開放資料平臺取得天氣預報
+// 地點有兩種寫法：整個縣市「新北市」，或加上鄉鎮市區「新北市三重區」
+import TOWN_DATA from './towns.json' with { type: 'json' }; // id 是氣象署的資料編號，逐時預報用 id，一週預報用 id + 2
 
 const API_URL = 'https://opendata.cwa.gov.tw/api/v1/rest/datastore';
 const DATASET_HOURLY = 'F-D0047-089'; // 全臺各縣市未來 3 天逐時天氣預報
@@ -12,6 +14,17 @@ export const CITIES = [
   '嘉義縣', '臺南市', '高雄市', '屏東縣', '宜蘭縣', '花蓮縣',
   '臺東縣', '澎湖縣', '金門縣', '連江縣',
 ];
+
+// 每個縣市有哪些鄉鎮市區：{ 新北市: ['三重區', ...], ... }
+export const TOWNS = Object.fromEntries(CITIES.map((city) => [city, TOWN_DATA[city].towns]));
+
+// 「新北市三重區」→ ['新北市', '三重區']；整個縣市的話，後面是空字串
+const splitPlace = (place) => [place.slice(0, 3), place.slice(3)];
+
+export function isPlace(place) {
+  const [city, town] = splitPlace(place);
+  return CITIES.includes(city) && (!town || TOWNS[city].includes(town));
+}
 
 // 統一寫法，方便比對
 function normalize(text) {
@@ -29,10 +42,12 @@ const FILLER_WORDS =
   /今天|明天|後天|今晚|明晚|明早|早上|下午|晚上|現在|這兩天|怎麼樣|如何|查詢|請問|我要查|我要|查|\d{1,2}[/月]\d{1,2}日?|那|的|呢|嗎|啊|呀|喔|[?？!！。，,~～]/g;
 
 // 只有單純輸入縣市或提到天氣才算，「台北平均薪資」這種不算
-export function isWeatherQuestion(text, city) {
+export function isWeatherQuestion(text, place) {
   const input = normalize(text);
   if (WEATHER_WORDS.test(input)) return true;
-  const rest = input.replace(new RegExp(`${city.slice(0, 2)}[市縣]?`, 'g'), '');
+  const [city, town] = splitPlace(place);
+  let rest = input.replace(new RegExp(`${city.slice(0, 2)}[市縣]?`), '');
+  if (town) rest = rest.replace(town, '').replace(shortName(town), '');
   return rest.replace(new RegExp(WEEK_WORDS, 'g'), '').replace(FILLER_WORDS, '') === '';
 }
 
@@ -61,6 +76,35 @@ export function findCity(text) {
     CITIES.find((city) => input.includes(city.slice(0, 2))) ??
     null
   );
+}
+
+// 「三重區」→「三重」；「東區」這種去掉後只剩一個字，就不能省略
+const shortName = (town) => (town.length > 2 ? town.slice(0, -1) : town);
+
+// 從文字找出地點，例如「新北三重」→「新北市三重區」、「台中」→「臺中市」；找不到回傳 null
+export function findPlace(text) {
+  const input = normalize(text);
+  const city = findCity(text);
+  if (city) {
+    const prefix = city.slice(0, 2);
+    const rest = input.replace(new RegExp(`${prefix}[市縣]?`), '');
+    // 只寫「新竹」「嘉義」時，市和縣的地區都找
+    const cities = input.includes(city) ? [city] : [city, ...CITIES.filter((name) => name !== city && name.startsWith(prefix))];
+    for (const nameOf of [(town) => town, shortName]) {
+      for (const name of cities) {
+        const town = TOWNS[name].find((item) => rest.includes(nameOf(item)));
+        if (town) return name + town;
+      }
+    }
+    return city;
+  }
+  // 沒寫縣市：名稱要寫完整（三重區），或是「三重天氣」這種有提到天氣的
+  const words = input.replace(WEATHER_WORDS, '').replace(new RegExp(WEEK_WORDS, 'g'), '').replace(FILLER_WORDS, '');
+  const asked = WEATHER_WORDS.test(input);
+  const places = CITIES.flatMap((name) =>
+    TOWNS[name].filter((town) => town.length > 2 && (input.includes(town) || (asked && words === shortName(town)))).map((town) => name + town));
+  // 好幾個縣市都有同名的地區時（例如中山區），選臺北市；臺北市沒有就請對方寫清楚
+  return places.length === 1 ? places[0] : (places.find((place) => place.startsWith('臺北市')) ?? null);
 }
 
 // 把一週預報（每 12 小時一段）整理成一天一筆
@@ -178,10 +222,16 @@ async function fetchForecast(dataset, query, parse) {
   return forecast;
 }
 
-export function getWeekForecast(city) {
-  return fetchForecast(DATASET_WEEK, { LocationName: city }, parseWeek);
+const townDataset = (city, offset) => `F-D0047-${String(TOWN_DATA[city].id + offset).padStart(3, '0')}`;
+
+export function getWeekForecast(place) {
+  const [city, town] = splitPlace(place);
+  if (!town) return fetchForecast(DATASET_WEEK, { LocationName: city }, parseWeek);
+  // 氣象署只回傳「三重區」，補上縣市才分得出是哪裡
+  return fetchForecast(townDataset(city, 2), { LocationName: town }, (data) => ({ ...parseWeek(data), city: place }));
 }
 
-export function getHourly(city) {
-  return fetchForecast(DATASET_HOURLY, { LocationName: city }, parseHourly);
+export function getHourly(place) {
+  const [city, town] = splitPlace(place);
+  return fetchForecast(town ? townDataset(city, 0) : DATASET_HOURLY, { LocationName: town || city }, parseHourly);
 }
