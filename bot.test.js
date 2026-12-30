@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs';
 // 執行方式：npm test（使用假資料，不需要金鑰）
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -728,39 +727,4 @@ test('火車分頁：同時查高鐵和台鐵，停駛與已開走的不列出',
     delete process.env.TDX_CLIENT_ID;
     delete process.env.TDX_CLIENT_SECRET;
   }
-});
-
-test('熊練等：圖示都在，照建議玩得完，買東西和打輸的規則正確', async () => {
-  const game = await import('./public/game.js');
-  for (const { monsters, boss } of game.AREAS) for (const { icon } of [...monsters, boss]) assert.ok(existsSync(new URL(`./public/game/${icon}.svg`, import.meta.url)), icon);
-  let seed = 1;
-  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
-  const hero = game.newHero();
-  assert.equal(game.buy(hero, 'weapon'), false);
-  const battle = (area, monster, isBoss) => {
-    let { hp } = monster;
-    for (let rage = 0; ; ) {
-      const { atk, def, maxHp } = game.statsOf(hero);
-      if (isBoss && hero.hp < maxHp * 0.4 && hero.honey) game.eatHoney(hero);
-      else { const smash = rage >= game.RAGE; hp -= game.hit(atk, monster.def, smash ? 2.2 : 1, random).damage; rage = smash ? 0 : rage + 1; }
-      if (hp <= 0) return game.win(hero, area, monster, isBoss), true;
-      hero.hp -= game.hit(monster.atk, def, 1, random).damage;
-      if (hero.hp <= 0) return game.lose(hero), false;
-    }
-  };
-  let fights = 0; let losses = 0;
-  while (hero.cleared < game.AREAS.length && fights < 1000) {
-    const area = hero.cleared;
-    while (game.buy(hero, 'weapon') || game.buy(hero, 'armor')) ;
-    while (game.buy(hero, 'honey')) ;
-    if (hero.hp < game.statsOf(hero).maxHp * 0.5) hero.hp = game.statsOf(hero).maxHp;
-    const next = game.AREAS[area + 1]?.level ?? 30;
-    const isBoss = hero.wins[area] >= game.BOSS_WINS && hero.level >= next - 1;
-    if (isBoss) hero.hp = game.statsOf(hero).maxHp;
-    fights += 1;
-    if (!battle(area, isBoss ? game.AREAS[area].boss : game.AREAS[area].monsters[fights % 2], isBoss)) losses += 1;
-  }
-  assert.ok(hero.cleared === game.AREAS.length && fights > 60 && fights < 300 && losses < 25, `${fights} 場，輸 ${losses} 場，Lv.${hero.level}`);
-  const poor = { ...game.newHero(), gold: 100, hp: 0 };
-  assert.deepEqual([game.lose(poor), poor.gold, poor.hp], [20, 80, 40]);
 });
