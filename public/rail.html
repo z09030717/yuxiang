@@ -62,6 +62,8 @@
   #pick.map #stage { position: relative; flex: 1 0 240px; display: grid; grid-template-columns: 1fr 104px; grid-template-rows: minmax(0, 1fr); overflow: hidden; border-radius: 14px; background: linear-gradient(rgb(16 44 62 / .94), rgb(22 66 88 / .94)); }
   #map { display: block; position: absolute; inset: 0 104px 0 0; width: calc(100% - 104px); height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
   #mapHint { position: absolute; left: 10px; top: 8px; font-size: 13px; pointer-events: none; text-shadow: 0 1px 3px #000; }
+  /* 指北針：紅色那頭是北邊，點了扶正，再點變回 3D */
+  #compass { position: absolute; left: 8px; bottom: 8px; display: flex; align-items: center; gap: 6px; padding: 6px 11px 6px 9px; border-radius: 18px; background: rgb(12 18 26 / .82); color: #FFF; font-size: 13px; }
   #places { grid-column: 2; display: flex; flex-direction: column; min-height: 0; background: rgb(12 18 26 / .72); }
   #placeList { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #8D95A2 transparent; }
   #places button { display: block; width: 100%; min-height: 42px; padding: 6px 10px; border-radius: 0; border-top: 1px solid rgb(255 255 255 / .1); background: none; color: #FFF; font-size: 16px; font-weight: 400; text-align: left; }
@@ -342,6 +344,7 @@
     <div id="stage">
       <canvas id="map" aria-hidden="true"></canvas>
       <p id="mapHint" aria-live="polite"></p>
+      <button type="button" id="compass"><svg width="16" height="22" viewBox="0 0 16 22" aria-hidden="true"><path d="M8 0l6 11H2z" fill="#FF5A4F"/><path d="M8 22l6-11H2z" fill="#E8EAED"/></svg><span></span></button>
       <div id="places"><button type="button" id="allTaiwan">‹ 全台灣</button><div id="placeList"></div></div>
     </div>
     <button type="button" id="whenLine" aria-expanded="false"></button>
@@ -474,6 +477,14 @@ function shine(button) {
   const lean = height / 2; // 斜的程度，讓光完全從按鈕外面進來、出去
   line.style.width = `${size}px`;
   document.body.append(box);
+  // 點了以後版面可能會移動，光要跟著按鈕走；按鈕被收起來就不用刷了
+  (function follow() {
+    if (!box.isConnected || !button.isConnected) return;
+    const now = button.getBoundingClientRect();
+    if (!now.width) return box.remove();
+    Object.assign(box.style, { left: `${now.left}px`, top: `${now.top}px`, width: `${now.width}px`, height: `${now.height}px` });
+    requestAnimationFrame(follow);
+  })();
   line.animate([
     { transform: `translateX(${width + lean}px) skewX(35deg)` },
     { transform: `translateX(${-size - lean}px) skewX(35deg)` },
@@ -530,13 +541,20 @@ async function chooseView(wantsMap) {
   try {
     mapLoading ??= Promise.all([import('/map.js'), fetch('/taiwan.json').then((res) => (res.ok ? res.json() : Promise.reject(new Error(res.status))))]);
     const [{ createMap }, data] = await mapLoading;
-    map ??= createMap($('map'), data, { onCity: openCity, onStation: pickPlace });
+    map ??= createMap($('map'), data, { onCity: openCity, onStation: pickPlace, onAngle: showAngle });
+    $('compass').onclick = map.straighten;
     drawMap();
   } catch (err) {
     console.error('地圖無法使用：', err);
     mapLoading = null;
     $('mapHint').textContent = '地圖載入失敗，請用右邊選站';
   }
+}
+
+// 指北針跟著地圖轉，文字是按下去會變成的樣子
+function showAngle({ tilt, turn }, now) {
+  $('compass').firstChild.style.transform = `rotate(${now}deg)`;
+  $('compass').lastChild.textContent = tilt < 1 && Math.abs(turn) < 1 ? '3D' : '扶正';
 }
 
 const stationNow = (side) => options.stations[type()].find(({ city, text }) => city === $(side + 'City').value && text === $(side + 'Station').value);
