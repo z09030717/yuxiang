@@ -53,7 +53,10 @@ let saved = { expires: 0, stock: null };
 
 // days 是最近幾天的收盤；report 是今天還沒收盤時最新的一則消息 { title, content, time }，沒有就是 null
 export async function getStock() {
-  if (Date.now() < saved.expires) return saved.stock;
+  return Date.now() < saved.expires ? saved.stock : updateStock();
+}
+
+async function updateStock() {
   const failed = (err) => console.error('台股資料失敗：', err.message);
   const [days = []] = await Promise.all([
     download(DAILY_URL).then((res) => res.json()).then(parseStock).catch(failed),
@@ -65,13 +68,13 @@ export async function getStock() {
   if (lastClose && lastClose.date > (days[0]?.date ?? '')) days.unshift(lastClose);
   const report = days[0]?.date === today ? null : news[0] ?? null;
   if (days.length === 0) throw new Error('沒有取得大盤資料');
-  saved = { expires: Date.now() + 3 * MINUTE, stock: { days: days.slice(0, SHOW_DAYS), report } };
+  saved = { expires: Date.now() + 5 * MINUTE, stock: { days: days.slice(0, SHOW_DAYS), report } };
   return saved.stock;
 }
 
-// 每 30 分鐘抓一次，晚上才不會漏掉下午的收盤快訊
+// 每 3 分鐘先抓好，打開台股時就不用等，也不會漏掉下午的收盤快訊
 export function keepStockFresh() {
-  const update = () => getStock().catch((err) => console.error('台股更新失敗：', err.message));
+  const update = () => updateStock().catch((err) => console.error('台股更新失敗：', err.message));
   update();
-  setInterval(update, 30 * MINUTE).unref();
+  setInterval(update, 3 * MINUTE).unref();
 }

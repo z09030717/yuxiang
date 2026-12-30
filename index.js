@@ -1,4 +1,5 @@
 // 程式進入點：啟動伺服器並接收 LINE 的 Webhook
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import express from 'express';
 import { LineBotClient, middleware, SignatureValidationFailed, JSONParseError } from '@line/bot-sdk';
@@ -30,8 +31,32 @@ const client = LineBotClient.fromChannelAccessToken({
 });
 const app = express();
 
+// 上拉視窗 public/rail.html：縣市、車站這些資料直接寫進網頁一起送出，手機不用再多問一次
+const PAGE = join(import.meta.dirname, 'public', 'rail.html');
+let basicId; // 官方帳號的 ID（@ 開頭），用來回到聊天室
+
+async function loadBasicId() {
+  try {
+    basicId ??= (await client.getBotInfo()).basicId;
+  } catch (err) {
+    console.error('取得官方帳號 ID 失敗：', err.message);
+  }
+}
+
+app.get('/rail.html', async (req, res) => {
+  const [html] = await Promise.all([readFile(PAGE, 'utf8'), loadBasicId()]);
+  const options = { liffId: LIFF_ID, basicId, cities: CITIES, towns: TOWNS, booking: BOOKING, stations: hasRailKey() ? STATIONS : null };
+  const json = JSON.stringify(options).replaceAll('<', '\\u003c');
+  res.set('Cache-Control', 'no-cache').type('html').send(html.replace('/*OPTIONS*/ null', () => json));
+});
+
 // public 資料夾裡的檔案（影片、圖片）任何人都能用網址打開
-app.use(express.static(join(import.meta.dirname, 'public')));
+app.use(express.static(join(import.meta.dirname, 'public'), {
+  setHeaders(res, path) {
+    // 背景照片先用手機裡存的，超過一小時會在背後換成新的
+    if (/bg-[^/\\]+$/.test(path)) res.set('Cache-Control', 'public, max-age=3600, stale-while-revalidate=604800');
+  },
+}));
 
 app.get('/', (req, res) => res.send('LINE 天氣機器人運作中'));
 
@@ -142,18 +167,6 @@ app.get('/article', async (req, res) => {
 // 上拉視窗的電影排行：Netflix 台灣排行和電影院票房
 app.get('/movies', async (req, res) => res.json(await getMovies()));
 
-// 上拉視窗 public/rail.html（查天氣、選車站、輸入發票、電影排行）需要的資料
-let basicId; // 官方帳號的 ID（@ 開頭），用來回到聊天室
-app.get('/rail/options', async (req, res) => {
-  try {
-    basicId ??= (await client.getBotInfo()).basicId;
-    res.json({ liffId: LIFF_ID, basicId, cities: CITIES, towns: TOWNS, booking: BOOKING, stations: hasRailKey() ? STATIONS : null });
-  } catch (err) {
-    console.error('上拉視窗失敗：', err.message);
-    res.status(503).type('text').send('🚧 目前無法使用，請稍後再試一次。');
-  }
-});
-
 // 上拉視窗的車次：q 是「台鐵 臺北到花蓮 12/30 08:00」這種文字，從那個時間到當天最後一班都列出來
 app.get('/trains', async (req, res) => {
   try {
@@ -195,6 +208,7 @@ app.listen(PORT, (err) => {
     console.error('伺服器啟動失敗：', err.message);
     process.exit(1);
   }
+  loadBasicId(); // 先準備好，第一個人打開上拉視窗時就不用等
   keepNetflixFresh();
   keepStockFresh();
   getIntraday().catch((err) => console.error('大盤盤中資料失敗：', err.message));
