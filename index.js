@@ -88,6 +88,9 @@ app.get('/invoices', async (req, res) => {
   }
 });
 
+// 上拉視窗直接對獎，用的是同一份對獎規則（裡面沒有密碼，可以公開）
+app.get('/invoice.js', (req, res) => res.sendFile('invoice.js', { root: import.meta.dirname }));
+
 // 上拉視窗的台股：大盤，和用名稱或代號找個股
 app.get('/stock', async (req, res) => {
   try {

@@ -96,13 +96,21 @@
   #movies small { flex: none; text-align: right; font-size: 13px; color: #DADCE0; }
   .go { display: grid; grid-template-columns: 3fr 7fr; gap: 10px; }
   #book { padding: 12px 0; font-size: 18px; background: var(--box); color: #FFF; border: 2px solid rgb(255 255 255 / .4); }
-  #search, #check { padding: 14px; font-size: 18px; background: #FFCC00; color: #17181A; }
-  #search { background: var(--accent); color: #14171D; }
+  #search { padding: 14px; font-size: 18px; background: var(--accent); color: #14171D; }
   button:disabled { opacity: .5; }
   #number { width: 100%; height: 58px; font-size: 28px; letter-spacing: 6px; text-align: center; color: #FFF; background: #262A35; border: 2px solid #FFCC00; border-radius: 12px; }
   #number::placeholder { font-size: 16px; letter-spacing: 0; color: #C4C9D4; }
-  #list { display: flex; flex-wrap: wrap; gap: 8px; min-height: 38px; }
-  #list button { padding: 6px 12px; background: #262A35; color: #FFF; border: 1px solid #FFCC00; }
+  /* 對獎結果：最新輸入的在最上面，太多時在框裡捲動 */
+  #results { border-radius: 14px; background: rgb(10 14 26 / .78); overflow: hidden; }
+  #results header { display: flex; justify-content: space-between; align-items: center; padding: 6px 6px 6px 14px; font-size: 14px; }
+  #results header button { padding: 6px 10px; background: none; color: #DADCE0; font-size: 14px; font-weight: 400; }
+  #list { max-height: 232px; padding: 0; overflow-y: auto; list-style: none; }
+  #list li { display: flex; align-items: center; gap: 14px; padding: 9px 14px; border-top: 1px solid rgb(255 255 255 / .14); }
+  #list b { flex: none; font-size: 20px; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
+  #list div { flex: 1; min-width: 0; text-align: right; color: #C9CED8; }
+  #list strong { display: block; color: #FFF; }
+  #list small { display: block; font-size: 13px; line-height: 1.4; }
+  #list .win { background: #FFCC00; } #list .win * { color: #17181A; }
   #entry { display: grid; gap: 10px; }
   #prizes { padding: 6px 14px 12px; border-radius: 14px; background: rgb(10 14 26 / .78); }
   #prizes table { width: 100%; border-collapse: collapse; }
@@ -210,8 +218,10 @@
   </div>
   <div id="entry">
   <input id="number" inputmode="numeric" autocomplete="off" aria-label="發票號碼">
-  <div id="list" aria-label="已輸入的號碼，點一下可以刪除"></div>
-  <button type="button" id="check">對獎</button>
+  <div id="results" hidden>
+    <header><span id="count"></span><button type="button" id="clear">清除</button></header>
+    <ul id="list" aria-live="polite"></ul>
+  </div>
   <div id="periods" aria-label="最新兩期中獎號碼"></div>
   </div>
   <div id="prizes" hidden>
@@ -260,7 +270,6 @@
 <script>
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = 'rail-choice';
-const MAX_NUMBERS = 30; // 一次最多對幾張，和 bot.js 相同
 let options; // 伺服器給的 { liffId, basicId, stations: { tra: [{ city, name, text }], thsr: [...] } }
 let liffReady = false;
 
@@ -531,51 +540,80 @@ async function askWeather() {
   await send(`${placeNow()}${day}天氣`, $('askWeather'));
 }
 
-// ===== 發票對獎 =====
-let numbers = [];
+// ===== 發票對獎：打滿號碼就直接在這裡對，不會送出訊息 =====
+let numbers = []; // 輸入過的號碼，最新的在前
+let periods; // 最新兩期的中獎號碼
+let checkNumber; // 對獎的規則，和聊天室共用 invoice.js
 const digits = () => Number(document.querySelector('[name=digits]:checked').value);
+const prizeMoney = (amount) => (amount >= 1e4 ? `${(amount / 1e4).toLocaleString()} 萬元` : `${amount.toLocaleString()} 元`);
+
+// 對一個號碼，只對還能領獎的期別；回傳 [{ prize, amount, maybe, period }]
+const winsOf = (number) => periods.filter(({ open }) => open).flatMap((period) => {
+  const win = checkNumber(number, period);
+  return win ? [{ ...win, period }] : [];
+});
 
 function showNumbers() {
-  $('list').replaceChildren(...numbers.map((number, i) => {
-    const button = Object.assign(document.createElement('button'), { type: 'button', textContent: `${number} ✕` });
-    button.onclick = () => { numbers.splice(i, 1); showNumbers(); };
-    return button;
+  $('number').placeholder = digits() === 3 ? '打滿 3 碼就直接對獎，可連續輸入' : '打滿 8 碼就直接對獎，不用打英文';
+  $('results').hidden = numbers.length === 0;
+  let won = 0;
+  $('list').replaceChildren(...numbers.map((number) => {
+    const item = document.createElement('li');
+    const add = (parent, tag, text = '') => parent.appendChild(Object.assign(document.createElement(tag), { textContent: text }));
+    add(item, 'b', number);
+    const result = add(item, 'div');
+    if (!periods) {
+      result.textContent = '等待中獎號碼…';
+      return item;
+    }
+    const wins = winsOf(number);
+    if (!wins.length) result.textContent = '沒中';
+    if (wins.some(({ prize }) => prize)) {
+      won += 1;
+      item.className = 'win';
+    }
+    for (const { prize, amount, maybe, period } of wins) {
+      const month = period.name.replace(/^\d+年/, ''); // 115年9～10月 → 9～10月
+      if (prize) {
+        add(result, 'strong', `🎉 ${prize} ${prizeMoney(amount)}`);
+        add(result, 'small', maybe ? `${month}，再用 8 碼看有沒有更大獎` : month);
+      } else { // 只有末三碼和特別獎或特獎相同，還不算中獎
+        add(result, 'strong', `👀 和${period.special.endsWith(number) ? '特別獎' : '特獎'}末三碼相同`);
+        add(result, 'small', `${month}，8 碼全中才有獎`);
+      }
+    }
+    return item;
   }));
-  $('check').textContent = numbers.length ? `對獎（${numbers.length} 張）` : '對獎';
-  $('number').placeholder = digits() === 3 ? '打滿 3 碼會自動加入，可連續輸入' : '打滿 8 碼會自動加入，不用打英文';
+  $('count').textContent = periods ? `對了 ${numbers.length} 張，${won ? `中 ${won} 張` : '還沒中獎'}` : `輸入了 ${numbers.length} 張`;
 }
 
-// 打滿 3 碼（或 8 碼）就自動加到清單，不用按確定；一次貼上很多號碼也可以
+// 打滿 3 碼（或 8 碼）就自動對獎，不用按確定；一次貼上很多號碼也可以
 function readNumber() {
   const size = digits();
   let typed = $('number').value.normalize('NFKC').replace(/\D/g, '');
-  $('status').textContent = '';
+  if (periods) $('status').textContent = ''; // 中獎號碼載入失敗時，留著錯誤訊息
+  let added = false;
   while (typed.length >= size) {
     const number = typed.slice(0, size);
     typed = typed.slice(size);
-    if (numbers.includes(number)) $('status').textContent = `${number} 已經輸入過了`;
-    else if (numbers.length >= MAX_NUMBERS) $('status').textContent = `一次最多 ${MAX_NUMBERS} 張，請先對獎。`;
-    else numbers.push(number);
+    if (numbers.includes(number)) $('status').textContent = `${number} 已經對過了`;
+    numbers = [number, ...numbers.filter((other) => other !== number)]; // 對過的移到最上面，馬上看得到結果
+    added = true;
   }
   $('number').value = typed;
+  if (!added) return;
   showNumbers();
-}
-
-async function checkInvoices() {
-  const left = $('number').value.length;
-  if (left || !numbers.length) {
-    $('status').textContent = left ? `最後一張還差 ${digits() - left} 碼` : '請先輸入發票號碼。';
-    $('number').focus();
-    return;
-  }
-  await send(numbers.join(' '), $('check'));
+  $('list').scrollTop = 0;
 }
 
 // 最新兩期的中獎號碼，左邊是上一期、右邊是最新一期，末三碼用黃色標出來
 async function showPeriods() {
-  const res = await fetch('/invoices');
+  const [res, rules] = await Promise.all([fetch('/invoices'), import('/invoice.js')]);
   if (!res.ok) throw new Error(await res.text());
-  $('periods').replaceChildren(...(await res.json()).reverse().map(({ name, deadline, open, special, grand, first }) => {
+  checkNumber = rules.checkNumber;
+  periods = await res.json();
+  showNumbers(); // 載入前就輸入的號碼，現在補上結果
+  $('periods').replaceChildren(...periods.toReversed().map(({ name, deadline, open, special, grand, first }) => {
     const box = document.createElement('section');
     const add = (tag, text) => box.appendChild(Object.assign(document.createElement(tag), { textContent: text }));
     add('h2', name);
@@ -991,7 +1029,7 @@ for (const input of document.querySelectorAll('[name=chart]')) input.onchange = 
 $('stockInput').oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(searchStock, 250); }; // 停下來 0.25 秒才查
 $('stockInput').onkeydown = ({ key, isComposing }) => { if (key === 'Enter' && !isComposing) { $('stockInput').blur(); searchStock(true); } };
 $('number').oninput = readNumber;
-$('check').onclick = checkInvoices;
+$('clear').onclick = () => { numbers = []; $('status').textContent = ''; showNumbers(); $('number').focus(); };
 for (const input of document.querySelectorAll('[name=digits]')) input.onchange = () => {
   const isPrizes = input.value === 'prizes'; // 第三個分頁只看說明，不用輸入
   $('entry').hidden = isPrizes;
