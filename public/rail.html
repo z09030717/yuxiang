@@ -1056,6 +1056,7 @@ async function start() {
   if (wanted === 'stock') return showStock();
   if (wanted === 'weather') {
     $('weather').hidden = false;
+    $('askWeather').hidden = !liffReady && !/Android|iPhone|iPad/.test(navigator.userAgent); // 電腦版沒辦法把文字傳回聊天室
     await showWeather(query.get('city'));
     return;
   }

@@ -343,6 +343,31 @@ test('點分頁會切換功能，但不回覆訊息', async () => {
   assert.equal((await createReply(sayAs('T', '台北平均薪資'))).text, WEATHER_ONLY);
 });
 
+test('電腦版選單：輸入「選單」給按鈕卡片，點了會切換功能', async () => {
+  process.env.RENDER_EXTERNAL_URL = 'https://example.com';
+  try {
+    const card = await createReply(sayAs('P', ' 選單 '));
+    const actions = card.contents.body.contents.slice(1).flatMap(({ contents }) => contents).map(({ action }) => action);
+    assert.equal(actions.length, 8);
+    const tap = (label) => createReply({
+      type: 'postback', source: { type: 'user', userId: 'P' }, postback: { data: actions.find((action) => action.label.includes(label)).data },
+    });
+    // 視窗在手機用 LIFF、在電腦用瀏覽器打開
+    const invoice = actions.find(({ label }) => label.includes('發票'));
+    assert.match(invoice.uri, /liff\.line\.me.*type=invoice$/);
+    assert.equal(invoice.altUri.desktop, 'https://example.com/rail.html?type=invoice');
+    assert.match((await tap('高鐵')).text, /高鐵 臺北到左營/);
+    assert.equal((await createReply(sayAs('P', '說明'))).text, RAIL_HELP);
+    await tap('AI');
+    assert.equal((await createReply(sayAs('P', '說明'))).text, AI_HELP);
+    assert.match((await tap('天氣')).text, /臺中/);
+    assert.equal((await createReply(sayAs('P', '台北平均薪資'))).text, WEATHER_ONLY);
+    assert.equal(await createReply(say('選單', 'group')), null); // 群組不回覆
+  } finally {
+    delete process.env.RENDER_EXTERNAL_URL;
+  }
+});
+
 test('Netflix 排行：台灣最新一週，再用前幾週補滿，檔案被切成小段也能讀', async () => {
   const row = (iso, week, category, rank, title, season = 'N/A', weeks = 1) => [iso, iso, week, category, rank, title, season, weeks].join('\t');
   const text = [

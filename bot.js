@@ -22,6 +22,8 @@ import {
   INVOICE_NUMBERS_KEYWORDS,
   INVOICE_PRIZE_KEYWORDS,
   INVOICE_PRIZES,
+  MENU_CARD,
+  MENU_KEYWORDS,
   NEWS_DONE,
   NEWS_KEYWORDS,
   RAIL_ERROR,
@@ -41,6 +43,8 @@ import {
   helpMessage,
   invoiceNumbersMessage,
   invoiceResultMessage,
+  MENU_TAP,
+  menuMessage,
   NEWS_MORE,
   newsMessage,
   quoteMessage,
@@ -171,12 +175,25 @@ async function replyInAiMode(userId, text) {
   return needsCare(text) ? textMessage(CARE) : busyMessage();
 }
 
+// 點了「選單」卡片上的按鈕
+async function replyMenuTap(userId, data) {
+  const item = MENU_CARD[Number(data.slice(MENU_TAP.length))];
+  if (!item) return menuMessage(); // 舊卡片上已經沒有的按鈕，給新的
+  if (item.news) {
+    await setMode(userId, AI); // 看完新聞可以接著問「第 2 則詳細說明」
+    return (await replyNews(userId)) ?? busyMessage();
+  }
+  await setMode(userId, item.mode);
+  return textMessage(item.reply);
+}
+
 // 回傳要回覆的訊息；不需要回覆時回傳 null
 export async function createReply(event) {
   if (event.type === 'follow' || event.type === 'join') return helpMessage();
   if (event.type === 'postback') {
     // 新聞卡片下面的「換一批」
     if (event.postback.data === NEWS_MORE) return (await replyNews(event.source.userId)) ?? busyMessage();
+    if (event.postback.data.startsWith(MENU_TAP)) return replyMenuTap(event.source.userId, event.postback.data);
     // 點了選單上方的分頁：LINE 已經換好選單，這裡只要跟著切換功能，不回覆訊息
     const mode = modeOfAlias(event.postback.params?.newRichMenuAliasId);
     if (mode && event.source.type === 'user') await setMode(event.source.userId, mode);
@@ -192,6 +209,7 @@ export async function createReply(event) {
   }
 
   const { userId } = event.source;
+  if (isCommand(text, MENU_KEYWORDS)) return menuMessage();
   if (isCommand(text, WEATHER_KEYWORDS)) {
     await setMode(userId, WEATHER);
     return helpMessage();

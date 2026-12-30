@@ -1,7 +1,7 @@
 // 負責：產生要回覆給 LINE 使用者的訊息（台詞請到 texts.js 修改）
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { AI_BUSY, CHATS, COMMENTS, ERROR, HELP, LIFF_ID } from './texts.js';
+import { AI_BUSY, CHATS, COMMENTS, ERROR, HELP, LIFF_ID, MENU_CARD } from './texts.js';
 import { hoursOfDay, next24Hours } from './weather.js';
 
 // 從清單中隨機挑一句
@@ -177,7 +177,7 @@ export function weatherMessage({ city, days: allDays }, hourly, start) {
       type: 'bubble',
       size: 'giga', // LINE 最寬的卡片
       // 點卡片會滑出互動版，可以在曲線上拖曳看每小時的天氣
-      ...(LIFF_ID && { action: { type: 'uri', label: '互動天氣', uri: `https://liff.line.me/${LIFF_ID}?type=weather&city=${encodeURIComponent(city)}` } }),
+      ...(LIFF_ID && { action: { type: 'uri', label: '互動天氣', ...popup(`type=weather&city=${encodeURIComponent(city)}`) } }),
       header: weatherHeader(city, day, { ...info, details: info.details.filter(Boolean) }),
       ...(baseUrl && {
         hero: {
@@ -254,8 +254,50 @@ function trainRow(texts, style = {}, cellStyles = []) {
 }
 
 // 官方訂票網頁：身分證和付款都在官網填，不會經過機器人；官網不能用網址帶入站名和日期
-// 外部網頁改在上拉視窗打開：query 交給 public/rail.html 轉過去；沒有設定 LIFF 時直接開 url
-const popup = (query, url) => (LIFF_ID ? `https://liff.line.me/${LIFF_ID}?${query}` : url);
+// 手機在上拉視窗打開：query 交給 public/rail.html，外部網頁會再轉過去；沒有設定 LIFF 時直接開 url
+// 電腦版 LINE 沒有上拉視窗，直接用瀏覽器打開 url；沒有給 url 就是打開 public/rail.html
+function popup(query, url) {
+  const baseUrl = process.env.RENDER_EXTERNAL_URL;
+  const desktop = url ?? (baseUrl && `${baseUrl}/rail.html?${query}`);
+  return {
+    uri: LIFF_ID ? `https://liff.line.me/${LIFF_ID}?${query}` : desktop,
+    ...(desktop && { altUri: { desktop } }),
+  };
+}
+
+// 電腦版的選單卡片：按鈕編號會放在 postback，由 bot.js 處理，不會在聊天室送出文字
+export const MENU_TAP = 'menu-card-';
+
+export function menuMessage() {
+  const buttons = MENU_CARD.map(({ label, page }, i) => ({
+    type: 'button',
+    style: 'primary',
+    color: '#3C4043',
+    height: 'sm',
+    action: page ? { type: 'uri', label, ...popup(page) } : { type: 'postback', label, data: `${MENU_TAP}${i}` },
+  }));
+  const rows = Array.from({ length: Math.ceil(buttons.length / 2) }, (_, i) => ({
+    type: 'box',
+    layout: 'horizontal',
+    spacing: 'sm',
+    contents: buttons.slice(i * 2, i * 2 + 2),
+  }));
+  return {
+    type: 'flex',
+    altText: '選單',
+    contents: {
+      type: 'bubble',
+      body: {
+        type: 'box',
+        layout: 'vertical',
+        backgroundColor: DARK,
+        paddingAll: '14px',
+        spacing: 'sm',
+        contents: [{ type: 'text', text: '選單', size: 'lg', weight: 'bold', color: '#FFFFFF' }, ...rows],
+      },
+    },
+  };
+}
 
 export const BOOKING = {
   tra: 'https://www.railway.gov.tw/tra-tip-web/tip/tip001/tip121/query',
@@ -367,7 +409,7 @@ function railBubble({ system, name, from, to, trains, hasMore, freeSeat, live, n
           spacing: 'sm',
           contents: [
             ...(hasMore ? [{ type: 'button', style: 'secondary', height: 'sm', action: later }] : []),
-            { type: 'button', style: 'primary', color, height: 'sm', action: { type: 'uri', label: '🎫 訂票', uri: popup(`type=${system}&book=1`, BOOKING[system]) } },
+            { type: 'button', style: 'primary', color, height: 'sm', action: { type: 'uri', label: '🎫 訂票', ...popup(`type=${system}&book=1`, BOOKING[system]) } },
           ],
         }] : []),
         note,
@@ -516,7 +558,7 @@ export function quoteMessage(quote) {
             height: 'sm',
             margin: 'md',
             // 卡片是最近一個交易日的收盤，當下的價格要到 Yahoo 股市看；上市代號加 .TW，上櫃加 .TWO
-            action: { type: 'uri', label: '📈 看即時股價', uri: popup(`type=stock&quote=${symbol}`, `https://tw.stock.yahoo.com/quote/${symbol}`) },
+            action: { type: 'uri', label: '📈 看即時股價', ...popup(`type=stock&quote=${symbol}`, `https://tw.stock.yahoo.com/quote/${symbol}`) },
           },
           smallText(`${market}｜來源：${market === '上市' ? '證交所' : '櫃買中心'}、FinMind`, { align: 'center', margin: 'md' }),
         ],
@@ -532,7 +574,7 @@ export const NEWS_MORE = 'news-more';
 // 中央社的網址是 https://www.cna.com.tw/news/分類/編號.aspx，只把「分類/編號」帶進上拉視窗
 const newsLink = (url) => {
   const path = url.match(/^https:\/\/www\.cna\.com\.tw\/news\/(\w+\/\w+)\.aspx$/)?.[1];
-  return path ? popup(`type=news&path=${path}`, url) : url;
+  return path ? popup(`type=news&path=${path}`, url) : { uri: url };
 };
 
 export function newsMessage({ news, time }) {
@@ -543,7 +585,7 @@ export function newsMessage({ news, time }) {
     spacing: 'md',
     paddingTop: '10px',
     paddingBottom: '10px',
-    action: { type: 'uri', label: '看新聞', uri: newsLink(url) },
+    action: { type: 'uri', label: '看新聞', ...newsLink(url) },
     contents: [
       { type: 'text', text: `${no}`, size: 'lg', weight: 'bold', color: '#FFCC00', flex: 0 },
       {
