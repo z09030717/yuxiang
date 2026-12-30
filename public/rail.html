@@ -136,6 +136,17 @@
   #trains.open #trainFoot { position: sticky; bottom: 0; margin: 0 -16px -10px; padding: 0 16px 10px; background: #141820; }
   #trains.open #more { margin: 0; padding-top: 8px; }
   .go:has(#sendTrip[hidden]) { grid-template-columns: 1fr; }
+  /* 天氣的背景地圖：地圖圖片反轉成深色，選到的地區塗上顏色；載入失敗時就是原本的照片 */
+  #ground { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: #10151C; opacity: 0; transition: opacity .4s; pointer-events: none; }
+  body.weather #ground.on { opacity: 1; }
+  #tiles { position: absolute; inset: 0; filter: invert(1) hue-rotate(180deg) brightness(.8) contrast(.85); }
+  #tiles img { position: absolute; }
+  #ground svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #ground path { fill: rgb(56 170 255 / .42); stroke: #6CC4FF; stroke-width: 2.5; stroke-linejoin: round; }
+  #ground small { position: absolute; right: 8px; bottom: 4px; font-size: 10px; color: #C9CED8; text-shadow: 0 0 3px #000; }
+  #weather :is(#now, #hint) { text-shadow: 0 0 4px #000, 0 1px 3px #000; }
+  .glass { min-width: 0; margin: 0 -6px; padding: 0 6px 6px; border-radius: 14px; background: rgb(10 14 26 / .58); } /* 數字越大，後面的地圖越淡、字越清楚 */
+  #days.glass { padding: 4px 2px; }
   .place { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   #city, #town { font-weight: 700; }
   #now { display: flex; align-items: center; gap: 10px; min-height: 76px; }
@@ -153,7 +164,7 @@
   #days button[aria-pressed="true"] { background: rgb(255 255 255 / .22); }
   #days b { display: block; color: #E8EAED; } #days i { display: block; font-style: normal; font-size: 22px; }
   #days small { display: block; color: #A8CBFF; }
-  #askWeather { padding: 10px; background: rgb(10 14 26 / .6); color: #FFF; }
+  #askWeather { padding: 10px; background: rgb(10 14 26 / .8); color: #FFF; }
   .three { grid-template-columns: repeat(3, 1fr); }
   #note { font-size: 13px; text-align: center; color: #DADCE0; }
   /* 往下滑一段後才出現的「TOP」，點了回到最上面 */
@@ -294,11 +305,13 @@
 </head>
 <body>
 <!-- 這個網頁有五個視窗，用網址分辨：?type=weather 查天氣，?type=tra 或 thsr 查車次，?type=invoice 發票對獎，?type=movie 電影排行，?type=stock 台股 -->
+<div id="ground" aria-hidden="true"><div id="tiles"></div><svg><path fill-rule="evenodd"/></svg><small>地圖：內政部國土測繪中心</small></div>
 <main id="weather" hidden>
   <div class="place">
     <select id="city" aria-label="縣市"></select>
     <select id="town" aria-label="地區"></select>
   </div>
+  <div class="glass">
   <div id="now">
     <span id="icon"></span><strong id="temp"></strong>
     <div id="details"></div>
@@ -306,7 +319,8 @@
   </div>
   <svg id="chart" viewBox="0 0 360 160" role="slider" tabindex="0" aria-label="拖曳看不同時間的天氣"></svg>
   <p id="hint"></p>
-  <div id="days"></div>
+  </div>
+  <div id="days" class="glass"></div>
   <button type="button" id="askWeather">傳到聊天室</button>
 </main>
 <main id="rail" hidden>
@@ -1040,8 +1054,59 @@ function fillTowns(town = '') {
   $('town').value = options.towns[city].includes(town) ? town : '';
 }
 
+// ===== 天氣的背景地圖：國土測繪中心的電子地圖（不用金鑰），選到的地區放在中間並塗上顏色 =====
+const TILE = 256; // 地圖由很多張 256×256 的小圖拼成，level 越大越詳細
+const tileUrl = (level, x, y) => `https://wmts.nlsc.gov.tw/wmts/EMAP/default/GoogleMapsCompatible/${level}/${y}/${x}`;
+const areas = {}; // 抓過的地區範圍
+let groundNo = 0; // 換得很快時，只畫最後一次選的
+
+async function showGround() {
+  const no = ++groundNo;
+  const place = placeNow();
+  try {
+    areas[place] ??= await fetch(`/area/${encodeURIComponent(place)}`).then((res) => (res.ok ? res.json() : Promise.reject(new Error(res.status))));
+  } catch (err) {
+    console.error('背景地圖無法使用：', err);
+    if (no === groundNo) $('ground').classList.remove('on');
+    return;
+  }
+  if (no !== groundNo) return;
+  // 經緯度換成 0～1 的地圖座標（和 Google 地圖相同的算法）
+  const rings = areas[place].map((ring) => ring.map((value, i) => (i % 2 ? .5 - Math.asinh(Math.tan((value * Math.PI) / 180)) / (2 * Math.PI) : value / 360 + .5)));
+  const boxes = rings.map((ring) => {
+    const [xs, ys] = [0, 1].map((side) => ring.filter((_, i) => i % 2 === side));
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  });
+  const sizeOf = ([left, top, right, bottom]) => (right - left) * (bottom - top);
+  const biggest = Math.max(...boxes.map(sizeOf));
+  const shown = boxes.filter((box) => sizeOf(box) > biggest / 10); // 很遠的小島不算，不然會縮得太小
+  const [left, top, right, bottom] = [Math.min, Math.min, Math.max, Math.max].map((pick, i) => pick(...shown.map((box) => box[i])));
+  const { clientWidth: width, clientHeight: height } = $('ground');
+  const scale = Math.min((width - 36) / (right - left), (height * .7) / (bottom - top), TILE * 2 ** 17); // 整個世界是幾像素寬
+  const [x0, y0] = [((left + right) / 2) * scale - width / 2, ((top + bottom) / 2) * scale - height / 2];
+  const level = Math.round(Math.log2(scale / TILE));
+  const size = scale / 2 ** level; // 每張小圖縮放後的大小
+  const images = [];
+  for (let y = Math.floor(y0 / size); y * size < y0 + height; y++) {
+    for (let x = Math.floor(x0 / size); x * size < x0 + width; x++) {
+      const image = Object.assign(new Image(), { alt: '', src: tileUrl(level, x, y) });
+      Object.assign(image.style, { left: `${x * size - x0}px`, top: `${y * size - y0}px`, width: `${size + .5}px`, height: `${size + .5}px` });
+      images.push(image);
+    }
+  }
+  // 圖片都好了才一起換，不會一塊一塊跳出來；最多等 4 秒
+  const loaded = Promise.allSettled(images.map((image) => image.decode()));
+  const results = await Promise.race([loaded, new Promise((done) => setTimeout(done, 4000))]);
+  if (no !== groundNo) return;
+  if (results?.every(({ status }) => status === 'rejected')) return $('ground').classList.remove('on');
+  $('tiles').replaceChildren(...images);
+  $('ground').querySelector('path').setAttribute('d', rings.map((ring) => `M${ring.map((value, i) => (value * scale - (i % 2 ? y0 : x0)).toFixed(1)).join(' ')}Z`).join(''));
+  $('ground').classList.add('on');
+}
+
 async function showCity() {
   const city = placeNow();
+  showGround();
   try { localStorage.setItem('weather-city', city); } catch {}
   $('status').textContent = forecasts[city] ? '' : '天氣載入中…';
   try {
@@ -1624,6 +1689,8 @@ $('bookTrip').onclick = openBooking;
 $('slideList').onclick = () => chooseList(false);
 $('openList').onclick = () => chooseList(true);
 addEventListener('resize', fitTrains);
+let groundTimer;
+addEventListener('resize', () => { clearTimeout(groundTimer); if (!$('weather').hidden) groundTimer = setTimeout(showGround, 200); }); // 視窗拉高時重新置中
 for (const name of ['pointerdown', 'wheel']) $('trainBox').addEventListener(name, () => $('trainBox').classList.add('touched'), { passive: true });
 $('sendTrip').onclick = sendTrains; // 送出文字，機器人會回覆車次卡片
 $('flip').onclick = searchBack;
