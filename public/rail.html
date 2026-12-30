@@ -65,6 +65,8 @@
   #movies b { flex: none; width: 26px; font-size: 20px; text-align: center; color: #FFCC00; }
   #movies span { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
   #movies small { flex: none; text-align: right; font-size: 13px; color: #DADCE0; }
+  .actions { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+  #book { font-size: 18px; background: #FFF; color: #17181A; }
   #search, #check { padding: 14px; font-size: 18px; background: #FFCC00; color: #17181A; }
   button:disabled { opacity: .5; }
   #number { width: 100%; height: 58px; font-size: 28px; letter-spacing: 6px; text-align: center; color: #FFF; background: #262A35; border: 2px solid #FFCC00; border-radius: 12px; }
@@ -157,7 +159,10 @@
     <select id="date" aria-label="日期"></select>
     <select id="time" aria-label="幾點以後"></select>
   </div></fieldset>
-  <button type="button" id="search">查詢</button>
+  <div class="actions">
+    <button type="button" id="search">查詢</button>
+    <button type="button" id="book">🎫 訂票</button>
+  </div>
 </main>
 <main id="invoice" hidden>
   <div class="types three" role="radiogroup" aria-label="發票功能">
@@ -900,6 +905,7 @@ for (const input of document.querySelectorAll('[name=type]')) input.onchange = (
 $('date').onchange = fillTimes;
 $('swap').onclick = () => { if (options) { const { from, to } = choice(); apply({ from: to, to: from }); } };
 $('search').onclick = search;
+$('book').onclick = () => { if (options) openPage(options.booking[type()]); }; // 台鐵或高鐵的官方訂票網頁
 $('askWeather').onclick = askWeather;
 $('city').onchange = () => { fillTowns(); showCity(); };
 $('town').onchange = showCity;

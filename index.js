@@ -10,6 +10,7 @@ import { getMovies, keepNetflixFresh } from './movies.js';
 import { getQuotes, searchQuotes } from './quotes.js';
 import { hasRailKey, STATIONS } from './rail.js';
 import { getStock, keepStockFresh } from './stock.js';
+import { BOOKING } from './messages.js';
 import { LIFF_ID } from './texts.js';
 import { CITIES, getHourly, getWeekForecast, hoursOfDay, isPlace, next24Hours, TOWNS } from './weather.js';
 
@@ -135,7 +136,7 @@ let basicId; // 官方帳號的 ID（@ 開頭），用來回到聊天室
 app.get('/rail/options', async (req, res) => {
   try {
     basicId ??= (await client.getBotInfo()).basicId;
-    res.json({ liffId: LIFF_ID, basicId, cities: CITIES, towns: TOWNS, stations: hasRailKey() ? STATIONS : null });
+    res.json({ liffId: LIFF_ID, basicId, cities: CITIES, towns: TOWNS, booking: BOOKING, stations: hasRailKey() ? STATIONS : null });
   } catch (err) {
     console.error('上拉視窗失敗：', err.message);
     res.status(503).type('text').send('🚧 目前無法使用，請稍後再試一次。');

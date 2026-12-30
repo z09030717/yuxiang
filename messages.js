@@ -254,7 +254,7 @@ function trainRow(texts, style = {}, cellStyles = []) {
 }
 
 // 官方訂票網頁：身分證和付款都在官網填，不會經過機器人；官網不能用網址帶入站名和日期
-const BOOKING = {
+export const BOOKING = {
   tra: 'https://www.railway.gov.tw/tra-tip-web/tip/tip001/tip121/query',
   thsr: 'https://irs.thsrc.com.tw/IMINT/?locale=tw',
 };

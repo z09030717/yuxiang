@@ -35,8 +35,8 @@ const MENUS = [
   menuOf(WEATHER, 'richmenu.jpg', MENU),
   // 台鐵高鐵：點下去會打開選站視窗 public/rail.html
   menuOf(RAIL, 'richmenu-rail.jpg', [
-    { icon: 'ph:train-simple-fill', color: '#5CB8FF', label: '查台鐵', note: '選車站、時間', page: '?type=tra' },
-    { icon: 'ph:train-fill', color: '#FF9A3D', label: '查高鐵', note: '選車站、時間', page: '?type=thsr' },
+    { icon: 'ph:train-simple-fill', color: '#5CB8FF', label: '查台鐵', note: '選車站、時間、訂票', page: '?type=tra' },
+    { icon: 'ph:train-fill', color: '#FF9A3D', label: '查高鐵', note: '選車站、時間、訂票', page: '?type=thsr' },
   ]),
   menuOf(INVOICE, 'richmenu-invoice.jpg', INVOICE_MENU),
   // AI 問答：上面多一條輸入框，點了會打開鍵盤
