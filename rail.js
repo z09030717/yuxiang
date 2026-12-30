@@ -1,4 +1,4 @@
-// 負責：用交通部 TDX 查台鐵和高鐵時刻表和票價（表定時刻，不含誤點）
+// 負責：用交通部 TDX 查台鐵和高鐵時刻表和票價；查今天的車時，再加上台鐵每班車的誤點和高鐵的營運狀況
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CITIES } from './weather.js';
@@ -8,6 +8,7 @@ const API_URL = 'https://tdx.transportdata.tw/api/basic';
 const MINUTE = 60 * 1000;
 const TIMETABLE_CACHE = 2 * 60 * MINUTE; // TDX 免費會員每分鐘只能查 5 次，同路線同日期 2 小時內不重查
 const FARE_CACHE = 24 * 60 * MINUTE;
+const LIVE_CACHE = MINUTE; // 誤點資料大約每分鐘更新
 const SHOW = 6; // 一次列出幾班車
 
 // 大家習慣的講法 → 實際站名
@@ -197,6 +198,32 @@ async function searchSystem(system, stations, [from, to], { date, time }) {
   return { system, name, from: start, to: end, freeSeat: fares.free ?? null, trains: trains.slice(0, SHOW), hasMore: trains.length > SHOW };
 }
 
+// 查今天的車時，補上即時資料；抓不到就不補，車次照常顯示
+// 台鐵：live 是資料時間，每班車的 delay 是晚幾分鐘（0 是準點），還沒開出或沒有資料的車是 null
+// 高鐵：沒有每班車的誤點，只有全線的 notice，例如「全線營運正常」
+async function addLive(result) {
+  try {
+    if (result.system === 'thsr') {
+      const alerts = await callTdx('/v2/Rail/THSR/AlertInfo', LIVE_CACHE);
+      const title = alerts.map(({ Title }) => Title?.replace(/\(.*$/, '').trim()).filter(Boolean).join('、');
+      return title ? { ...result, notice: { text: title, ok: /正常/.test(title) && !/不正常|異常/.test(title) } } : result;
+    }
+    const board = await callTdx('/v3/Rail/TRA/TrainLiveBoard', LIVE_CACHE);
+    const delays = new Map(board.TrainLiveBoards.map((train) => [train.TrainNo, train.DelayTime]));
+    return { ...result, live: board.SrcUpdateTime.slice(11, 16), trains: result.trains.map((train) => ({ ...train, delay: delays.get(train.no) ?? null })) };
+  } catch (err) {
+    console.error('即時誤點失敗：', err.message);
+    return result;
+  }
+}
+
+// 兩種車一起查時會剛好超過 TDX 每分鐘的次數，所以先查比較有用的台鐵誤點
+async function addLives(results) {
+  const tra = results.find(({ system }) => system === 'tra');
+  const traLive = tra && (await addLive(tra));
+  return Promise.all(results.map((result) => (result === tra ? traLive : addLive(result))));
+}
+
 // 回傳 { from, to, date, time, results }；看不出起訖站時回傳 null
 export async function searchTrains(text) {
   const input = normalize(text);
@@ -216,5 +243,7 @@ export async function searchTrains(text) {
   for (const { reason } of failed) console.error('查詢車次失敗：', reason.message);
   const results = searches.map(({ value }) => value).filter(Boolean);
   if (results.length === 0 && failed.length > 0) throw failed[0].reason;
-  return { from: pair[0], to: pair[1], ...when, results };
+  // 時刻表和票價都拿到後才查誤點，次數用完時才不會害車次查不到
+  const isToday = when.date === new Date(Date.now() + 8 * 60 * MINUTE).toISOString().slice(0, 10);
+  return { from: pair[0], to: pair[1], ...when, results: isToday ? await addLives(results) : results };
 }

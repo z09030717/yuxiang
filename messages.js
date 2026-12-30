@@ -221,9 +221,13 @@ const monthDay = (date) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 1
 // 107 分鐘 → 1:47
 const duration = (minutes) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
 
-// 一班車一行：車次、時間、車程、票價
+// 台鐵的即時狀態；還沒開出的車沒有資料
+const delayText = (delay) => (delay === null ? '－' : delay > 0 ? `晚${delay}分` : '準點');
+const delayColor = (delay) => (delay === null ? '#999999' : delay > 0 ? '#D93025' : '#188038');
+
+// 一班車一行：車次、時間、車程、票價，有即時資料時最後多一格狀態
 function trainRow(texts, style = {}, cellStyles = []) {
-  const flex = [19, 20, 8, 10];
+  const flex = texts.length > 4 ? [18, 21, 9, 11, 11] : [19, 20, 8, 10];
   return {
     type: 'box',
     layout: 'horizontal',
@@ -245,48 +249,99 @@ function trainRow(texts, style = {}, cellStyles = []) {
   };
 }
 
-function railBubble({ system, name, from, to, trains, hasMore, freeSeat }, { date, time }) {
+// 車次卡片最上面：照片背景 public/rail-card.jpg，兩個站名中間用一條線連起來
+function railHeader({ system, name, from, to, notice }, when) {
+  const accent = system === 'thsr' ? '#FF9A3D' : '#5CC8FF'; // 高鐵橘、台鐵亮藍，要和深色照片分得開
+  const baseUrl = process.env.RENDER_EXTERNAL_URL;
+  const station = (text) => ({ type: 'text', text, color: '#FFFFFF', size: text.length > 4 ? 'lg' : 'xxl', weight: 'bold', align: 'center', flex: 4, adjustMode: 'shrink-to-fit' });
+  const dot = (style) => ({ type: 'box', layout: 'vertical', flex: 0, width: '11px', height: '11px', cornerRadius: '6px', borderWidth: '3px', borderColor: accent, contents: [], ...style });
+  const photo = {
+    type: 'box',
+    layout: 'vertical',
+    position: 'absolute',
+    offsetTop: '0px',
+    offsetStart: '0px',
+    width: '100%',
+    height: '100%',
+    contents: [{ type: 'image', url: `${baseUrl}/rail-card.jpg`, size: 'full', aspectRatio: '26:10', aspectMode: 'cover' }],
+  };
+  return {
+    type: 'box',
+    layout: 'vertical',
+    backgroundColor: '#10151F',
+    paddingAll: '14px',
+    contents: [
+      ...(baseUrl ? [photo] : []),
+      {
+        type: 'box',
+        layout: 'horizontal',
+        alignItems: 'center',
+        contents: [
+          {
+            type: 'box',
+            layout: 'vertical',
+            flex: 0,
+            backgroundColor: accent,
+            cornerRadius: '14px',
+            paddingTop: '3px',
+            paddingBottom: '3px',
+            paddingStart: '12px',
+            paddingEnd: '12px',
+            contents: [{ type: 'text', text: name, color: '#10151F', size: 'sm', weight: 'bold' }],
+          },
+          { type: 'text', text: when, color: '#FFFFFF', size: 'sm', align: 'end' },
+        ],
+      },
+      {
+        type: 'box',
+        layout: 'horizontal',
+        alignItems: 'center',
+        margin: 'md',
+        contents: [
+          station(from),
+          {
+            type: 'box',
+            layout: 'horizontal',
+            flex: 3,
+            alignItems: 'center',
+            contents: [dot(), { type: 'box', layout: 'vertical', flex: 1, height: '3px', backgroundColor: accent, contents: [] }, dot({ backgroundColor: accent })],
+          },
+          station(to),
+        ],
+      },
+      ...(notice ? [{ type: 'text', text: `${notice.ok ? '●' : '⚠️'} ${notice.text}`, color: notice.ok ? '#FFFFFF' : '#FFD93D', size: 'sm', align: 'center', margin: 'md', wrap: true }] : []),
+    ],
+  };
+}
+
+function railBubble({ system, name, from, to, trains, hasMore, freeSeat, live, notice }, { date, time }) {
   const last = trains.at(-1);
   const color = system === 'thsr' ? '#B8480E' : '#1F4E8C';
-  const headings = Array(4).fill({ size: 'xs', color: '#777777' });
+  const showDelay = trains.some(({ delay }) => Number.isInteger(delay)); // 至少一班有資料才顯示「狀態」
+  const headings = Array(5).fill({ size: 'xs', color: '#777777' });
   const contents = trains.length
     ? [
-        trainRow(['車次', '時間', '車程', '全票'], { paddingAll: '4px', paddingStart: '8px', paddingEnd: '8px' }, headings),
-        ...trains.map(({ type, no, depart, arrive, minutes, price }, i) =>
+        trainRow(['車次', '時間', '車程', '全票', ...(showDelay ? ['狀態'] : [])], { paddingAll: '4px', paddingStart: '8px', paddingEnd: '8px' }, headings),
+        ...trains.map(({ type, no, depart, arrive, minutes, price, delay }, i) =>
           trainRow(
-            [`${type} ${no}`, `${depart}→${arrive}`, duration(minutes), price === null ? '－' : `$${price}`],
+            [`${type} ${no}`, `${depart}→${arrive}`, duration(minutes), price === null ? '－' : `$${price}`, ...(showDelay ? [delayText(delay)] : [])],
             i % 2 ? {} : { backgroundColor: '#F3F6FA' },
-            [{}, { weight: 'bold', color: '#111111' }, { color: '#666666' }, { weight: 'bold', color }],
+            [{}, { weight: 'bold', color: '#111111' }, { color: '#666666' }, { weight: 'bold', color }, { weight: 'bold', color: delayColor(delay) }],
           ),
         ),
       ]
     : [{ type: 'text', text: '這個時間以後沒有班次了，請改查隔天。', size: 'sm', color: '#444444', wrap: true, margin: 'md' }];
   const seats = system === 'thsr' ? `票價為標準座${freeSeat ? `，自由座 $${freeSeat}` : ''}｜` : '';
-  const note = { type: 'text', text: `${seats}不含誤點｜資料：交通部 TDX`, size: 'xxs', color: '#777777', align: 'center', wrap: true };
+  const delayNote = showDelay ? `狀態是 ${live} 的資料` : live && trains.length ? '列車開出後才有誤點資料' : '不含誤點';
+  const note = { type: 'text', text: `${seats}${delayNote}｜資料：交通部 TDX`, size: 'xxs', color: '#777777', align: 'center', wrap: true };
   // 從最後一班的下一分鐘開始找
   const next = last && new Date(Date.parse(`${date}T${last.depart}:00Z`) + 60_000).toISOString().slice(11, 16);
   const later = { type: 'message', label: '更晚的班次', text: `${name} ${from}到${to} ${monthDay(date)} ${next}` };
   return {
     type: 'bubble',
     size: 'giga', // LINE 最寬的卡片
-    header: {
-      type: 'box',
-      layout: 'vertical',
-      backgroundColor: color,
-      paddingAll: '14px',
-      contents: [
-        {
-          type: 'box',
-          layout: 'horizontal',
-          contents: [
-            { type: 'text', text: name, color: '#FFFFFF', size: 'sm', weight: 'bold' },
-            { type: 'text', text: `${monthDay(date)} ${time} 後`, color: '#FFFFFF', size: 'sm', align: 'end' },
-          ],
-        },
-        { type: 'text', text: `${from} → ${to}`, color: '#FFD93D', size: 'xxl', weight: 'bold', align: 'center', margin: 'sm', adjustMode: 'shrink-to-fit' },
-      ],
-    },
-    body: { type: 'box', layout: 'vertical', paddingAll: '8px', contents },
+    header: railHeader({ system, name, from, to, notice }, `${monthDay(date)} ${time} 後`),
+    body: { type: 'box', layout: 'vertical', paddingAll: '8px', backgroundColor: '#FFFFFF', contents },
     footer: {
       type: 'box',
       layout: 'vertical',
