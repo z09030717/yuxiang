@@ -674,8 +674,8 @@ test('火車分頁：同時查高鐵和台鐵，停駛與已開走的不列出',
   try {
     const reply = await ask('明天 台北到高雄 18:00');
     const [thsr, traCard] = reply.contents.contents.map((bubble) => JSON.stringify(bubble));
-    assert.match(thsr, /高鐵 臺北 → 左營.*18:26→20:00.*1:34.*\$1490.*自由座 \$1445/);
-    assert.match(traCard, /台鐵 臺北 → 高雄.*自強 9.*23:30→00:40.*1:10.*\$843/);
+    assert.match(thsr, /高鐵.*臺北 → 左營.*18:26→20:00.*1:34.*\$1490.*自由座 \$1445/);
+    assert.match(traCard, /台鐵.*臺北 → 高雄.*自強 9.*23:30→00:40.*1:10.*\$843/);
     assert.doesNotMatch(traCard, /17:00|19:00/);
     assert.ok(calls.some((url) => /THSR\/DailyTimetable\/OD\/1000\/to\/1070\/\d{4}-\d\d-\d\d\?/.test(url)));
     assert.equal((await ask('明天 高鐵 台北到高雄')).contents.contents.length, 1);

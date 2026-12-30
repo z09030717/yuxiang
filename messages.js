@@ -271,12 +271,19 @@ function railBubble({ system, name, from, to, trains, hasMore, freeSeat }, { dat
     size: 'giga', // LINE 最寬的卡片
     header: {
       type: 'box',
-      layout: 'horizontal',
+      layout: 'vertical',
       backgroundColor: color,
       paddingAll: '14px',
       contents: [
-        { type: 'text', text: `${name} ${from} → ${to}`, color: '#FFFFFF', size: 'md', weight: 'bold', flex: 3, adjustMode: 'shrink-to-fit' },
-        { type: 'text', text: `${monthDay(date)} ${time} 後`, color: '#FFFFFF', size: 'sm', align: 'end', gravity: 'center', flex: 2 },
+        {
+          type: 'box',
+          layout: 'horizontal',
+          contents: [
+            { type: 'text', text: name, color: '#FFFFFF', size: 'sm', weight: 'bold' },
+            { type: 'text', text: `${monthDay(date)} ${time} 後`, color: '#FFFFFF', size: 'sm', align: 'end' },
+          ],
+        },
+        { type: 'text', text: `${from} → ${to}`, color: '#FFD93D', size: 'xxl', weight: 'bold', align: 'center', margin: 'sm', adjustMode: 'shrink-to-fit' },
       ],
     },
     body: { type: 'box', layout: 'vertical', paddingAll: '8px', contents },
