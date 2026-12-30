@@ -40,6 +40,38 @@
   #rail option { background: #262B34; color: #FFF; }
   #rail .stop select:last-child { justify-self: start; width: auto; field-sizing: content; max-width: 100%; padding-right: 24px; font-size: 22px; font-weight: 700; text-overflow: ellipsis; }
   #swap { position: absolute; right: 14px; top: 50%; display: grid; place-items: center; width: 44px; height: 44px; margin-top: -22px; border-radius: 50%; background: var(--accent); color: #14171D; }
+  /* 選站方式：選單或地圖，放在車種的右邊 */
+  .hero { position: relative; }
+  #views { position: absolute; right: 16px; bottom: 0; display: flex; border-radius: 20px; background: var(--box); }
+  #views button { padding: 6px 15px; border-radius: 20px; background: none; color: #C9CED8; font-size: 15px; font-weight: 400; }
+  #views button[aria-pressed="true"] { background: #FFF; color: #14171D; font-weight: 700; }
+  /* 地圖選站（map）：整頁剛好一個畫面高，左邊是 3D 台灣（public/map.js），右邊是縣市或車站的選單 */
+  #pick:not(.map) :is(#ends, #stage, #whenLine) { display: none; }
+  #pick.map { display: flex; flex-direction: column; min-width: 0; height: 100vh; height: 100dvh; }
+  #pick.map :is(h1, .stop, #swap), #pick.map .box:has(.stop), #pick.map:not(.dated) :is(#dates, .when) { display: none; }
+  #pick.map .types { margin-top: 0; }
+  #pick.map .sheet { flex: 1; display: flex; flex-direction: column; min-height: 0; gap: 8px; }
+  #pick.map .sheet > * { flex: none; }
+  #pick.map.dated { height: auto; min-height: 100dvh; }
+  #ends { display: grid; grid-template-columns: 1fr 40px 1fr; align-items: center; gap: 6px; }
+  #ends button { min-width: 0; padding: 7px 10px; background: var(--box); color: #FFF; border: 2px solid transparent; font-weight: 400; }
+  #ends small { margin-right: 8px; font-size: 13px; color: #C9CED8; } #ends b { font-size: 18px; }
+  #mapFrom, #mapTo { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #ends button[aria-pressed="true"] { border-color: var(--accent); } #ends button[aria-pressed="true"] small { color: var(--accent); }
+  #ends #mapSwap { height: 40px; padding: 0; border-radius: 50%; background: var(--accent); color: #14171D; font-size: 18px; }
+  #pick.map #stage { position: relative; flex: 1 0 240px; display: grid; grid-template-columns: 1fr 104px; grid-template-rows: minmax(0, 1fr); overflow: hidden; border-radius: 14px; background: linear-gradient(rgb(16 44 62 / .94), rgb(22 66 88 / .94)); }
+  #map { display: block; position: absolute; inset: 0 104px 0 0; width: calc(100% - 104px); height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #mapHint { position: absolute; left: 10px; top: 8px; font-size: 13px; pointer-events: none; text-shadow: 0 1px 3px #000; }
+  #places { grid-column: 2; display: flex; flex-direction: column; min-height: 0; background: rgb(12 18 26 / .72); }
+  #placeList { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #8D95A2 transparent; }
+  #places button { display: block; width: 100%; min-height: 42px; padding: 6px 10px; border-radius: 0; border-top: 1px solid rgb(255 255 255 / .1); background: none; color: #FFF; font-size: 16px; font-weight: 400; text-align: left; }
+  #places #allTaiwan { flex: none; border: 0; font-size: 14px; font-weight: 700; color: var(--accent); }
+  #placeList button[aria-pressed="true"] { background: var(--accent); color: #14171D; font-weight: 700; }
+  #rail #places button:focus-visible { outline-offset: -3px; }
+  #whenLine { padding: 7px 14px; background: var(--box); color: #FFF; font-size: 15px; font-weight: 400; }
+  #whenLine::after { content: " ▾"; color: var(--accent); } #whenLine[aria-expanded="true"]::after { content: " ▴"; }
+  body:has(#pick.map:not([hidden])):not(:has(#rail[hidden])) #status { position: fixed; left: 16px; right: 16px; bottom: 122px; min-height: 0; pointer-events: none; }
+  body:has(#pick.map:not([hidden])):not(:has(#rail[hidden])) #status:not(:empty) { padding: 9px; border-radius: 10px; background: #14171D; }
   /* 日期一排，左右拉動 */
   #dates { display: flex; gap: 8px; min-width: 0; margin: 0 -16px; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; }
   #dates::-webkit-scrollbar { display: none; }
@@ -124,6 +156,9 @@
   #askWeather { padding: 10px; background: rgb(10 14 26 / .6); color: #FFF; }
   .three { grid-template-columns: repeat(3, 1fr); }
   #note { font-size: 13px; text-align: center; color: #DADCE0; }
+  /* 往下滑一段後才出現的「TOP」，點了回到最上面 */
+  #toTop { position: fixed; right: max(14px, calc(50vw - 226px)); bottom: 18px; z-index: 2; width: 52px; height: 52px; border-radius: 50%; background: #FFCC00; color: #17181A; font-size: 13px; line-height: 1.1; box-shadow: 0 3px 12px rgb(0 0 0 / .5); transition: opacity .2s, transform .2s, visibility .2s; }
+  #toTop:not(.on) { opacity: 0; visibility: hidden; transform: translateY(12px); }
   /* 分類只有一排，左右拉動；負的 margin 讓按鈕可以滑到畫面邊緣 */
   #genres { display: flex; gap: 6px; min-width: 0; margin: 0 -14px; padding: 0 14px; overflow-x: auto; scrollbar-width: none; }
   #genres::-webkit-scrollbar { display: none; }
@@ -282,6 +317,10 @@
       <label><input type="radio" name="type" value="tra" checked>台鐵</label>
       <label><input type="radio" name="type" value="thsr">高鐵</label>
     </div>
+    <div id="views" role="group" aria-label="選站方式">
+      <button type="button" id="listView" aria-pressed="true">選單</button>
+      <button type="button" id="mapView" aria-pressed="false">地圖</button>
+    </div>
   </div>
   <div class="sheet">
     <div class="box">
@@ -295,6 +334,17 @@
       </div>
       <button type="button" id="swap" aria-label="起訖對調"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg></button>
     </div>
+    <div id="ends" role="group" aria-label="起訖站">
+      <button type="button" id="mapFrom"><small>出發</small><b></b></button>
+      <button type="button" id="mapSwap" aria-label="起訖對調">⇄</button>
+      <button type="button" id="mapTo"><small>到達</small><b></b></button>
+    </div>
+    <div id="stage">
+      <canvas id="map" aria-hidden="true"></canvas>
+      <p id="mapHint" aria-live="polite"></p>
+      <div id="places"><button type="button" id="allTaiwan">‹ 全台灣</button><div id="placeList"></div></div>
+    </div>
+    <button type="button" id="whenLine" aria-expanded="false"></button>
     <div id="dates" role="group" aria-label="日期"></div>
     <div class="box when" role="group" aria-label="幾點以後">
       <div class="tabs">
@@ -383,6 +433,7 @@
   <div id="genres" role="group" aria-label="分類"></div>
   <p id="note"></p>
   <ol id="movies"></ol>
+  <button type="button" id="toTop" aria-label="回到最上面">▲<br>TOP</button>
   <p id="credit" hidden>片名、分類與簡介來自 TMDB。This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
 </main>
 <main id="stock" hidden>
@@ -458,6 +509,91 @@ function apply({ from, to }) {
   select('to', ...to);
 }
 
+// ===== 地圖選站：點縣市拉近，再點車站；選好出發會換選到達。選的結果和選單共用，兩邊切換都會記得 =====
+const VIEW_KEY = 'pick-view';
+let map; // public/map.js 的地圖，第一次按「地圖」才載入
+let mapLoading;
+let mapSide = 'from'; // 正在選哪一邊；兩站都選好是空白
+let mapCity = ''; // 拉近的縣市，空白是全台灣
+let mapTimer;
+const isMap = () => $('pick').classList.contains('map');
+
+async function chooseView(wantsMap) {
+  $('pick').classList.toggle('map', wantsMap);
+  $('mapView').setAttribute('aria-pressed', wantsMap);
+  $('listView').setAttribute('aria-pressed', !wantsMap);
+  $('status').textContent = '';
+  try { localStorage.setItem(VIEW_KEY, wantsMap ? 'map' : 'list'); } catch {}
+  if (!wantsMap) return;
+  startSide('from');
+  if (map) return;
+  try {
+    mapLoading ??= Promise.all([import('/map.js'), fetch('/taiwan.json').then((res) => (res.ok ? res.json() : Promise.reject(new Error(res.status))))]);
+    const [{ createMap }, data] = await mapLoading;
+    map ??= createMap($('map'), data, { onCity: openCity, onStation: pickPlace });
+    drawMap();
+  } catch (err) {
+    console.error('地圖無法使用：', err);
+    mapLoading = null;
+    $('mapHint').textContent = '地圖載入失敗，請用右邊選站';
+  }
+}
+
+const stationNow = (side) => options.stations[type()].find(({ city, text }) => city === $(side + 'City').value && text === $(side + 'Station').value);
+
+function drawMap() {
+  if (!isMap()) return;
+  const stations = options.stations[type()];
+  const [from, to] = [stationNow('from'), stationNow('to')];
+  for (const [side, id, station] of [['from', 'mapFrom', from], ['to', 'mapTo', to]]) {
+    $(id).setAttribute('aria-pressed', side === mapSide);
+    $(id).querySelector('b').textContent = station?.name ?? '';
+  }
+  const side = { from: '選出發', to: '選到達' }[mapSide];
+  $('mapHint').textContent = side ? `${side}：${mapCity ? '點車站' : '點縣市'}` : '選好了，可以查詢班次';
+  $('allTaiwan').hidden = !mapCity;
+  const now = mapSide && { from, to }[mapSide];
+  const list = mapCity ? stations.filter(({ city }) => city === mapCity) : [...new Set(stations.map(({ city }) => city))];
+  $('placeList').replaceChildren(...list.map((item) => {
+    const button = Object.assign(document.createElement('button'), { type: 'button', textContent: mapCity ? item.name : item });
+    button.setAttribute('aria-pressed', Boolean(now) && (mapCity ? item.id === now.id : item === now.city));
+    button.onclick = () => (mapCity ? pickPlace(item) : openCity(item));
+    return button;
+  }));
+  $('placeList').scrollTop = 0;
+  map?.show({ system: type(), stations, city: mapCity, from, to, isRoute: !mapSide });
+}
+
+function startSide(side) {
+  clearTimeout(mapTimer);
+  mapSide = side;
+  mapCity = '';
+  drawMap();
+}
+
+function openCity(city) {
+  clearTimeout(mapTimer);
+  const list = options.stations[type()].filter((station) => station.city === city);
+  $('status').textContent = '';
+  if (!list.length) {
+    $('mapHint').textContent = `${city}沒有${type() === 'tra' ? '台鐵' : '高鐵'}站`;
+    return;
+  }
+  mapSide ||= 'from'; // 兩站都選好後又點地圖，就從出發重新選
+  mapCity = city;
+  drawMap();
+  if (list.length === 1) mapTimer = setTimeout(() => pickPlace(list[0]), 1000); // 只有一站，拉近後直接選好
+}
+
+function pickPlace({ city, text }) {
+  clearTimeout(mapTimer);
+  mapSide ||= 'from';
+  select(mapSide, city, text);
+  mapCity = city;
+  drawMap();
+  mapTimer = setTimeout(() => startSide(mapSide === 'from' ? 'to' : ''), 550); // 停一下看到選了哪站，再拉遠
+}
+
 // 從今天開始的日期，例如 { name: '明天', text: '12/30' }
 function nextDays(count) {
   const taiwan = Date.now() + 8 * 60 * 60 * 1000;
@@ -497,6 +633,7 @@ function setTime(value) {
   $('anyTime').textContent = day ? '整天' : '現在出發';
   $('anyTime').setAttribute('aria-pressed', !value);
   $('clock').hidden = !value;
+  $('whenLine').textContent = `${day || '今天'}　${value ? `${value} 後` : $('anyTime').textContent}`;
   if (!value) return;
   const picked = value.split(':');
   for (const [i, id] of ['hours', 'minutes'].entries()) {
@@ -1452,6 +1589,7 @@ async function start() {
   apply(saved);
   fillWhen();
   $('rail').hidden = false;
+  try { if (localStorage.getItem(VIEW_KEY) === 'map') chooseView(true); } catch {}
   if (!before) return;
   [...$('dates').children].find((button) => before.day && button.querySelector('b').textContent === before.day)?.click();
   if (before.time) openClock(before.time);
@@ -1466,8 +1604,17 @@ document.addEventListener('click', ({ target }) => {
   if (pressed) shine(pressed);
 }, true);
 for (const side of ['from', 'to']) $(side + 'City').onchange = () => fillStations(side);
-for (const input of document.querySelectorAll('[name=type]')) input.onchange = () => apply(choice());
+for (const input of document.querySelectorAll('[name=type]')) input.onchange = () => { apply(choice()); startSide(mapSide || 'from'); };
 $('swap').onclick = () => { $('swap').firstChild.animate([{ transform: 'rotate(-180deg)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' }); const { from, to } = choice(); apply({ from: to, to: from }); };
+addEventListener('scroll', () => $('toTop').classList.toggle('on', scrollY > 300), { passive: true });
+$('toTop').onclick = () => scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' });
+$('mapView').onclick = () => { if (!isMap()) chooseView(true); };
+$('listView').onclick = () => chooseView(false);
+$('mapFrom').onclick = () => startSide('from');
+$('mapTo').onclick = () => startSide('to');
+$('mapSwap').onclick = () => { const { from, to } = choice(); apply({ from: to, to: from }); startSide(mapSide); };
+$('allTaiwan').onclick = () => startSide(mapSide);
+$('whenLine').onclick = () => $('whenLine').setAttribute('aria-expanded', $('pick').classList.toggle('dated'));
 $('search').onclick = search;
 $('time').onclick = pickTime;
 $('anyTime').onclick = () => setTime('');

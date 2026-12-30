@@ -72,7 +72,7 @@ async function callTdx(path, cacheMs) {
 export const STATIONS_FILE = join(import.meta.dirname, 'stations.json');
 export const STATIONS = JSON.parse(readFileSync(STATIONS_FILE, 'utf8'));
 
-// 從 TDX 下載車站清單，依縣市由北到南排列；name 是顯示的站名，text 是查詢時使用的站名
+// 從 TDX 下載車站清單，依縣市由北到南排列；name 是顯示的站名，text 是查詢時使用的站名，position 是經緯度
 export async function downloadStations(system) {
   const { alias } = SYSTEMS[system];
   const data = await callTdx(system === 'thsr' ? '/v2/Rail/THSR/Station' : '/v3/Rail/TRA/Station', 0);
@@ -82,7 +82,7 @@ export async function downloadStations(system) {
     // 「左營」會被當成新左營，所以真正的左營站要用別名「舊城」
     const text = alias[key] ? Object.keys(alias).find((word) => alias[word] === key) : key;
     const place = normalize(`${station.LocationCity ?? ''} ${station.StationAddress ?? ''}`);
-    return { id: station.StationID, city: CITIES.find((city) => place.includes(city)) ?? '其他', name, text };
+    return { id: station.StationID, city: CITIES.find((city) => place.includes(city)) ?? '其他', name, text, position: station.StationPosition };
   });
   const order = [...CITIES, '其他'];
   return stations.sort((a, b) => order.indexOf(a.city) - order.indexOf(b.city));
