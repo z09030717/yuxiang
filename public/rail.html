@@ -83,6 +83,10 @@
   #trains .ok { color: #6BE09A; } #trains .late { color: #FF9C94; font-weight: 700; }
   #trains #none { margin-top: 10px; padding: 22px 16px; border-radius: 14px; background: var(--box); text-align: center; }
   #trainsNote { margin: 10px 0; font-size: 13px; text-align: center; text-shadow: 0 1px 4px #000; }
+  #more { width: 100%; margin-top: 8px; padding: 9px; font-size: 15px; background: var(--box); color: #FFF; }
+  /* 展開後清單很長，訂票和傳到聊天室固定在畫面下方 */
+  #trains .go { position: sticky; bottom: 10px; }
+  .go #bookTrip { background: #1B2029; } #trains .go button { box-shadow: 0 2px 10px rgb(0 0 0 / .5); }
   .go:has(#sendTrip[hidden]) { grid-template-columns: 1fr; }
   .place { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   #city, #town { font-weight: 700; }
@@ -213,6 +217,22 @@
   #others span { flex: 1; min-width: 0; } #others span i { font-style: normal; font-size: 13px; color: #BDC1C6; }
   #others b { flex: none; } #others em { flex: none; width: 64px; font-style: normal; font-size: 14px; text-align: right; }
   #status { min-height: 24px; font-size: 14px; text-align: center; color: #FFD84D; text-shadow: 0 1px 4px #000; }
+
+  /* ===== 點擊的回饋 ===== 按下去縮一下，選到時彈一下，新內容往上滑進來 */
+  button, label, summary { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  button, .types label { transition: transform .12s, filter .12s, background-color .18s, color .18s, border-color .18s; }
+  button:active, .types label:active { transform: scale(.94); filter: brightness(1.25); }
+  .tabs button:active, #others button:active, #movies summary:active { transform: none; background: rgb(255 255 255 / .14); }
+  [aria-pressed="true"], .types label:has(:checked) { animation: pick .28s ease-out; }
+  .tabs [aria-pressed="true"] { animation: none; }
+  main:not([hidden]), #clock, #trains, #entry, #prizes, #results, #quote, #market, #movies details[open] p { animation: rise .28s ease-out; }
+  #trainRows tr, #movies li { animation: rise .3s ease-out backwards; animation-delay: calc(min(var(--i, 0), 10) * 30ms); }
+  #slots .new { animation: pick .2s ease-out; }
+  .busy { animation: breathe 1s ease-in-out infinite; }
+  @keyframes pick { from { transform: scale(.88); } 55% { transform: scale(1.05); } }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+  @keyframes breathe { 50% { opacity: .55; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
@@ -280,6 +300,7 @@
       <thead><tr><th>車次</th><th>時間</th><th>車程</th><th>全票</th><th>狀態</th></tr></thead>
       <tbody id="trainRows"></tbody>
     </table>
+    <button type="button" id="more"></button>
     <p id="none">這個時間以後沒有班次了，請改查隔天。</p>
     <p id="trainsNote"></p>
     <div class="go">
@@ -483,6 +504,7 @@ async function search() {
   $('status').textContent = '';
   $('search').disabled = true;
   $('search').textContent = '查詢中…';
+  $('search').classList.add('busy');
   try {
     const res = await fetch(`/trains?q=${encodeURIComponent(buildText())}`);
     if (!res.ok) throw new Error(res.status === 503 ? await res.text() : '查不到這兩站的車次，請換一站。');
@@ -492,6 +514,7 @@ async function search() {
   } finally {
     $('search').disabled = false;
     $('search').textContent = '查詢班次';
+    $('search').classList.remove('busy');
   }
 }
 
@@ -503,7 +526,7 @@ function trainStatus(delay, notice) {
 }
 
 // 在同一個視窗列出班次，不會送出訊息
-function showTrains(trip) {
+function showTrains(trip, isExpanded = false) {
   const { date, time, results } = trip;
   const [result] = results;
   if (!result) throw new Error('這兩站沒有直達的車，請換一站。');
@@ -515,8 +538,9 @@ function showTrains(trip) {
   $('tripNotice').hidden = !notice;
   $('tripNotice').textContent = notice ? `${notice.ok ? '●' : '⚠️'} ${notice.text}` : '';
   $('tripNotice').className = notice && !notice.ok ? 'bad' : '';
-  $('trainRows').replaceChildren(...trains.map(({ type: kind, no, depart, arrive, minutes, price: fare, delay }) => {
+  $('trainRows').replaceChildren(...trains.map(({ type: kind, no, depart, arrive, minutes, price: fare, delay }, i) => {
     const row = document.createElement('tr');
+    row.style.setProperty('--i', i); // 一列接一列滑進來
     const [status, className] = trainStatus(delay, notice);
     const length = `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
     row.append(node('td', `${kind} ${no}`), node('td', `${depart}→${arrive}`), node('td', length), node('td', fare === null ? '－' : `$${fare}`), node('td', status, className));
@@ -533,6 +557,27 @@ function showTrains(trip) {
   shownTrip = trip;
   if (history.state !== 'trains') history.pushState('trains', ''); // 手機的返回鍵會回到選站，不會直接關掉視窗
   togglePage(true);
+  expandTrains(isExpanded);
+}
+
+// 班次太多時只列出放得下的，讓訂票和傳到聊天室不用滑就看得到；按「展開」才列出全部
+function expandTrains(isExpanded) {
+  const rows = [...$('trainRows').children];
+  for (const row of rows) row.hidden = false;
+  $('more').hidden = true;
+  let count = rows.length;
+  if (rows.length && $('trains').offsetHeight > innerHeight) {
+    $('more').hidden = false;
+    const extra = $('trains').offsetHeight - innerHeight;
+    count = Math.min(Math.max(rows.length - Math.ceil(extra / rows[0].offsetHeight), 3), rows.length); // 至少列 3 班
+    if (count === rows.length) $('more').hidden = true;
+  }
+  $('more').textContent = isExpanded ? '收起 ▴' : `展開全部 ${rows.length} 班 ▾`;
+  $('more').setAttribute('aria-expanded', isExpanded);
+  rows.slice(count).forEach((row, i) => {
+    row.hidden = !isExpanded;
+    row.style.setProperty('--i', i);
+  });
 }
 
 // 到官方訂票網頁前，先記住目前的畫面；從那裡按返回時網頁會重新載入，要還原成離開時的樣子
@@ -542,7 +587,7 @@ let shownTrip = null; // 正在看的班次，選站畫面是 null
 
 function openBooking() {
   if (!options) return;
-  try { sessionStorage.setItem(BOOK_KEY, JSON.stringify({ choice: choice(), day, time: $('time').value, trip: shownTrip, scroll: scrollY })); } catch {}
+  try { sessionStorage.setItem(BOOK_KEY, JSON.stringify({ choice: choice(), day, time: $('time').value, trip: shownTrip, isExpanded: $('more').getAttribute('aria-expanded') === 'true', scroll: scrollY })); } catch {}
   location.href = options.booking[type()]; // 直接在同一個視窗換成台鐵或高鐵的官方訂票網頁
 }
 
@@ -797,7 +842,7 @@ function showNumbers() {
 
   // 上面的大字
   $('slots').className = size === 8 ? 'long' : '';
-  $('slots').replaceChildren(...Array.from({ length: size }, (_, i) => Object.assign(document.createElement('b'), { textContent: typed[i] ?? '', className: i === typed.length ? 'next' : '' })));
+  $('slots').replaceChildren(...Array.from({ length: size }, (_, i) => Object.assign(document.createElement('b'), { textContent: typed[i] ?? '', className: i === typed.length ? 'next' : i === typed.length - 1 ? 'new' : '' })));
   const result = isDone && periods ? resultOf(typed) : null;
   $('screen').className = result?.kind ?? '';
   $('answer').replaceChildren();
@@ -919,9 +964,10 @@ function showChart() {
       about: overview && [overview, genres.join('、')],
     }));
   const shown = list.filter(({ genres }) => !genre || genres?.includes(genre));
-  $('movies').append(...shown.map(({ rank, title, original, lines, about }) => {
+  $('movies').append(...shown.map(({ rank, title, original, lines, about }, i) => {
     const add = (parent, tag, text) => parent.appendChild(Object.assign(document.createElement(tag), { textContent: text ?? '' }));
     const item = document.createElement('li');
+    item.style.setProperty('--i', i);
     let row;
     if (about) {
       const details = add(item, 'details');
@@ -1262,19 +1308,24 @@ async function start() {
   if (!before) return;
   [...$('dates').children].find((button) => before.day && button.querySelector('b').textContent === before.day)?.click();
   if (before.time) openClock(before.time);
-  if (before.trip) showTrains(before.trip);
+  if (before.trip) showTrains(before.trip, before.isExpanded);
   scrollTo(0, before.scroll);
 }
 
 for (const side of ['from', 'to']) $(side + 'City').onchange = () => fillStations(side);
 for (const input of document.querySelectorAll('[name=type]')) input.onchange = () => options && apply(choice());
-$('swap').onclick = () => { if (options) { const { from, to } = choice(); apply({ from: to, to: from }); } };
+$('swap').onclick = () => { $('swap').firstChild.animate([{ transform: 'rotate(-180deg)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' }); if (options) { const { from, to } = choice(); apply({ from: to, to: from }); } };
 $('search').onclick = search;
 $('time').onclick = pickTime;
 $('anyTime').onclick = () => setTime('');
 $('back').onclick = () => { togglePage(false); if (history.state === 'trains') history.back(); };
 addEventListener('popstate', () => { if (!$('rail').hidden) togglePage(false); });
 $('bookTrip').onclick = openBooking;
+$('more').onclick = () => {
+  const isExpanded = $('more').getAttribute('aria-expanded') !== 'true';
+  expandTrains(isExpanded);
+  if (!isExpanded) scrollTo({ top: 0, behavior: 'smooth' });
+};
 $('sendTrip').onclick = () => send(buildText(), $('sendTrip')); // 送出文字，機器人會回覆車次卡片
 $('book').onclick = openBooking;
 $('askWeather').onclick = askWeather;
