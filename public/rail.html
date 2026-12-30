@@ -1519,7 +1519,7 @@ async function searchStock(keep = false) {
       const title = node('span', `${quote.name} `);
       title.append(node('i', quote.code));
       const percent = quote.percent === null ? '－' : `${arrow(quote.change)} ${price(quote.percent)}%`;
-      button.append(title, node('b', price(quote.price), upDown(quote.change)), node('em', percent, upDown(quote.change)));
+      button.append(title, node('b', quote.price === null ? '' : price(quote.price), upDown(quote.change)), node('em', quote.price === null ? '看股價 ›' : percent, upDown(quote.change)));
       button.onclick = () => { scrollTo(0, 0); pickStock(quote.code); };
       return button;
     }));

@@ -12,7 +12,7 @@ import { checkNumber, claimable, parseInvoice } from './invoice.js';
 import { downloadStations, parseStations, parseWhen, searchTrains } from './rail.js';
 import { netflixIsOld, parseCinema, parseNetflix } from './movies.js';
 import { getArticle, parseFeed } from './news.js';
-import { parseHistory, parseIntraday, withLatest } from './history.js';
+import { parseHistory, parseIntraday, refreshQuote, withLatest } from './history.js';
 import { matchQuote, parseQuotes, searchQuotes } from './quotes.js';
 import { parseClose, parseStock } from './stock.js';
 import { addDetails } from './tmdb.js';
@@ -507,6 +507,25 @@ test('個股：用名稱或代號查，問句仍交給 AI', () => {
   assert.match(JSON.stringify(card), /liff\.line\.me[^"]*quote=2330\.TW"/);
   assert.match(JSON.stringify(quoteMessage(matchQuote(quotes, '環球晶'))), /liff\.line\.me[^"]*quote=6488\.TWO"/);
   assert.match(quoteMessage(matchQuote(quotes, '三星')).altText, /50\.00 除權息日/);
+});
+
+test('個股備援：證交所連不上時，用 FinMind 的清單找名稱，再補上價格', async () => {
+  mock.method(globalThis, 'fetch', async (url) => {
+    const text = String(url);
+    if (text.includes('daily_close_quotes')) return Response.json([{ Date: '1151230', SecuritiesCompanyCode: '6488', CompanyName: '環球晶', Close: '578.00', Change: '+8.00' }]);
+    if (text.includes('TaiwanStockInfo')) {
+      const row = (stock_id, stock_name, type = 'twse', date = '2026-12-30') => ({ stock_id, stock_name, type, date });
+      return Response.json({ data: [row('2330', '台積電'), row('2330', '台積電'), row('6488', '清單的環球晶', 'tpex'), row('1606', '歌林', 'twse', '2024-12-03'), row('Food', '食品類指數', 'twse', 'None')] });
+    }
+    if (text.includes('data_id=2330')) return Response.json({ data: [{ date: '2026-12-30', close: 2150, spread: 10, open: 1, max: 1, min: 1, Trading_Volume: 1, Trading_money: 1 }] });
+    throw new Error('連不上');
+  });
+  const { getQuotes } = await import('./quotes.js?backup'); // 重新載入一份，才不會用到前面測試記住的資料
+  const quotes = await getQuotes();
+  assert.deepEqual(quotes.map(({ code, name, price }) => [code, name, price]), [['6488', '環球晶', 578], ['2330', '台積電', null]]);
+  const latest = await refreshQuote(matchQuote(quotes, '台積電'));
+  assert.deepEqual([latest.date, latest.price, latest.change, latest.pe], ['2026-12-30', 2150, 10, null]);
+  assert.match(quoteMessage(latest).altText, /2,150\.00 ▲ 10\.00/);
 });
 
 test('歷史股價：去掉還沒收盤的，有更新的收盤就換上', () => {

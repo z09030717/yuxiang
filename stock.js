@@ -1,5 +1,6 @@
 // 負責：取得台股大盤，今天的消息來自中央社財經新聞，前幾天的收盤來自證交所開放資料（都不用金鑰）
 // 證交所的開放資料要隔天清晨才有，所以今天的收盤先用中央社下午 2 點左右發布的快訊
+import { getHistory, MARKET } from './history.js';
 import { parseFeed } from './news.js';
 
 const DAILY_URL = 'https://openapi.twse.com.tw/v1/exchangeReport/FMTQIK';
@@ -32,6 +33,12 @@ export function parseClose({ content, time }) {
   return toDay(taiwanDate(time), Number(match[3]), Number(match[2]) * (match[1] === '跌' ? -1 : 1), Number(money[1]) * 1e8);
 }
 
+// 證交所連不上時的備援：FinMind 的大盤每日收盤
+async function getBackupDays() {
+  const days = (await getHistory(MARKET)).slice(-SHOW_DAYS).reverse();
+  return days.map(({ date, price, change, money }) => toDay(date, price, change, money));
+}
+
 export async function download(url, timeout = 8_000) {
   const res = await fetch(url, { signal: AbortSignal.timeout(timeout) });
   if (!res.ok) throw new Error(`台股資料回應 ${res.status}`);
@@ -59,7 +66,10 @@ export async function getStock() {
 async function updateStock() {
   const failed = (err) => console.error('台股資料失敗：', err.message);
   const [days = []] = await Promise.all([
-    download(DAILY_URL).then((res) => res.json()).then(parseStock).catch(failed),
+    download(DAILY_URL).then((res) => res.json()).then(parseStock).catch((err) => {
+      failed(err);
+      return getBackupDays();
+    }).catch(failed),
     updateReports().catch(failed),
   ]);
   const today = taiwanDate(Date.now());

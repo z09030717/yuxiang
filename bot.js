@@ -167,6 +167,7 @@ async function replyInAiMode(userId, text) {
   const found = await findQuote(text);
   if (found) {
     const quote = await refreshQuote(found);
+    if (quote.price === null) return busyMessage(); // 證交所和備援都連不上
     remember(userId, text, quoteText(quote)); // 對方才能接著問「為什麼跌」
     return quoteMessage(quote);
   }

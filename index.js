@@ -5,7 +5,7 @@ import express from 'express';
 import { LineBotClient, middleware, SignatureValidationFailed, JSONParseError } from '@line/bot-sdk';
 import { createReply } from './bot.js';
 import { chartSvg, toPng, weekSvg } from './chart.js';
-import { getHistory, getIntraday, MARKET, withLatest } from './history.js';
+import { getHistory, getIntraday, MARKET, refreshQuote, withLatest } from './history.js';
 import { getLatestInvoices } from './invoice.js';
 import { getMovies, keepNetflixFresh } from './movies.js';
 import { getQuotes, searchQuotes } from './quotes.js';
@@ -128,8 +128,13 @@ app.get('/stock', async (req, res) => {
 
 app.get('/quotes', async (req, res) => {
   const quotes = await getQuotes();
-  if (quotes.length === 0) return res.status(503).type('text').send('🚧 目前無法取得個股資料，請稍後再試一次。');
-  res.json(searchQuotes(quotes, String(req.query.q ?? '').slice(0, 25)));
+  const failed = () => res.status(503).type('text').send('🚧 目前無法取得個股資料，請稍後再試一次。');
+  if (quotes.length === 0) return failed();
+  const { exact, others } = searchQuotes(quotes, String(req.query.q ?? '').slice(0, 25));
+  if (exact?.price !== null) return res.json({ exact, others });
+  const quote = await refreshQuote(exact); // 備援的清單沒有價格，這時才查
+  if (quote.price === null) return failed();
+  res.json({ exact: quote, others });
 });
 
 // 曲線圖：最近一年每天的收盤；latest 是有更新的收盤時，換上新價格的個股資料
