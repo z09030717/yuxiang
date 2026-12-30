@@ -12,7 +12,7 @@ import { getQuotes, searchQuotes } from './quotes.js';
 import { hasRailKey, searchTrains, STATIONS } from './rail.js';
 import { getStock, keepStockFresh } from './stock.js';
 import { BOOKING } from './messages.js';
-import { getArticle } from './news.js';
+import { getArticle, keepNewsFresh } from './news.js';
 import { LIFF_ID, RAIL_ERROR } from './texts.js';
 import { CITIES, getHourly, getWeekForecast, hoursOfDay, isPlace, next24Hours, TOWNS } from './weather.js';
 
@@ -216,6 +216,7 @@ app.listen(PORT, (err) => {
   loadBasicId(); // 先準備好，第一個人打開上拉視窗時就不用等
   keepNetflixFresh();
   keepStockFresh();
+  if (process.env.GEMINI_API_KEY) keepNewsFresh();
   getIntraday().catch((err) => console.error('大盤盤中資料失敗：', err.message));
   getQuotes(); // 先載入個股資料，第一個人查的時候就不用等
   console.log(`伺服器已啟動：http://localhost:${PORT}（Webhook 路徑：/webhook）`);

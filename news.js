@@ -8,7 +8,8 @@ const feedUrl = (name) => `https://feeds.feedburner.com/rsscna/${name}`;
 // Google 新聞首頁的標題，只用來讓 AI 知道現在大家在關注什麼
 const HOT_URL = 'https://news.google.com/rss?hl=zh-TW&gl=TW&ceid=TW:zh-Hant';
 const DAY = 24 * 60 * 60 * 1000;
-const CACHE_MS = 20 * 60 * 1000; // 挑好的新聞 20 分鐘內大家共用，不用每次問 AI
+const REFRESH_MS = 30 * 60 * 1000; // 每 30 分鐘在背景重新挑一次（一天約 48 次 Gemini），大家共用
+const MAX_AGE_MS = 3 * 60 * 60 * 1000; // 更新失敗時，3 小時內的先拿來用
 const MAX_NEWS = 32; // 一次請 AI 挑幾則起來放
 const PAGE_SIZE = 8; // 每按一次給幾則
 
@@ -99,15 +100,29 @@ async function pickNews() {
   return { news, time: Date.now() };
 }
 
-let saved = { expires: 0, request: null };
+let pool = null; // 挑好的新聞 { news, time }
+let request = null; // 正在挑的那一次，同時有很多人問也只挑一次
 
-function getPool() {
-  if (Date.now() > saved.expires) {
-    const current = { expires: Date.now() + CACHE_MS, request: pickNews() };
-    saved = current;
-    current.request.catch(() => { current.expires = 0; }); // 失敗時下次重新抓
-  }
-  return saved.request;
+function updatePool() {
+  request ??= pickNews()
+    .then((result) => (pool = result))
+    .finally(() => { request = null; });
+  return request;
+}
+
+// 有準備好的就直接給，不用等；比較舊的話同時在背景更新
+async function getPool() {
+  const age = pool ? Date.now() - pool.time : Infinity;
+  if (age > MAX_AGE_MS) return updatePool();
+  if (age > REFRESH_MS + 5 * 60 * 1000) updatePool().catch((err) => console.error('新聞更新失敗：', err.message));
+  return pool;
+}
+
+// 啟動時先挑好，之後定時更新，按「今日新聞」時就不用等 AI
+export function keepNewsFresh() {
+  const update = () => updatePool().catch((err) => console.error('新聞更新失敗：', err.message));
+  update();
+  setInterval(update, REFRESH_MS).unref();
 }
 
 const seen = new Map(); // 每個人今天看過哪些，程式重新啟動後會重新計算
