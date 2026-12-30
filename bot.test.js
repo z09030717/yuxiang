@@ -11,7 +11,7 @@ import { createReply } from './bot.js';
 import { checkNumber, claimable, parseInvoice } from './invoice.js';
 import { downloadStations, parseStations, parseWhen } from './rail.js';
 import { netflixIsOld, parseCinema, parseNetflix } from './movies.js';
-import { parseFeed } from './news.js';
+import { getArticle, parseFeed } from './news.js';
 import { parseHistory, parseIntraday, withLatest } from './history.js';
 import { matchQuote, parseQuotes, searchQuotes } from './quotes.js';
 import { parseClose, parseStock } from './stock.js';
@@ -407,6 +407,10 @@ test('今日新聞：抓中央社、由 AI 挑選，標題用原文，每次換�
   assert.match(JSON.stringify(await createReply(sayAs('O', '今日新聞'))), /潑飲料/);
   assert.equal(asked, 1);
   assert.equal(parseFeed('<html>').length, 0);
+  // 上拉視窗只給標題和開頭那一段
+  const article = await getArticle('https://www.cna.com.tw/news/1.aspx');
+  assert.deepEqual([article.title, article.content], ['潑飲料 A & B', '內容1']);
+  assert.equal(await getArticle('https://www.cna.com.tw/news/none.aspx'), null);
 });
 
 test('新聞原文：中央社在上拉視窗打開，其他網址照原本的方式', () => {

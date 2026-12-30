@@ -11,7 +11,7 @@
   body.weather { --photo: url(bg-weather.jpg); --shade: .66; }
   body.rail { --photo: url(bg-rail.webp); --shade: .2; }
   body.invoice { --photo: url(bg-invoice.jpg); --shade: .5; }
-  body.movie, body.stock { --photo: url(bg-movie.jpg); --shade: .86; }
+  body.movie, body.stock, body.news { --photo: url(bg-movie.jpg); --shade: .86; }
   body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(rgb(10 14 26 / var(--shade)), rgb(10 14 26 / var(--shade))), var(--photo) center / cover no-repeat; }
   [hidden] { display: none !important; }
   main { max-width: 480px; margin: 0 auto; padding: 12px 14px 20px; display: grid; gap: 10px; }
@@ -136,6 +136,9 @@
   .panel dt { color: #BDC1C6; } .panel dd { margin: 0; text-align: right; } .panel dd:nth-of-type(odd) { margin-right: 10px; }
   .panel button { width: 100%; margin-top: 12px; padding: 9px; background: #3C4043; color: #FFF; }
   .panel small { display: block; margin-top: 8px; text-align: center; font-size: 12px; color: #BDC1C6; }
+  #news .panel { padding: 16px; }
+  #news h2 { margin-top: 4px; font-size: 21px; line-height: 1.45; }
+  #news p { margin-top: 10px; font-size: 17px; line-height: 1.75; }
   .chart { margin-top: 8px; padding-top: 9px; border-top: 1px solid rgb(255 255 255 / .16); }
   .chart nav { display: flex; align-items: center; gap: 5px; }
   .chart nav button { flex: 1; width: auto; margin: 0; padding: 4px 0; white-space: nowrap; font-size: 13px; background: rgb(255 255 255 / .12); }
@@ -240,6 +243,15 @@
   <div id="market" class="panel" hidden></div>
   <div id="quote" class="panel" hidden></div>
   <div id="others" aria-label="其他符合的股票"></div>
+</main>
+<main id="news" hidden>
+  <article class="panel">
+    <time id="newsTime"></time>
+    <h2 id="newsTitle"></h2>
+    <p id="newsText"></p>
+    <button type="button" id="newsMore">看全文</button>
+    <small>來源：中央社｜全文在中央社網站，會有廣告</small>
+  </article>
 </main>
 <p id="status" role="status">載入中…</p>
 <script>
@@ -904,16 +916,29 @@ async function startLiff() {
   }
 }
 
+// 新聞：先顯示標題和開頭那一段，按「看全文」才換成中央社的網頁
+async function showNews(path) {
+  const url = `https://www.cna.com.tw/news/${path}.aspx`;
+  const article = await fetch(`/article?path=${path}`).then((res) => (res.ok ? res.json() : null)).catch(() => null);
+  if (!article?.content) return location.replace(url); // 太舊的新聞找不到內容，直接看原文
+  const [date, clock] = new Date(article.time + 8 * HOUR).toISOString().split('T'); // 臺灣時間
+  $('newsTime').textContent = `${Number(date.slice(5, 7))}/${Number(date.slice(8))} ${clock.slice(0, 5)}`;
+  $('newsTitle').textContent = article.title;
+  $('newsText').textContent = article.content;
+  $('newsMore').onclick = () => { location.href = url; };
+  $('status').textContent = '';
+  $('news').hidden = false;
+}
+
 async function start() {
   // 用 LIFF 打開時，網址的參數會放在 liff.state 裡
   const params = new URLSearchParams(location.search);
   const query = params.has('type') ? params : new URLSearchParams((params.get('liff.state') ?? '').split('?')[1]);
   const wanted = query.get('type');
-  document.body.className = ['weather', 'invoice', 'movie', 'stock'].includes(wanted) ? wanted : 'rail'; // 決定背景照片
-  // 從卡片按「看原文」「看即時股價」進來，直接換成中央社、Yahoo 股市的網頁
+  document.body.className = ['weather', 'invoice', 'movie', 'stock', 'news'].includes(wanted) ? wanted : 'rail'; // 決定背景照片
   const path = query.get('path'); // 例如 aipl/202612300047
-  if (/^\w+\/\w+$/.test(path)) return location.replace(`https://www.cna.com.tw/news/${path}.aspx`);
-  const quote = query.get('quote'); // 例如 2330.TW
+  if (/^\w+\/\w+$/.test(path)) return showNews(path);
+  const quote = query.get('quote'); // 從卡片按「看即時股價」進來，例如 2330.TW，直接換成 Yahoo 股市的網頁
   if (/^\w+\.TWO?$/.test(quote)) return location.replace(`https://tw.stock.yahoo.com/quote/${quote}`);
   const res = await fetch('/rail/options');
   if (!res.ok) throw new Error(await res.text());

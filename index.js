@@ -11,6 +11,7 @@ import { getQuotes, searchQuotes } from './quotes.js';
 import { hasRailKey, STATIONS } from './rail.js';
 import { getStock, keepStockFresh } from './stock.js';
 import { BOOKING } from './messages.js';
+import { getArticle } from './news.js';
 import { LIFF_ID } from './texts.js';
 import { CITIES, getHourly, getWeekForecast, hoursOfDay, isPlace, next24Hours, TOWNS } from './weather.js';
 
@@ -126,6 +127,13 @@ app.get('/intraday', async (req, res) => {
     console.error('大盤盤中資料失敗：', err.message);
     res.sendStatus(503);
   }
+});
+
+// 上拉視窗的新聞：標題和開頭那一段
+app.get('/article', async (req, res) => {
+  const article = await getArticle(`https://www.cna.com.tw/news/${req.query.path}.aspx`);
+  if (article) res.json(article);
+  else res.sendStatus(404);
 });
 
 // 上拉視窗的電影排行：Netflix 台灣排行和電影院票房

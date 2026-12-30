@@ -543,7 +543,7 @@ export function newsMessage({ news, time }) {
     spacing: 'md',
     paddingTop: '10px',
     paddingBottom: '10px',
-    action: { type: 'uri', label: '看原文', uri: newsLink(url) },
+    action: { type: 'uri', label: '看新聞', uri: newsLink(url) },
     contents: [
       { type: 'text', text: `${no}`, size: 'lg', weight: 'bold', color: '#FFCC00', flex: 0 },
       {

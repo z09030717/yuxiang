@@ -45,15 +45,38 @@ const SCHEMA = {
   },
 };
 
-async function pickNews() {
-  const [hot, ...feeds] = await Promise.all(
-    [HOT_URL, ...FEEDS.map(feedUrl)].map((url) =>
+const articles = new Map(); // 網址 → 新聞，給上拉視窗顯示開頭那一段
+let fetchedAt = 0;
+
+const fetchFeeds = (urls) =>
+  Promise.all(
+    urls.map((url) =>
       fetchFeed(url).catch((err) => {
         console.error('新聞來源失敗：', err.message);
         return [];
       }),
     ),
   );
+
+function remember(feeds) {
+  fetchedAt = Date.now();
+  for (const [url, { time }] of articles) if (time < Date.now() - 3 * DAY) articles.delete(url);
+  for (const item of feeds.flat()) if (item.title && item.time) articles.set(item.url, item);
+}
+
+// 上拉視窗的新聞：{ title, content, time }，找不到時回傳 null
+export async function getArticle(url) {
+  // 程式重新啟動後會忘記，要重新抓；5 分鐘內不重複抓
+  if (!articles.has(url) && Date.now() > fetchedAt + 5 * 60 * 1000) remember(await fetchFeeds(FEEDS.map(feedUrl)));
+  const article = articles.get(url);
+  if (!article) return null;
+  const { title, content, time } = article;
+  return { title, content: content.replace(/<[^>]+>/g, '').trim(), time };
+}
+
+async function pickNews() {
+  const [hot, ...feeds] = await fetchFeeds([HOT_URL, ...FEEDS.map(feedUrl)]);
+  remember(feeds);
   const urls = new Set();
   const list = feeds.flat().filter(({ title, url, time }) => {
     // 同一則新聞可能出現在兩個分類
