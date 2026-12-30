@@ -10,7 +10,7 @@
   /* 背景照片放在 public 資料夾，想換照片就換掉同名的檔案；shade 是蓋在照片上的深色，數字越大越暗 */
   body.weather { --photo: url(bg-weather.jpg); --shade: .66; }
   body.rail { --photo: url(bg-rail.webp); --shade: .2; }
-  body.invoice { --photo: url(bg-invoice-night.webp); --shade: .1; --at: 30%; } /* at 是照片左右要露出的位置，0% 最左邊；下面的選單圖用的是另一張 bg-invoice.webp */
+  body.invoice { --photo: url(bg-invoice-stars.jpg); --shade: 0; } /* 下面的選單圖用的是另一張 bg-invoice.webp */
   body.movie, body.stock, body.news { --photo: url(bg-movie.jpg); --shade: .86; }
   body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(rgb(10 14 26 / var(--shade)), rgb(10 14 26 / var(--shade))), var(--photo) var(--at, 50%) 50% / cover no-repeat; }
   [hidden] { display: none !important; }
@@ -497,7 +497,17 @@ function shine(button) {
 const type = () => document.querySelector('[name=type]:checked').value;
 const fill = (select, items) => select.replaceChildren(...items.map(([label, value]) => new Option(label, value)));
 
+// 還沒選的時候顯示「未選」，選了別的就不能再選回來
+const showEmpty = (select) => {
+  select.prepend(Object.assign(new Option('未選', ''), { hidden: true }));
+  select.value = '';
+};
+
 function fillStations(side, wanted) {
+  if (!$(side + 'City').value) {
+    $(side + 'Station').replaceChildren();
+    return showEmpty($(side + 'Station'));
+  }
   const list = options.stations[type()].filter(({ city }) => city === $(side + 'City').value);
   fill($(side + 'Station'), list.map(({ name, text }) => [name, text]));
   const main = $(side + 'City').value.slice(0, 2); // 預設選和縣市同名的車站，例如臺中市 → 臺中
@@ -508,7 +518,8 @@ function fillStations(side, wanted) {
 function select(side, city, station) {
   const cities = [...new Set(options.stations[type()].map((item) => item.city))];
   fill($(side + 'City'), cities.map((name) => [name, name]));
-  $(side + 'City').value = cities.includes(city) ? city : cities[0];
+  if (city === '') showEmpty($(side + 'City'));
+  else $(side + 'City').value = cities.includes(city) ? city : cities[0];
   fillStations(side, station);
 }
 
@@ -568,7 +579,7 @@ function drawMap() {
   const [from, to] = [stationNow('from'), stationNow('to')];
   for (const [side, id, station] of [['from', 'mapFrom', from], ['to', 'mapTo', to]]) {
     $(id).setAttribute('aria-pressed', side === mapSide);
-    $(id).querySelector('b').textContent = station?.name ?? '';
+    $(id).querySelector('b').textContent = station?.name ?? '未選';
   }
   const side = { from: '選出發', to: '選到達' }[mapSide];
   $('mapHint').textContent = side ? `${side}：${mapCity ? '點車站' : '點縣市'}` : '選好了，可以查詢班次';
@@ -589,6 +600,7 @@ function startSide(side) {
   clearTimeout(mapTimer);
   mapSide = side;
   mapCity = '';
+  $('status').textContent = '';
   drawMap();
 }
 
@@ -612,7 +624,9 @@ function pickPlace({ city, text }) {
   select(mapSide, city, text);
   mapCity = city;
   drawMap();
-  mapTimer = setTimeout(() => startSide(mapSide === 'from' ? 'to' : ''), 550); // 停一下看到選了哪站，再拉遠
+  const other = mapSide === 'from' ? 'to' : 'from';
+  const next = mapSide === 'from' || !stationNow(other) ? other : ''; // 另一邊還沒選就換選那邊
+  mapTimer = setTimeout(() => startSide(next), 550); // 停一下看到選了哪站，再拉遠
 }
 
 // 從今天開始的日期，例如 { name: '明天', text: '12/30' }
@@ -706,6 +720,10 @@ function buildText() {
 }
 
 async function search() {
+  if (!$('fromStation').value || !$('toStation').value) {
+    $('status').textContent = `請先選${$('fromStation').value ? '到達' : '出發'}車站。`;
+    return;
+  }
   if ($('fromStation').value === $('toStation').value) {
     $('status').textContent = '出發和到達是同一站，請換一站。';
     return;
@@ -1634,7 +1652,16 @@ $('listView').onclick = () => chooseView(false);
 $('mapFrom').onclick = () => startSide('from');
 $('mapTo').onclick = () => startSide('to');
 $('mapSwap').onclick = () => { const { from, to } = choice(); apply({ from: to, to: from }); startSide(mapSide); };
-$('resetMap').onclick = () => { map?.resetAngle(); startSide('from'); }; // 回到全台灣、原本的角度，從出發重新選
+// 全部重來：起訖站清空，日期時間回到現在，地圖回到全台灣和原本的角度
+$('resetMap').onclick = () => {
+  apply({ from: ['', ''], to: ['', ''] });
+  $('dates').firstChild.click();
+  $('dates').scrollLeft = 0;
+  setTime('');
+  $('status').textContent = '';
+  map?.resetAngle();
+  startSide('from');
+};
 $('allTaiwan').onclick = () => startSide(mapSide);
 $('whenLine').onclick = () => $('whenLine').setAttribute('aria-expanded', $('pick').classList.toggle('dated'));
 $('search').onclick = search;
