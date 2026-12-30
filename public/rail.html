@@ -10,9 +10,10 @@
   /* 背景照片放在 public 資料夾，想換照片就換掉同名的檔案；shade 是蓋在照片上的深色，數字越大越暗 */
   body.weather { --photo: url(bg-weather.jpg); --shade: .66; }
   body.rail { --photo: url(bg-rail.webp); --shade: .2; }
-  body.invoice { --photo: url(bg-invoice.webp); --shade: .15; --at: 14%; } /* at 是照片左右要露出的位置，0% 最左邊 */
+  body.invoice { --photo: url(bg-invoice-page.jpg); --shade: .2; } /* 下面的選單圖用的是另一張 bg-invoice.webp */
   body.movie, body.stock, body.news { --photo: url(bg-movie.jpg); --shade: .86; }
   body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(rgb(10 14 26 / var(--shade)), rgb(10 14 26 / var(--shade))), var(--photo) var(--at, 50%) 50% / cover no-repeat; }
+  body.invoice::before { inset: -6px 0; } /* 照片最上面有一條黑邊，推到畫面外 */
   [hidden] { display: none !important; }
   main { max-width: 480px; margin: 0 auto; padding: 12px 14px 20px; display: grid; gap: 10px; }
   .types { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -199,7 +200,7 @@
   #screen.near { background: rgb(70 58 10 / .95); outline: 2px solid #FFCC00; outline-offset: -2px; } #screen.near strong { color: #FFCC00; }
   #screen.lose #answer strong { color: #C9CED8; }
   #keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  #keys button { height: 48px; font-size: 24px; background: rgb(38 42 53 / .94); color: #FFF; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  #keys button { height: 48px; font-size: 24px; background: rgb(14 20 32 / .58); color: #FFF; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
   #keys button:active { background: #FFCC00; color: #17181A; }
   #keys [data-key="clear"] { font-size: 16px; }
   /* 對獎結果：最新輸入的在最上面，太多時在框裡捲動 */
