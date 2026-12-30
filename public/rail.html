@@ -43,7 +43,7 @@
   /* 選站方式：選單或地圖，放在車種的右邊 */
   .hero { position: relative; }
   #views { position: absolute; right: 16px; bottom: 0; display: flex; border-radius: 20px; background: var(--box); }
-  #views button { padding: 6px 15px; border-radius: 20px; background: none; color: #C9CED8; font-size: 15px; font-weight: 400; }
+  #views button { --light: #FF8A1F; /* 選到時是白底，白光會看不見，所以用橘光 */ padding: 6px 15px; border-radius: 20px; background: none; color: #C9CED8; font-size: 15px; font-weight: 400; }
   #views button[aria-pressed="true"] { background: #FFF; color: #14171D; font-weight: 700; }
   /* 地圖選站（map）：整頁剛好一個畫面高，左邊是 3D 台灣（public/map.js），右邊是縣市或車站的選單 */
   #pick:not(.map) :is(#ends, #stage, #whenLine) { display: none; }
@@ -286,7 +286,7 @@
   #trainRows tr { animation-name: slide; } /* 班次只能左右滑進來，上下移動會讓清單對不準 */
   /* 按鈕上的一條斜光，由 shine() 產生，刷完就移除 */
   .light { position: fixed; z-index: 9; overflow: hidden; pointer-events: none; }
-  .light i { position: absolute; top: 0; left: 0; height: 100%; background: linear-gradient(90deg, transparent, rgb(255 255 255 / .75), transparent); }
+  .light i { position: absolute; top: 0; left: 0; height: 100%; background: linear-gradient(90deg, transparent, var(--light, rgb(255 255 255 / .75)), transparent); }
   #slots .new { animation: pick .2s ease-out; }
   .busy { animation: breathe 1s ease-in-out infinite; }
   @keyframes pick { from { transform: scale(.88); } 55% { transform: scale(1.05); } }
@@ -475,6 +475,8 @@ function shine(button) {
   const { left, top, width, height } = button.getBoundingClientRect();
   const box = Object.assign(document.createElement('div'), { className: 'light' });
   Object.assign(box.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`, borderRadius: getComputedStyle(button).borderRadius });
+  const color = getComputedStyle(button).getPropertyValue('--light'); // 按鈕可以自己指定光的顏色
+  if (color) box.style.setProperty('--light', color);
   const line = box.appendChild(document.createElement('i'));
   const size = Math.min(Math.max(width * .16, 14), 36); // 光的粗細
   const lean = height / 2; // 斜的程度，讓光完全從按鈕外面進來、出去
