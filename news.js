@@ -1,6 +1,6 @@
 // 負責：從中央社即時新聞挑出今天的重大新聞（挑選規則請到 texts.js 的 NEWS_RULE 修改）
 import { askJson } from './ai.js';
-import { NEWS_DETAIL_RULE, NEWS_RULE } from './texts.js';
+import { NEWS_RULE } from './texts.js';
 
 // 中央社公開的即時新聞：政治、社會、生活、地方、國際、兩岸（沒有抓財經、娛樂和體育）
 const FEEDS = ['politics', 'social', 'lifehealth', 'local', 'intworld', 'mainland'];
@@ -61,7 +61,7 @@ const fetchFeeds = (urls) =>
 function remember(feeds) {
   fetchedAt = Date.now();
   for (const [url, { time }] of articles) if (time < Date.now() - 3 * DAY) articles.delete(url);
-  for (const item of feeds.flat()) if (item.title && item.time) articles.set(item.url, { ...item, detail: articles.get(item.url)?.detail });
+  for (const item of feeds.flat()) if (item.title && item.time) articles.set(item.url, item);
 }
 
 // 上拉視窗的新聞：{ title, content, time }，找不到時回傳 null
@@ -72,42 +72,6 @@ export async function getArticle(url) {
   if (!article) return null;
   const { title, content, time } = article;
   return { title, content: content.replace(/<[^>]+>/g, '').trim(), time };
-}
-
-const DETAIL_SCHEMA = {
-  type: 'ARRAY',
-  items: {
-    type: 'OBJECT',
-    properties: { title: { type: 'STRING' }, text: { type: 'STRING' } },
-    required: ['title', 'text'],
-  },
-};
-
-// 從中央社的網頁取出內文，去掉太短的（編輯署名、宣傳文字）
-export function parseBody(html) {
-  const [, body = ''] = html.split('class="paragraph"');
-  return [...body.matchAll(/<p>([\s\S]*?)<\/p>/g)]
-    .map(([, text]) => text.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&(lt|gt|quot|#39|apos|amp);/g, (entity) => ENTITIES[entity]).trim())
-    .filter((text) => text.length > 30)
-    .join('\n');
-}
-
-async function writeDetail({ title, content, url }) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(8_000) });
-  if (!res.ok) throw new Error(`中央社網頁回應 ${res.status}`);
-  const body = parseBody(await res.text());
-  if (body.length < content.length + 80) return []; // 原文就只有開頭那一段，沒有更多可以整理
-  const parts = await askJson(NEWS_DETAIL_RULE, `【標題】${title}\n【讀者已經看過的開頭】${content}\n【新聞原文】\n${body.slice(0, 6000)}`, DETAIL_SCHEMA);
-  return parts.map((part) => ({ title: part.title.trim(), text: part.text.trim() })).filter(({ text }) => text);
-}
-
-// 上拉視窗的詳細內容：AI 讀完原文後用自己的話整理，[{ title, text }]；同一則大家共用，只問一次 AI
-export async function getDetail(url) {
-  if (!(await getArticle(url))) return null;
-  const article = articles.get(url);
-  article.detail ??= writeDetail(article);
-  article.detail.catch(() => { article.detail = null; }); // 失敗時下次重新整理
-  return article.detail;
 }
 
 async function pickNews() {
