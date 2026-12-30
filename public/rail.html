@@ -8,10 +8,10 @@
   * { box-sizing: border-box; margin: 0; }
   body { font: 16px/1.5 system-ui, "PingFang TC", "Microsoft JhengHei", sans-serif; background: #17181A; color: #FFF; }
   /* 背景照片放在 public 資料夾，想換照片就換掉同名的檔案；shade 是蓋在照片上的深色，數字越大越暗 */
-  body.weather { --photo: url(bg-weather.jpg); --shade: .66; }
+  body.weather { --photo: url(bg-weather.jpg); --shade: .5; }
   body.rail { --photo: url(bg-rail.webp); --shade: .2; }
   body.invoice { --photo: url(bg-invoice-stars.jpg); --shade: 0; } /* 下面的選單圖用的是另一張 bg-invoice.webp */
-  body.movie, body.stock, body.news { --photo: url(bg-movie.jpg); --shade: .86; }
+  body.movie, body.stock, body.news { --photo: url(bg-movie.jpg); --shade: .95; }
   body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(rgb(10 14 26 / var(--shade)), rgb(10 14 26 / var(--shade))), var(--photo) var(--at, 50%) 50% / cover no-repeat; }
   [hidden] { display: none !important; }
   main { max-width: 480px; margin: 0 auto; padding: 12px 14px 20px; display: grid; gap: 10px; }
@@ -43,8 +43,8 @@
   /* 選站方式：選單或地圖，放在車種的右邊 */
   .hero { position: relative; }
   #views { position: absolute; right: 16px; bottom: 0; display: flex; border-radius: 20px; background: var(--box); }
-  #views button { --light: #FF8A1F; /* 選到時是白底，白光會看不見，所以用橘光 */ padding: 6px 15px; border-radius: 20px; background: none; color: #C9CED8; font-size: 15px; font-weight: 400; }
-  #views button[aria-pressed="true"] { background: #FFF; color: #14171D; font-weight: 700; }
+  #views button { padding: 6px 15px; border-radius: 20px; background: none; color: #C9CED8; font-size: 15px; font-weight: 400; }
+  #views button[aria-pressed="true"] { background: var(--accent); color: #14171D; font-weight: 700; }
   /* 地圖選站（map）：整頁剛好一個畫面高，左邊是 3D 台灣（public/map.js），右邊是縣市或車站的選單 */
   #pick:not(.map) :is(#ends, #stage, #whenLine) { display: none; }
   #pick.map { display: flex; flex-direction: column; min-width: 0; height: 100vh; height: 100dvh; }
@@ -116,7 +116,7 @@
   #trains th [aria-pressed="true"] { color: var(--accent); font-weight: 700; } #trains th [aria-pressed="true"]::after { content: "▴"; color: inherit; }
   #trainRows tr { cursor: pointer; transition: background-color .18s; } #trainRows tr:active { background: rgb(255 255 255 / .1); }
   #trainRows .chosen { background: rgb(255 154 61 / .26); }
-  #trainsNote.chosen { font-weight: 700; color: var(--accent); }
+  #trainsNote.chosen { justify-self: center; align-self: center; padding: 3px 14px; border-radius: 14px; background: var(--box); font-weight: 700; color: var(--accent); }
   .trip p { margin-top: 8px; font-size: 14px; color: #E8EAED; } .trip p.bad { color: #FFD84D; }
   #trains.open { max-height: none; }
   #trains > #trainBox { flex: 0 1 auto; min-height: 80px; margin-top: 10px; border-radius: 14px; background: var(--box); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #8D95A2 transparent; }
@@ -141,18 +141,21 @@
   #trains.open #more { margin: 0; padding-top: 8px; }
   .go:has(#sendTrip[hidden]) { grid-template-columns: 1fr; }
   .place { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #weather { --card: rgb(14 20 34 / .72); }
   #city, #town { font-weight: 700; }
-  #now { display: flex; align-items: center; gap: 10px; min-height: 76px; }
+  .card { min-width: 0; padding: 0 8px 6px; border-radius: 14px; background: var(--card); }
+  #now { display: flex; align-items: center; gap: min(10px, 2vw); min-height: 76px; }
   #icon { font-size: 40px; } #temp { font-size: 42px; font-weight: 400; min-width: 64px; }
   #details, #when { font-size: 13px; color: #E8EAED; }
   #details { white-space: nowrap; }
   #chart:focus { outline: none; }
   #chart:focus-visible { outline: 1px solid #5F6368; outline-offset: 2px; border-radius: 8px; }
   #when { margin-left: auto; text-align: right; }
-  #when b { display: block; font-size: 16px; color: #FFF; }
+  #when b { display: block; font-size: min(16px, 3.9vw); white-space: nowrap; color: #FFF; }
+  @media (max-width: 359px) { #when b { white-space: normal; } }
   #chart { width: 100%; display: block; touch-action: pan-y; cursor: ew-resize; user-select: none; -webkit-user-select: none; }
-  #hint { text-align: center; font-size: 12px; color: #E8EAED; }
-  #days { display: grid; grid-template-columns: repeat(7, 1fr); }
+  #hint { text-align: center; font-size: 12px; color: #B9C0CC; }
+  #days { display: grid; grid-template-columns: repeat(7, 1fr); border-radius: 12px; background: var(--card); }
   #days button { padding: 8px 0; background: none; color: #E8EAED; font-size: 13px; font-weight: 400; line-height: 1.5; }
   #days button[aria-pressed="true"] { background: rgb(255 255 255 / .22); }
   #days b { display: block; color: #E8EAED; } #days i { display: block; font-style: normal; font-size: 22px; }
@@ -286,7 +289,7 @@
   #trainRows tr { animation-name: slide; } /* 班次只能左右滑進來，上下移動會讓清單對不準 */
   /* 按鈕上的一條斜光，由 shine() 產生，刷完就移除 */
   .light { position: fixed; z-index: 9; overflow: hidden; pointer-events: none; }
-  .light i { position: absolute; top: 0; left: 0; height: 100%; background: linear-gradient(90deg, transparent, var(--light, rgb(255 255 255 / .75)), transparent); }
+  .light i { position: absolute; top: 0; left: 0; height: 100%; background: linear-gradient(90deg, transparent, rgb(255 255 255 / .75), transparent); }
   #slots .new { animation: pick .2s ease-out; }
   .busy { animation: breathe 1s ease-in-out infinite; }
   @keyframes pick { from { transform: scale(.88); } 55% { transform: scale(1.05); } }
@@ -303,6 +306,7 @@
     <select id="city" aria-label="縣市"></select>
     <select id="town" aria-label="地區"></select>
   </div>
+  <div class="card">
   <div id="now">
     <span id="icon"></span><strong id="temp"></strong>
     <div id="details"></div>
@@ -310,6 +314,7 @@
   </div>
   <svg id="chart" viewBox="0 0 360 160" role="slider" tabindex="0" aria-label="拖曳看不同時間的天氣"></svg>
   <p id="hint"></p>
+  </div>
   <div id="days"></div>
   <button type="button" id="askWeather">傳到聊天室</button>
 </main>
@@ -475,8 +480,6 @@ function shine(button) {
   const { left, top, width, height } = button.getBoundingClientRect();
   const box = Object.assign(document.createElement('div'), { className: 'light' });
   Object.assign(box.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`, borderRadius: getComputedStyle(button).borderRadius });
-  const color = getComputedStyle(button).getPropertyValue('--light'); // 按鈕可以自己指定光的顏色
-  if (color) box.style.setProperty('--light', color);
   const line = box.appendChild(document.createElement('i'));
   const size = Math.min(Math.max(width * .16, 14), 36); // 光的粗細
   const lean = height / 2; // 斜的程度，讓光完全從按鈕外面進來、出去
@@ -989,7 +992,7 @@ function showDay(index) {
   const hours = hourPoints(hourly, day.date, isToday);
   // 只有前幾天有逐時資料，後面的日子改畫一週最高、最低溫
   view = { days, index, trend: !hours, points: hours ?? days.map((item) => ({ ...item, temp: item.max })) };
-  $('hint').textContent = hours ? '👆 在曲線上左右拖曳，看每個時間的天氣' : '這天還沒有逐時資料，顯示一週最高溫和最低溫';
+  $('hint').textContent = hours ? '左右拖曳曲線，看每個時間的天氣' : '這天還沒有逐時資料，顯示一週最高溫和最低溫';
   $('days').replaceChildren(...days.map((item, i) => {
     const button = document.createElement('button');
     button.type = 'button';
