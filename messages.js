@@ -264,7 +264,7 @@ export const BOOKING = {
 
 // 車次卡片最上面：照片背景 public/rail-card.jpg，兩個站名中間用一條線連起來
 function railHeader({ system, name, from, to, notice }, when) {
-  const accent = system === 'thsr' ? '#FF9A3D' : '#4DE8A0'; // 高鐵橘、台鐵薄荷綠；照片是藍色的，不要用藍色
+  const accent = system === 'thsr' ? '#FF9A3D' : '#FFD23F'; // 高鐵橘、台鐵黃；照片是藍色的，不要用藍色
   const baseUrl = process.env.RENDER_EXTERNAL_URL;
   const station = (text) => ({ type: 'text', text, color: '#FFFFFF', size: text.length > 4 ? 'lg' : 'xxl', weight: 'bold', align: 'center', flex: 4, adjustMode: 'shrink-to-fit' });
   const dot = (style) => ({ type: 'box', layout: 'vertical', flex: 0, width: '11px', height: '11px', cornerRadius: '6px', borderWidth: '3px', borderColor: accent, contents: [], ...style });
