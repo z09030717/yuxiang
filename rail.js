@@ -131,6 +131,9 @@ export function parseStations(input, names) {
   return (normalize(input).match(pattern) ?? []).slice(0, 2);
 }
 
+// 「自強(3000)(EMU3000 型電車)」是新自強，其他自強號是舊型；「莒光(無身障座位)」這種只留前面的名稱
+const trainType = (name) => (name.startsWith('自強(3000)') ? '新自強' : name.replace(/\(.*$/, ''));
+
 const toMinutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
 // 把兩種時刻表整理成同樣的格式，依發車時間排序
@@ -150,7 +153,7 @@ export function parseTrains(system, data, from, to) {
           if (!start || !end || info.SuspendedFlag || start.SuspendedFlag || end.SuspendedFlag) return [];
           return {
             no: info.TrainNo,
-            type: info.TrainTypeName.Zh_tw.replace(/\(.*$/, ''),
+            type: trainType(info.TrainTypeName.Zh_tw),
             fareKey: `${info.TrainTypeCode}-${info.Direction}`, // 台鐵票價依車種和方向計算
             depart: start.DepartureTime,
             arrive: end.ArrivalTime,

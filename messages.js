@@ -249,9 +249,15 @@ function trainRow(texts, style = {}, cellStyles = []) {
   };
 }
 
+// 官方訂票網頁：身分證和付款都在官網填，不會經過機器人；官網不能用網址帶入站名和日期
+const BOOKING = {
+  tra: 'https://www.railway.gov.tw/tra-tip-web/tip/tip001/tip121/query',
+  thsr: 'https://irs.thsrc.com.tw/IMINT/?locale=tw',
+};
+
 // 車次卡片最上面：照片背景 public/rail-card.jpg，兩個站名中間用一條線連起來
 function railHeader({ system, name, from, to, notice }, when) {
-  const accent = system === 'thsr' ? '#FF9A3D' : '#5CC8FF'; // 高鐵橘、台鐵亮藍，要和深色照片分得開
+  const accent = system === 'thsr' ? '#FF9A3D' : '#4DE8A0'; // 高鐵橘、台鐵薄荷綠；照片是藍色的，不要用藍色
   const baseUrl = process.env.RENDER_EXTERNAL_URL;
   const station = (text) => ({ type: 'text', text, color: '#FFFFFF', size: text.length > 4 ? 'lg' : 'xxl', weight: 'bold', align: 'center', flex: 4, adjustMode: 'shrink-to-fit' });
   const dot = (style) => ({ type: 'box', layout: 'vertical', flex: 0, width: '11px', height: '11px', cornerRadius: '6px', borderWidth: '3px', borderColor: accent, contents: [], ...style });
@@ -347,7 +353,15 @@ function railBubble({ system, name, from, to, trains, hasMore, freeSeat, live, n
       layout: 'vertical',
       spacing: 'sm',
       contents: [
-        ...(hasMore ? [{ type: 'button', style: 'secondary', height: 'sm', action: later }] : []),
+        ...(last ? [{
+          type: 'box',
+          layout: 'horizontal',
+          spacing: 'sm',
+          contents: [
+            ...(hasMore ? [{ type: 'button', style: 'secondary', height: 'sm', action: later }] : []),
+            { type: 'button', style: 'primary', color, height: 'sm', action: { type: 'uri', label: '🎫 訂票', uri: BOOKING[system] } },
+          ],
+        }] : []),
         note,
       ],
     },
