@@ -9,7 +9,8 @@
   body { font: 16px/1.5 system-ui, "PingFang TC", "Microsoft JhengHei", sans-serif; background: #17181A; color: #FFF; }
   /* 背景照片放在 public 資料夾，想換照片就換掉同名的檔案；shade 是蓋在照片上的深色，數字越大越暗 */
   body.weather { --photo: url(bg-weather.jpg); --shade: .66; }
-  body.rail { --photo: url(bg-rail.webp); --shade: .3; }
+  body.rail { background: #14171D; } /* 查車次是整片深色，不放照片 */
+  body.rail::before { display: none; }
   body.invoice { --photo: url(bg-invoice.jpg); --shade: .5; }
   body.movie, body.stock { --photo: url(bg-movie.jpg); --shade: .86; }
   body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(rgb(10 14 26 / var(--shade)), rgb(10 14 26 / var(--shade))), var(--photo) center / cover no-repeat; }
@@ -22,9 +23,8 @@
   .types label:has(:focus-visible), select:focus-visible, button:focus-visible { outline: 3px solid #FFF; outline-offset: 2px; }
   select { width: 100%; min-width: 0; height: 46px; padding: 0 6px; font-size: 16px; color: #FFF; background: #262A35; border: 1px solid #6B7280; border-radius: 10px; }
   button { font: inherit; font-weight: 700; border: 0; border-radius: 12px; cursor: pointer; }
-  /* 查車次：--accent 是代表色，高鐵橘、台鐵藍 */
-  #rail { --accent: #FF9A3D; max-width: 452px; margin: 14px auto; width: calc(100% - 28px); gap: 14px; padding: 14px 16px 16px; border-radius: 20px; background: #14171D; color: #FFF; }
-  #rail:has([value=tra]:checked) { --accent: #5CB8FF; }
+  /* 查車次：--accent 是代表色，台鐵和高鐵都用橘色 */
+  #rail { --accent: #FF9A3D; gap: 16px; padding: 16px 18px 20px; }
   #rail :focus-visible { outline-color: var(--accent); }
   #rail .types { gap: 0; padding: 4px; border-radius: 13px; background: #262B34; }
   #rail .types label { padding: 9px; border-radius: 10px; font-size: 17px; font-weight: 400; background: none; color: #C9CED8; }
@@ -44,12 +44,12 @@
   #rail .stop select:last-child { justify-self: start; width: auto; field-sizing: content; max-width: 100%; padding-right: 24px; font-size: 24px; font-weight: 700; text-overflow: ellipsis; }
   #swap { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: #262B34; color: var(--accent); }
   /* 日期一排，左右拉動 */
-  #dates { display: flex; gap: 8px; min-width: 0; margin: 0 -16px; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; }
+  #dates { display: flex; gap: 8px; min-width: 0; margin: 0 -18px; padding: 2px 18px; overflow-x: auto; scrollbar-width: none; }
   #dates::-webkit-scrollbar { display: none; }
   #dates button { flex: none; width: 60px; padding: 7px 0; font-size: 13px; font-weight: 400; line-height: 1.4; background: #262B34; color: #C9CED8; }
   #dates b { display: block; font-size: 17px; color: #FFF; }
-  #dates button[aria-pressed="true"] { background: var(--accent); }
-  #dates button[aria-pressed="true"], #dates button[aria-pressed="true"] b { color: #14171D; }
+  #dates button[aria-pressed="true"] { background: #FFF; color: #444; }
+  #dates button[aria-pressed="true"] b { color: #14171D; }
   @media (max-width: 359px) {
     .route { gap: 8px; } .stop { gap: 8px; } #swap { width: 40px; height: 40px; }
     #rail .stop select:last-child { padding-right: 17px; font-size: 20px; }
@@ -97,7 +97,7 @@
   #movies span { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
   #movies small { flex: none; text-align: right; font-size: 13px; color: #DADCE0; }
   .actions { display: grid; grid-template-columns: 1fr 2.4fr; gap: 10px; }
-  #book { padding: 13px 0; font-size: 18px; background: none; color: var(--accent); border: 1.5px solid var(--accent); }
+  #book { padding: 13px 0; font-size: 18px; background: none; color: #FFF; border: 1.5px solid #5A6270; }
   #search, #check { padding: 14px; font-size: 18px; background: #FFCC00; color: #17181A; }
   #search { background: var(--accent); color: #14171D; }
   button:disabled { opacity: .5; }
