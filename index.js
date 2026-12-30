@@ -12,7 +12,7 @@ import { getQuotes, searchQuotes } from './quotes.js';
 import { hasRailKey, searchTrains, STATIONS } from './rail.js';
 import { getStock, keepStockFresh } from './stock.js';
 import { BOOKING } from './messages.js';
-import { getArticle } from './news.js';
+import { getArticle, getDetail } from './news.js';
 import { LIFF_ID, RAIL_ERROR } from './texts.js';
 import { CITIES, getHourly, getWeekForecast, hoursOfDay, isPlace, next24Hours, TOWNS } from './weather.js';
 
@@ -173,6 +173,18 @@ app.get('/article', async (req, res) => {
   const article = await getArticle(`https://www.cna.com.tw/news/${req.query.path}.aspx`);
   if (article) res.json(article);
   else res.sendStatus(404);
+});
+
+// 新聞的詳細內容，要等 AI 整理，所以和開頭分開載入
+app.get('/article/detail', async (req, res) => {
+  try {
+    const detail = await getDetail(`https://www.cna.com.tw/news/${req.query.path}.aspx`);
+    if (detail) res.json(detail);
+    else res.sendStatus(404);
+  } catch (err) {
+    console.error('整理新聞失敗：', err.message);
+    res.sendStatus(503);
+  }
 });
 
 // 上拉視窗的電影排行：Netflix 台灣排行和電影院票房

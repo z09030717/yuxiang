@@ -11,7 +11,7 @@ import { createReply } from './bot.js';
 import { checkNumber, claimable, parseInvoice } from './invoice.js';
 import { downloadStations, parseStations, parseWhen, searchTrains } from './rail.js';
 import { netflixIsOld, parseCinema, parseNetflix } from './movies.js';
-import { getArticle, parseFeed } from './news.js';
+import { getArticle, getDetail, parseFeed } from './news.js';
 import { parseHistory, parseIntraday, withLatest } from './history.js';
 import { matchQuote, parseQuotes, searchQuotes } from './quotes.js';
 import { parseClose, parseStock } from './stock.js';
@@ -435,6 +435,27 @@ test('今日新聞：抓中央社、由 AI 挑選，標題用原文，每次換�
   const article = await getArticle('https://www.cna.com.tw/news/1.aspx');
   assert.deepEqual([article.title, article.content], ['潑飲料 A & B', '內容1']);
   assert.equal(await getArticle('https://www.cna.com.tw/news/none.aspx'), null);
+  // 詳細內容：讀原文請 AI 整理；失敗下次重來，成功後大家共用
+  let html = '';
+  let details = 0;
+  mock.method(globalThis, 'fetch', async (url, options) => {
+    if (String(url).includes('cna.com.tw')) return html ? new Response(html) : new Response('壞掉', { status: 500 });
+    details += 1;
+    const { text } = JSON.parse(options.body).contents[0].parts[0];
+    assert.match(text, /很長的內文/);
+    assert.doesNotMatch(text, /編輯：某某|<a/);
+    return aiReply(JSON.stringify([{ title: '經過', text: '整理好的內容' }, { title: '空的', text: ' ' }]));
+  });
+  const url = 'https://www.cna.com.tw/news/1.aspx';
+  await assert.rejects(getDetail(url));
+  html = `<div class="paragraph"><p>${'很長的內文'.repeat(40)}<a href="x">連結</a></p><p>（編輯：某某）</p></div>`;
+  assert.deepEqual(await getDetail(url), [{ title: '經過', text: '整理好的內容' }]);
+  await getDetail(url);
+  assert.equal(details, 1);
+  assert.equal(await getDetail('https://www.cna.com.tw/news/none.aspx'), null);
+  html = '<div class="paragraph"><p>只有一段</p></div>'; // 原文沒有更多內容時不用問 AI
+  assert.deepEqual(await getDetail('https://www.cna.com.tw/news/10.aspx'), []);
+  assert.equal(details, 1);
 });
 
 test('新聞原文：中央社在上拉視窗打開，其他網址照原本的方式', () => {
