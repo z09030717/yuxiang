@@ -65,7 +65,7 @@
     #rail .stop select:last-child { padding-right: 17px; font-size: 19px; }
   }
   /* 查到的班次：同一個視窗換成清單，按「重新選」回到選站 */
-  /* 整頁剛好一個畫面高；班次太多時只有清單的框會變矮，在框裡面滑動 */
+  /* 滑動：整頁剛好一個畫面高，清單在框裡面滑；展開（open）：清單全部列出，整頁往下滑，按鈕固定在下面 */
   #trains { display: flex; flex-direction: column; max-height: 100vh; max-height: 100dvh; padding: 12px 16px 10px; }
   #trains > * { flex: none; }
   .trip { padding: 12px 16px 14px; border-radius: 14px; background: var(--box); text-align: center; }
@@ -73,9 +73,20 @@
   .trip header b { padding: 2px 14px; border-radius: 14px; background: var(--accent); color: #14171D; }
   #back { padding: 6px 10px; font-size: inherit; background: rgb(255 255 255 / .16); color: #FFF; }
   .route { display: grid; grid-template-columns: 1fr 64px 1fr; align-items: center; gap: 10px; margin-top: 10px; font-size: 24px; font-weight: 700; line-height: 1.25; }
-  .route i { height: 3px; border-radius: 2px; background: var(--accent); }
+  /* 兩站中間的線是「回程」按鈕 */
+  #flip { height: 32px; padding: 0; border: 2px solid var(--accent); border-radius: 16px; background: none; color: var(--accent); font-size: 14px; line-height: 1; }
+  #trains th button { padding: 9px 0; margin: -9px 0; background: none; color: inherit; font-size: 13px; font-weight: 400; }
+  #trains th button::after { content: "▾"; margin-left: 1px; color: #7E8794; }
+  #trains th [aria-pressed="true"] { color: var(--accent); font-weight: 700; } #trains th [aria-pressed="true"]::after { content: "▴"; color: inherit; }
+  #trainRows tr { cursor: pointer; transition: background-color .18s; } #trainRows tr:active { background: rgb(255 255 255 / .1); }
+  #trainRows .chosen { background: rgb(255 154 61 / .26); }
+  #trainsNote.chosen { font-weight: 700; color: var(--accent); }
   .trip p { margin-top: 8px; font-size: 14px; color: #E8EAED; } .trip p.bad { color: #FFD84D; }
+  #trains.open { max-height: none; }
   #trains > #trainBox { flex: 0 1 auto; min-height: 80px; margin-top: 10px; border-radius: 14px; background: var(--box); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #8D95A2 transparent; }
+  #trains:not(.open) #trainBox.touched { scroll-snap-type: y mandatory; scroll-padding-top: var(--head); } /* 停下來時不會切到一半 */
+  #trains.open #trainBox { overflow: clip; }
+  #trainRows tr { height: var(--row); scroll-snap-align: start; }
   #trains table { width: 100%; border-collapse: collapse; font-size: min(15px, 3.8vw); font-variant-numeric: tabular-nums; }
   #trains th { position: sticky; top: 0; z-index: 1; background: #1B2029; padding: 9px 0; font-size: 13px; font-weight: 400; color: #C9CED8; }
   #trains td { padding: 11px 0; border-top: 1px solid rgb(255 255 255 / .14); }
@@ -86,7 +97,12 @@
   #trains .ok { color: #6BE09A; } #trains .late { color: #FF9C94; font-weight: 700; }
   #trains #none { margin-top: 10px; padding: 22px 16px; border-radius: 14px; background: var(--box); text-align: center; }
   #trainsNote { margin: 8px 0; font-size: min(13px, 3.4vw); text-align: center; text-shadow: 0 1px 4px #000; }
-  #more { margin-top: 8px; font-size: 14px; font-weight: 700; text-align: center; color: var(--accent); text-shadow: 0 1px 4px #000; }
+  #more { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; font-size: 15px; font-weight: 700; text-shadow: 0 1px 4px #000; }
+  #more div { display: flex; border-radius: 10px; background: #1B2029; }
+  #more button { padding: 6px 18px; border-radius: 10px; font-size: 15px; background: none; color: #C9CED8; }
+  #more button[aria-pressed="true"] { background: var(--accent); color: #14171D; }
+  #trains.open #trainFoot { position: sticky; bottom: 0; margin: 0 -16px -10px; padding: 0 16px 10px; background: #141820; }
+  #trains.open #more { margin: 0; padding-top: 8px; }
   .go:has(#sendTrip[hidden]) { grid-template-columns: 1fr; }
   .place { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   #city, #town { font-weight: 700; }
@@ -228,10 +244,15 @@
   .tabs [aria-pressed="true"] { animation: none; }
   main:not([hidden]), #clock, #trains, #entry, #prizes, #results, #quote, #market, #movies details[open] p { animation: rise .28s ease-out; }
   #trainRows tr, #movies li { animation: rise .3s ease-out backwards; animation-delay: calc(min(var(--i, 0), 10) * 30ms); }
+  #trainRows tr { animation-name: slide; } /* 班次只能左右滑進來，上下移動會讓清單對不準 */
+  /* 光線從右上角暈開到左下角，由 shine() 產生，播完就移除 */
+  .light { position: fixed; inset: 0; z-index: 9; overflow: hidden; pointer-events: none; mix-blend-mode: screen; }
+  .light i { position: absolute; left: 0; top: 0; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 240 210 / .85), rgb(255 180 90 / .4) 45%, transparent); }
   #slots .new { animation: pick .2s ease-out; }
   .busy { animation: breathe 1s ease-in-out infinite; }
   @keyframes pick { from { transform: scale(.88); } 55% { transform: scale(1.05); } }
   @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+  @keyframes slide { from { opacity: 0; transform: translateX(18px); } }
   @keyframes breathe { 50% { opacity: .55; } }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
@@ -294,21 +315,29 @@
   <div id="trains" hidden>
     <div class="trip">
       <header><button type="button" id="back">‹ 重新選</button><span id="tripWhen"></span><b id="tripType"></b></header>
-      <div class="route"><span id="tripFrom"></span><i></i><span id="tripTo"></span></div>
+      <div class="route"><span id="tripFrom"></span><button type="button" id="flip" aria-label="查回程">⇄ 回程</button><span id="tripTo"></span></div>
       <p id="tripNotice"></p>
     </div>
     <div id="trainBox">
     <table>
-      <thead><tr><th>車次</th><th>時間</th><th>車程</th><th>全票</th><th>狀態</th></tr></thead>
+      <thead><tr><th>車次</th><th><button type="button" data-sort="depart">時間</button></th><th><button type="button" data-sort="minutes">車程</button></th><th><button type="button" data-sort="price">全票</button></th><th>狀態</th></tr></thead>
       <tbody id="trainRows"></tbody>
     </table>
     </div>
-    <p id="more"></p>
     <p id="none">這個時間以後沒有班次了，請改查隔天。</p>
-    <p id="trainsNote"></p>
-    <div class="go">
-      <button type="button" id="bookTrip">訂票</button>
-      <button type="button" id="sendTrip">傳到聊天室</button>
+    <div id="trainFoot">
+      <div id="more">
+        <span id="total"></span>
+        <div role="group" aria-label="清單的看法">
+          <button type="button" id="slideList">滑動</button>
+          <button type="button" id="openList">展開</button>
+        </div>
+      </div>
+      <p id="trainsNote"></p>
+      <div class="go">
+        <button type="button" id="bookTrip">訂票</button>
+        <button type="button" id="sendTrip">傳到聊天室</button>
+      </div>
     </div>
   </div>
 </main>
@@ -379,6 +408,26 @@ const SAVE_KEY = 'rail-choice';
 let options; // 伺服器給的 { liffId, basicId, stations: { tra: [{ city, name, text }], thsr: [...] } }
 let liffReady = false;
 const canSend = () => liffReady || /Android|iPhone|iPad/.test(navigator.userAgent); // 電腦版沒辦法把文字傳回聊天室
+
+// 光線從右上角暈開到左下角：有給 element 就只在那顆按鈕上，沒給就掃過整個畫面
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+function shine(element) {
+  if (calm.matches) return;
+  const box = Object.assign(document.createElement('div'), { className: 'light' });
+  const { left, top, width, height } = element?.getBoundingClientRect() ?? { left: 0, top: 0, width: innerWidth, height: innerHeight };
+  if (element) Object.assign(box.style, { inset: 'auto', left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`, borderRadius: getComputedStyle(element).borderRadius });
+  const light = box.appendChild(document.createElement('i'));
+  const size = Math.max(width, height) * 1.3;
+  light.style.width = light.style.height = `${size}px`;
+  document.body.append(box);
+  light.animate([
+    { transform: `translate(${width - size / 2}px, ${-size / 2}px) scale(.2)`, opacity: 0 },
+    { opacity: .9, offset: .25 },
+    { opacity: .85, offset: .88 },
+    { transform: `translate(${-size / 2}px, ${height - size / 2}px) scale(1.2)`, opacity: 0 },
+  ], { duration: element ? 600 : 1100 }).onfinish = () => box.remove();
+}
 
 const type = () => document.querySelector('[name=type]:checked').value;
 const fill = (select, items) => select.replaceChildren(...items.map(([label, value]) => new Option(label, value)));
@@ -509,15 +558,36 @@ async function search() {
   $('search').textContent = '查詢中…';
   $('search').classList.add('busy');
   try {
-    const res = await fetch(`/trains?q=${encodeURIComponent(buildText())}`);
-    if (!res.ok) throw new Error(res.status === 503 ? await res.text() : '查不到這兩站的車次，請換一站。');
-    showTrains(await res.json());
+    showTrains(await fetchTrains());
   } catch (err) {
-    $('status').textContent = err instanceof TypeError ? '連線失敗，請再試一次。' : err.message;
+    $('status').textContent = err.message;
   } finally {
     $('search').disabled = false;
     $('search').textContent = '查詢班次';
     $('search').classList.remove('busy');
+  }
+}
+
+async function fetchTrains() {
+  const res = await fetch(`/trains?q=${encodeURIComponent(buildText())}`).catch(() => { throw new Error('連線失敗，請再試一次。'); });
+  if (!res.ok) throw new Error(res.status === 503 ? await res.text() : '查不到這兩站的車次，請換一站。');
+  return res.json();
+}
+
+// 「回程」：起訖對調，日期和時間不變，直接再查一次
+async function searchBack() {
+  const before = choice();
+  $('flip').disabled = true;
+  $('flip').classList.add('busy');
+  apply({ from: before.to, to: before.from });
+  try {
+    showTrains(await fetchTrains());
+  } catch (err) {
+    apply(before); // 查不到就留在原本的班次
+    $('trainsNote').textContent = err.message;
+  } finally {
+    $('flip').disabled = false;
+    $('flip').classList.remove('busy');
   }
 }
 
@@ -533,7 +603,7 @@ function showTrains(trip) {
   const { date, time, results } = trip;
   const [result] = results;
   if (!result) throw new Error('這兩站沒有直達的車，請換一站。');
-  const { system, name, from, to, trains, freeSeat, live, notice } = result;
+  const { name, from, to, trains, notice } = result;
   $('tripType').textContent = name;
   $('tripWhen').textContent = `${shortDate(date)} ${weekdayOf(date)} ${time === '00:00' ? '整天' : `${time} 後`}`;
   $('tripFrom').textContent = from;
@@ -541,30 +611,72 @@ function showTrains(trip) {
   $('tripNotice').hidden = !notice;
   $('tripNotice').textContent = notice ? `${notice.ok ? '●' : '⚠️'} ${notice.text}` : '';
   $('tripNotice').className = notice && !notice.ok ? 'bad' : '';
-  $('trainRows').replaceChildren(...trains.map(({ type: kind, no, depart, arrive, minutes, price: fare, delay }, i) => {
-    const row = document.createElement('tr');
-    row.style.setProperty('--i', i); // 一列接一列滑進來
-    const [status, className] = trainStatus(delay, notice);
-    const length = `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
-    row.append(node('td', `${kind} ${no}`), node('td', `${depart}→${arrive}`), node('td', length), node('td', fare === null ? '－' : `$${fare}`), node('td', status, className));
-    return row;
-  }));
   $('trainBox').hidden = !trains.length;
   $('none').hidden = trains.length > 0;
   $('bookTrip').parentNode.hidden = !trains.length;
   $('sendTrip').hidden = !canSend();
-  const seats = freeSeat ? `自由座 $${freeSeat}｜` : '';
-  const hasDelay = trains.some(({ delay }) => Number.isInteger(delay));
-  const status = notice ? '狀態為全線營運狀況' : hasDelay ? `狀態是 ${live} 的資料` : live && trains.length ? '列車開出後才有誤點資料' : '不含誤點';
-  $('trainsNote').textContent = `${seats}${status}｜資料：TDX`;
   shownTrip = trip;
   if (history.state !== 'trains') history.pushState('trains', ''); // 手機的返回鍵會回到選站，不會直接關掉視窗
   togglePage(true);
-  const box = $('trainBox');
-  box.scrollTop = 0;
-  $('more').textContent = `滑動全部 ${trains.length} 班 ▾`;
-  $('more').hidden = true;
-  $('more').hidden = box.firstElementChild.offsetHeight <= box.clientHeight + 1; // 放得下就不用提示
+  drawTrains();
+  shine();
+}
+
+// 依照點選的標題排序；一樣的時候，早開的排前面。沒有票價的排最後
+function drawTrains() {
+  const { sort = 'depart', results: [{ trains, notice }] } = shownTrip;
+  const sorted = trains.toSorted((a, b) => (sort === 'depart' ? 0 : (a[sort] ?? Infinity) - (b[sort] ?? Infinity)) || a.depart.localeCompare(b.depart));
+  $('trainRows').replaceChildren(...sorted.map((train, i) => {
+    const { type: kind, no, depart, arrive, minutes, price: fare, delay } = train;
+    const row = document.createElement('tr');
+    row.style.setProperty('--i', i); // 一列接一列滑進來
+    row.dataset.no = no;
+    row.tabIndex = 0;
+    const [status, className] = trainStatus(delay, notice);
+    const length = `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
+    row.append(node('td', `${kind} ${no}`), node('td', `${depart}→${arrive}`), node('td', length), node('td', fare === null ? '－' : `$${fare}`), node('td', status, className));
+    row.onclick = () => chooseTrain(shownTrip.chosen === no ? null : no); // 再點一次取消
+    row.onkeydown = ({ key }) => { if (key === 'Enter') row.click(); };
+    return row;
+  }));
+  for (const button of document.querySelectorAll('[data-sort]')) button.setAttribute('aria-pressed', button.dataset.sort === sort);
+  $('trainBox').scrollTop = 0;
+  chooseTrain(shownTrip.chosen ?? null);
+  fitTrains();
+}
+
+const chosenTrain = () => shownTrip?.results[0].trains.find(({ no }) => no === shownTrip.chosen);
+
+function chooseTrain(no) {
+  shownTrip.chosen = no; // 記在班次資料裡，訂票後返回時還在
+  for (const row of $('trainRows').children) row.classList.toggle('chosen', row.dataset.no === no);
+  $('sendTrip').textContent = no ? '傳這班到聊天室' : '傳到聊天室';
+  showNote();
+}
+
+// 清單下面那一行：平常是資料說明，點了一班車就換成倒數
+function showNote() {
+  const { date, results: [{ trains, freeSeat, live, notice }] } = shownTrip;
+  const train = chosenTrain();
+  $('trainsNote').className = train ? 'chosen' : '';
+  if (train) {
+    const left = Math.ceil((Date.parse(`${date}T${train.depart}:00+08:00`) + (train.delay ?? 0) * 60_000 - Date.now()) / 60_000);
+    const days = Math.floor(left / 1440);
+    const wait = days ? `${days} 天 ${Math.floor((left % 1440) / 60)} 小時` : left >= 60 ? `${Math.floor(left / 60)} 小時 ${left % 60} 分` : `${left} 分鐘`;
+    $('trainsNote').textContent = `${train.type} ${train.no}：${left > 0 ? `還有 ${wait}發車` : '已經發車'}${train.delay > 0 ? `（含晚 ${train.delay} 分）` : ''}`;
+    return;
+  }
+  const hasDelay = trains.some(({ delay }) => Number.isInteger(delay));
+  const status = notice ? '狀態為全線狀況' : hasDelay ? `狀態 ${live}` : live && trains.length ? '開車後才有誤點' : '不含誤點';
+  $('trainsNote').textContent = [trains.length && '點班次看倒數', freeSeat && `自由座 $${freeSeat}`, status, '資料：TDX'].filter(Boolean).join('｜');
+}
+
+// 傳到聊天室：有點選班次就從那一班開始列
+function sendTrains() {
+  const train = chosenTrain();
+  if (!train) return send(buildText(), $('sendTrip'));
+  const { date, results: [{ name }] } = shownTrip;
+  return send(`${name} ${$('fromStation').value}到${$('toStation').value} ${shortDate(date)} ${train.depart}`, $('sendTrip'));
 }
 
 // 到官方訂票網頁前，先記住目前的畫面；從那裡按返回時網頁會重新載入，要還原成離開時的樣子
@@ -574,7 +686,7 @@ let shownTrip = null; // 正在看的班次，選站畫面是 null
 
 function openBooking() {
   if (!options) return;
-  try { sessionStorage.setItem(BOOK_KEY, JSON.stringify({ choice: choice(), day, time: $('time').value, trip: shownTrip, scroll: $('trainBox').scrollTop })); } catch {}
+  try { sessionStorage.setItem(BOOK_KEY, JSON.stringify({ choice: choice(), day, time: $('time').value, trip: shownTrip, scroll: $('trainBox').scrollTop, pageScroll: scrollY })); } catch {}
   location.href = options.booking[type()]; // 直接在同一個視窗換成台鐵或高鐵的官方訂票網頁
 }
 
@@ -586,6 +698,48 @@ function takeSaved() {
   } catch {
     return null;
   }
+}
+
+const LIST_KEY = 'train-list'; // 記住每個人喜歡「滑動」還是「展開」
+let isOpen = false;
+try { isOpen = localStorage.getItem(LIST_KEY) === 'open'; } catch {}
+
+// 排好班次清單：滑動時框裡剛好放得下整數班，不會切到一半
+function fitTrains() {
+  const box = $('trainBox');
+  const rows = $('trainRows').children;
+  if (!rows.length || $('trains').hidden) {
+    $('more').hidden = true;
+    return;
+  }
+  const { scrollTop } = box;
+  box.classList.remove('touched'); // 排版時先關掉自動對齊，不然清單會自己跳一班
+  const height = (element) => element.getBoundingClientRect().height;
+  const head = height(box.querySelector('thead'));
+  box.style.setProperty('--head', `${head}px`);
+  box.style.height = '';
+  box.style.removeProperty('--row');
+  $('trains').classList.remove('open');
+  $('more').hidden = true;
+  const isLong = box.firstElementChild.offsetHeight > box.clientHeight + 1; // 一個畫面放不下，才需要選滑動或展開
+  $('more').hidden = !isLong;
+  $('trains').classList.toggle('open', isLong && isOpen);
+  $('total').textContent = isOpen ? `全部 ${rows.length} 班` : `滑動全部 ${rows.length} 班`;
+  $('slideList').setAttribute('aria-pressed', !isOpen);
+  $('openList').setAttribute('aria-pressed', isOpen);
+  if (!isLong || isOpen) return;
+  const space = box.clientHeight - head;
+  const count = Math.max(Math.floor(space / height(rows[0])), 1);
+  box.style.setProperty('--row', `${Math.floor(space / count)}px`); // 剩下的空間平均分給每一列
+  box.style.height = `${head + count * height(rows[0])}px`;
+  box.scrollTop = scrollTop;
+}
+
+function chooseList(open) {
+  isOpen = open;
+  try { localStorage.setItem(LIST_KEY, open ? 'open' : 'slide'); } catch {}
+  fitTrains();
+  scrollTo(0, 0);
 }
 
 function togglePage(isTrains) {
@@ -1297,8 +1451,15 @@ async function start() {
   if (before.time) openClock(before.time);
   if (before.trip) showTrains(before.trip);
   $('trainBox').scrollTop = before.scroll;
+  scrollTo(0, before.pageScroll);
 }
 
+// 點任何按鈕都有光；用 capture 是因為有些按鈕點了會馬上重畫，要先記下位置
+document.addEventListener('click', ({ target }) => {
+  const pressed = target.closest('button, .types label, summary, #trainRows tr');
+  if (pressed) shine(pressed);
+}, true);
+for (const input of document.querySelectorAll('.types input')) input.addEventListener('change', () => shine()); // 換分頁時整個畫面掃過一次
 for (const side of ['from', 'to']) $(side + 'City').onchange = () => fillStations(side);
 for (const input of document.querySelectorAll('[name=type]')) input.onchange = () => options && apply(choice());
 $('swap').onclick = () => { $('swap').firstChild.animate([{ transform: 'rotate(-180deg)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' }); if (options) { const { from, to } = choice(); apply({ from: to, to: from }); } };
@@ -1308,7 +1469,14 @@ $('anyTime').onclick = () => setTime('');
 $('back').onclick = () => { togglePage(false); if (history.state === 'trains') history.back(); };
 addEventListener('popstate', () => { if (!$('rail').hidden) togglePage(false); });
 $('bookTrip').onclick = openBooking;
-$('sendTrip').onclick = () => send(buildText(), $('sendTrip')); // 送出文字，機器人會回覆車次卡片
+$('slideList').onclick = () => chooseList(false);
+$('openList').onclick = () => chooseList(true);
+addEventListener('resize', fitTrains);
+for (const name of ['pointerdown', 'wheel']) $('trainBox').addEventListener(name, () => $('trainBox').classList.add('touched'), { passive: true });
+$('sendTrip').onclick = sendTrains; // 送出文字，機器人會回覆車次卡片
+$('flip').onclick = searchBack;
+for (const button of document.querySelectorAll('[data-sort]')) button.onclick = () => { shownTrip.sort = button.dataset.sort; drawTrains(); };
+setInterval(() => { if (chosenTrain()) showNote(); }, 10_000); // 倒數每 10 秒更新
 $('book').onclick = openBooking;
 $('askWeather').onclick = askWeather;
 $('city').onchange = () => { fillTowns(); showCity(); };
@@ -1338,7 +1506,7 @@ for (const input of document.querySelectorAll('[name=digits]')) input.onchange =
   typed = '';
   showNumbers();
 };
-start().catch((err) => { $('status').textContent = err.message || '載入失敗，請稍後再試。'; });
+start().then(() => shine()).catch((err) => { $('status').textContent = err.message || '載入失敗，請稍後再試。'; });
 </script>
 </body>
 </html>
