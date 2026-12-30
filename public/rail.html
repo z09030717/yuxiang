@@ -9,7 +9,7 @@
   body { font: 16px/1.5 system-ui, "PingFang TC", "Microsoft JhengHei", sans-serif; background: #17181A; color: #FFF; }
   /* 背景照片放在 public 資料夾，想換照片就換掉同名的檔案；shade 是蓋在照片上的深色，數字越大越暗 */
   body.weather { --photo: url(bg-weather.jpg); --shade: .66; }
-  body.rail { background: #F2F4F7; color: #1B1D22; } /* 查車次是淺色，照片只放在最上面 */
+  body.rail { background: #14171D; } /* 查車次是深色，照片只放在最上面 */
   body.rail::before { display: none; }
   body.invoice { --photo: url(bg-invoice.jpg); --shade: .5; }
   body.movie, body.stock { --photo: url(bg-movie.jpg); --shade: .86; }
@@ -23,32 +23,32 @@
   .types label:has(:focus-visible), select:focus-visible, button:focus-visible { outline: 3px solid #FFF; outline-offset: 2px; }
   select { width: 100%; min-width: 0; height: 46px; padding: 0 6px; font-size: 16px; color: #FFF; background: #262A35; border: 1px solid #6B7280; border-radius: 10px; }
   button { font: inherit; font-weight: 700; border: 0; border-radius: 12px; cursor: pointer; }
-  /* 查車次：上面是照片和台鐵、高鐵按鈕，下面是淺色表單；--accent 是代表色 */
-  #rail { --accent: #C2500F; gap: 0; padding: 0; }
+  /* 查車次：上面是照片和台鐵、高鐵按鈕，下面是深色表單；--accent 是代表色 */
+  #rail { --accent: #FF9A3D; gap: 0; padding: 0; }
   #rail :focus-visible { outline-color: var(--accent); }
   .hero { padding: 16px 20px 34px; color: #FFF; background: linear-gradient(rgb(6 12 24 / .25), rgb(6 12 24 / .55)), url(bg-rail.webp) center 45% / cover; }
   .hero h1 { font-size: 24px; line-height: 1.4; text-shadow: 0 1px 6px rgb(0 0 0 / .5); }
   #rail .types { display: flex; gap: 8px; margin-top: 10px; }
   #rail .types label { padding: 6px 22px; border-radius: 20px; font-size: 16px; font-weight: 400; background: rgb(0 0 0 / .5); }
-  #rail .types label:has(:checked) { font-weight: 700; background: #FFF; color: var(--accent); }
-  .sheet { display: grid; gap: 10px; margin-top: -18px; padding: 16px 16px 20px; border-radius: 18px 18px 0 0; background: #F2F4F7; }
-  .box { position: relative; min-width: 0; padding: 0 16px; border-radius: 14px; background: #FFF; box-shadow: 0 1px 3px rgb(0 0 0 / .1); }
-  .box small { font-size: 13px; color: #6B7280; }
+  #rail .types label:has(:checked) { font-weight: 700; background: var(--accent); color: #14171D; }
+  .sheet { display: grid; gap: 10px; margin-top: -18px; padding: 16px 16px 20px; border-radius: 18px 18px 0 0; background: #14171D; }
+  .box { position: relative; min-width: 0; padding: 0 16px; border-radius: 14px; background: #262B34; }
+  .box small { font-size: 13px; color: #A9B1BE; }
   .stop { display: grid; grid-template-columns: 28px 72px 1fr; align-items: center; gap: 14px; height: 60px; margin-right: 50px; }
-  .stop + .stop { border-top: 1px solid #E8EAEE; }
-  #rail select { appearance: none; -webkit-appearance: none; height: 44px; padding: 0 20px 0 0; border: 0; border-radius: 6px; color: #1B1D22;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%236B7280' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") right 2px center no-repeat; }
-  #rail option { background: #FFF; color: #1B1D22; }
+  .stop + .stop { border-top: 1px solid #3A414E; }
+  #rail select { appearance: none; -webkit-appearance: none; height: 44px; padding: 0 20px 0 0; border: 0; border-radius: 6px; color: #FFF;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23A9B1BE' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") right 2px center no-repeat; }
+  #rail option { background: #262B34; color: #FFF; }
   #rail .stop select:last-child { justify-self: start; width: auto; field-sizing: content; max-width: 100%; padding-right: 24px; font-size: 22px; font-weight: 700; text-overflow: ellipsis; }
-  #swap { position: absolute; right: 14px; top: 50%; display: grid; place-items: center; width: 44px; height: 44px; margin-top: -22px; border-radius: 50%; background: var(--accent); color: #FFF; }
+  #swap { position: absolute; right: 14px; top: 50%; display: grid; place-items: center; width: 44px; height: 44px; margin-top: -22px; border-radius: 50%; background: var(--accent); color: #14171D; }
   /* 日期一排，左右拉動 */
   #dates { display: flex; gap: 8px; min-width: 0; margin: 0 -16px; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; }
   #dates::-webkit-scrollbar { display: none; }
-  #dates button { flex: none; width: 60px; padding: 7px 0; font-size: 13px; font-weight: 400; line-height: 1.4; background: #FFF; color: #555B66; box-shadow: 0 1px 3px rgb(0 0 0 / .1); }
-  #dates b { display: block; font-size: 17px; color: #1B1D22; }
+  #dates button { flex: none; width: 60px; padding: 7px 0; font-size: 13px; font-weight: 400; line-height: 1.4; background: #262B34; color: #C9CED8; }
+  #dates b { display: block; font-size: 17px; color: #FFF; }
   #dates button[aria-pressed="true"] { background: var(--accent); }
-  #dates button[aria-pressed="true"], #dates button[aria-pressed="true"] b { color: #FFF; }
-  .time { display: flex; align-items: center; gap: 12px; padding-top: 4px; padding-bottom: 4px; font-size: 15px; color: #555B66; }
+  #dates button[aria-pressed="true"], #dates button[aria-pressed="true"] b { color: #14171D; }
+  .time { display: flex; align-items: center; gap: 12px; padding-top: 4px; padding-bottom: 4px; font-size: 15px; color: #C9CED8; }
   .time span { flex: none; }
   #rail .time select { font-size: 17px; font-weight: 700; text-align: right; text-align-last: right; }
   @media (max-width: 359px) {
@@ -97,7 +97,7 @@
   #movies small { flex: none; text-align: right; font-size: 13px; color: #DADCE0; }
   #book { padding: 9px; font-size: 16px; background: none; color: var(--accent); }
   #search, #check { padding: 14px; font-size: 18px; background: #FFCC00; color: #17181A; }
-  #search { margin-top: 4px; background: var(--accent); color: #FFF; }
+  #search { margin-top: 4px; background: var(--accent); color: #14171D; }
   button:disabled { opacity: .5; }
   #number { width: 100%; height: 58px; font-size: 28px; letter-spacing: 6px; text-align: center; color: #FFF; background: #262A35; border: 2px solid #FFCC00; border-radius: 12px; }
   #number::placeholder { font-size: 16px; letter-spacing: 0; color: #C4C9D4; }
