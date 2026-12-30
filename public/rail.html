@@ -11,7 +11,8 @@
   body.weather { --photo: url(bg-weather.jpg); --shade: .66; }
   body.rail { --photo: url(bg-rail.webp); --shade: .2; }
   body.invoice { --photo: url(bg-invoice-stars.jpg); --shade: 0; } /* 下面的選單圖用的是另一張 bg-invoice.webp */
-  body.movie, body.stock, body.news { --photo: url(bg-movie.jpg); --shade: .95; }
+  body.movie { --photo: url(bg-movie.jpg); --shade: .86; }
+  body.stock, body.news { --photo: url(bg-movie.jpg); --shade: .95; }
   body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(rgb(10 14 26 / var(--shade)), rgb(10 14 26 / var(--shade))), var(--photo) var(--at, 50%) 50% / cover no-repeat; }
   [hidden] { display: none !important; }
   main { max-width: 480px; margin: 0 auto; padding: 12px 14px 20px; display: grid; gap: 10px; }
@@ -133,10 +134,10 @@
   #trains .ok { color: #6BE09A; } #trains .late { color: #FF9C94; font-weight: 700; }
   #trains #none { margin-top: 10px; padding: 22px 16px; border-radius: 14px; background: var(--box); text-align: center; }
   #trainsNote { margin: 8px 0; font-size: min(13px, 3.4vw); text-align: center; text-shadow: 0 1px 4px #000; }
-  .more { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; font-size: 15px; font-weight: 700; text-shadow: 0 1px 4px #000; }
-  .more div { display: flex; border-radius: 10px; background: #1B2029; }
-  .more button { padding: 6px 18px; border-radius: 10px; font-size: 15px; background: none; color: #C9CED8; }
-  .more button[aria-pressed="true"] { background: var(--accent); color: #14171D; }
+  #more { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; font-size: 15px; font-weight: 700; text-shadow: 0 1px 4px #000; }
+  #more div { display: flex; border-radius: 10px; background: #1B2029; }
+  #more button { padding: 6px 18px; border-radius: 10px; font-size: 15px; background: none; color: #C9CED8; }
+  #more button[aria-pressed="true"] { background: var(--accent); color: #14171D; }
   #trains.open #trainFoot { position: sticky; bottom: 0; margin: 0 -16px -10px; padding: 0 16px 10px; background: #141820; }
   #trains.open #more { margin: 0; padding-top: 8px; }
   .go:has(#sendTrip[hidden]) { grid-template-columns: 1fr; }
@@ -170,26 +171,7 @@
   #genres button[aria-pressed="true"] { background: #FFCC00; color: #17181A; }
   #movies i, #credit { display: block; font-style: normal; font-size: 12px; color: #BDC1C6; }
   #credit { text-align: center; }
-  #movie { --accent: #FFCC00; }
-  #movies { padding: 0; list-style: none; }
-  #movieBox { border-radius: 14px; background: rgb(10 14 26 / .72); overflow: clip; }
-  #movieMore { margin: 0; }
-  #credit { padding: 10px 14px; border-top: 1px solid rgb(255 255 255 / .12); }
-  /* 滑動（slide）：整頁剛好一個畫面高，清單在框裡面滑，每一列一樣高，不會切到一半 */
-  #movie.slide { display: flex; flex-direction: column; height: 100vh; height: 100dvh; padding-bottom: 12px; }
-  #movie.slide > * { flex: none; }
-  #movie.slide #movieBox { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #8D95A2 transparent; }
-  #movie.slide #movieBox.touched { scroll-snap-type: y mandatory; }
-  #movie.slide li { border-top: 1px solid rgb(255 255 255 / .12); scroll-snap-align: start; } #movie.slide li:first-child { border-color: transparent; }
-  #movie.slide :is(summary, .row) { height: calc(var(--row) - 1px); padding-block: 0; }
-  #movie.slide #movies span { display: -webkit-box; max-height: 2.7em; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-  #movie.slide [open] summary { height: auto; min-height: calc(var(--row) - 1px); padding-block: 9px; } #movie.slide #movies [open] span { display: block; max-height: none; } /* 點開後顯示完整片名 */
-  #movie.slide #credit { height: var(--row); display: grid; align-items: center; padding: 0 14px; font-size: 11px; line-height: 1.35; scroll-snap-align: end; }
-  #movie.slide #toTop { bottom: 64px; }
-  #movie.slide ~ #status:empty { display: none; }
-  /* 展開（open）：全部列出來，整頁往下滑，切換的按鈕固定在下面 */
-  #movie.open #movieMore { position: sticky; bottom: 0; z-index: 1; margin: 0 -14px -20px; padding: 8px 14px 10px; background: #0D121D; }
-  #movie.open #toTop { bottom: 64px; }
+  #movies { padding: 0; list-style: none; border-radius: 14px; background: rgb(10 14 26 / .72); overflow: hidden; }
   #movies li + li { border-top: 1px solid rgb(255 255 255 / .12); }
   #movies summary, #movies .row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; }
   #movies summary { cursor: pointer; list-style: none; }
@@ -401,7 +383,7 @@
     </div>
     <p id="none">這個時間以後沒有班次了，請改查隔天。</p>
     <div id="trainFoot">
-      <div id="more" class="more">
+      <div id="more">
         <span id="total"></span>
         <div role="group" aria-label="清單的看法">
           <button type="button" id="slideList">滑動</button>
@@ -457,18 +439,9 @@
   </div>
   <div id="genres" role="group" aria-label="分類"></div>
   <p id="note"></p>
-  <div id="movieBox">
   <ol id="movies"></ol>
-  <p id="credit" hidden>片名、分類與簡介來自 TMDB。This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
-  </div>
-  <div id="movieMore" class="more" hidden>
-    <span id="movieTotal"></span>
-    <div role="group" aria-label="清單的看法">
-      <button type="button" id="slideMovies">滑動</button>
-      <button type="button" id="openMovies">展開</button>
-    </div>
-  </div>
   <button type="button" id="toTop" aria-label="回到最上面">▲<br>TOP</button>
+  <p id="credit" hidden>片名、分類與簡介來自 TMDB。This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
 </main>
 <main id="stock" hidden>
   <input id="stockInput" type="search" autocomplete="off" enterkeyhint="search" maxlength="25" placeholder="輸入名稱或代號，例如 0050、南亞科" aria-label="股票名稱或代號">
@@ -1329,54 +1302,6 @@ function showChart() {
     for (const line of lines) add(side, 'div', line);
     return item;
   }));
-  $('movieBox').scrollTop = 0;
-  fitMovies();
-}
-
-const MOVIE_KEY = 'movie-list'; // 記住每個人喜歡「滑動」還是「展開」，和班次分開記
-const MOVIE_ROW = 56; // 滑動時每一列至少多高
-let isMovieOpen = false;
-try { isMovieOpen = localStorage.getItem(MOVIE_KEY) === 'open'; } catch {}
-
-// 和班次一樣：滑動時把框的高度分給剛好整數列，展開時全部列出來
-function fitMovies() {
-  if ($('movie').hidden) return;
-  const box = $('movieBox');
-  const count = $('movies').children.length;
-  const { scrollTop } = box;
-  box.classList.remove('touched');
-  box.style.flex = box.style.height = '';
-  $('movie').classList.remove('open');
-  $('movie').classList.add('slide');
-  $('movieMore').hidden = false;
-  const space = box.clientHeight;
-  const isLong = count * MOVIE_ROW > space; // 一個畫面放不下，才需要選滑動或展開
-  $('movieMore').hidden = !isLong;
-  $('movie').classList.toggle('slide', isLong && !isMovieOpen);
-  $('movie').classList.toggle('open', isLong && isMovieOpen);
-  $('movieTotal').textContent = isMovieOpen ? `全部 ${count} 部` : `滑動全部 ${count} 部`;
-  $('slideMovies').setAttribute('aria-pressed', !isMovieOpen);
-  $('openMovies').setAttribute('aria-pressed', isMovieOpen);
-  showTop();
-  if (!isLong || isMovieOpen) return;
-  const rows = Math.max(Math.floor(space / MOVIE_ROW), 1);
-  const row = Math.floor(space / rows);
-  box.style.setProperty('--row', `${row}px`);
-  box.style.flex = 'none';
-  box.style.height = `${row * rows}px`;
-  box.scrollTop = scrollTop;
-}
-
-function chooseMovies(open) {
-  isMovieOpen = open;
-  try { localStorage.setItem(MOVIE_KEY, open ? 'open' : 'slide'); } catch {}
-  fitMovies();
-  scrollTo(0, 0);
-}
-
-// 往下滑一段後才出現 TOP；滑動時看框裡面，展開時看整頁
-function showTop() {
-  $('toTop').classList.toggle('on', Math.max(scrollY, $('movieBox').scrollTop) > 300);
 }
 
 async function showMovies() {
@@ -1721,21 +1646,8 @@ document.addEventListener('click', ({ target }) => {
 for (const side of ['from', 'to']) $(side + 'City').onchange = () => fillStations(side);
 for (const input of document.querySelectorAll('[name=type]')) input.onchange = () => { apply(choice()); startSide(mapSide || 'from'); };
 $('swap').onclick = () => { $('swap').firstChild.animate([{ transform: 'rotate(-180deg)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' }); const { from, to } = choice(); apply({ from: to, to: from }); };
-addEventListener('scroll', showTop, { passive: true });
-$('movieBox').addEventListener('scroll', showTop, { passive: true });
-$('toTop').onclick = () => { for (const area of [window, $('movieBox')]) area.scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' }); };
-$('slideMovies').onclick = () => chooseMovies(false);
-$('openMovies').onclick = () => chooseMovies(true);
-addEventListener('resize', fitMovies);
-for (const name of ['pointerdown', 'wheel']) $('movieBox').addEventListener(name, () => $('movieBox').classList.add('touched'), { passive: true });
-// 在框裡展開介紹時，看不完就把那一部移到最上面
-$('movies').addEventListener('toggle', ({ target }) => {
-  const box = $('movieBox');
-  if (!target.open || !$('movie').classList.contains('slide')) return;
-  const item = target.parentNode.getBoundingClientRect();
-  const { top, bottom } = box.getBoundingClientRect();
-  if (item.bottom > bottom) box.scrollBy({ top: item.top - top, behavior: calm.matches ? 'auto' : 'smooth' });
-}, true);
+addEventListener('scroll', () => $('toTop').classList.toggle('on', scrollY > 300), { passive: true });
+$('toTop').onclick = () => scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' });
 $('mapView').onclick = () => { if (!isMap()) chooseView(true); };
 $('listView').onclick = () => chooseView(false);
 $('mapFrom').onclick = () => startSide('from');
