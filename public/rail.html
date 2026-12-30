@@ -10,9 +10,9 @@
   /* 背景照片放在 public 資料夾，想換照片就換掉同名的檔案；shade 是蓋在照片上的深色，數字越大越暗 */
   body.weather { --photo: url(bg-weather.jpg); --shade: .66; }
   body.rail { --photo: url(bg-rail.webp); --shade: .2; }
-  body.invoice { --photo: url(bg-invoice.jpg); --shade: .5; }
+  body.invoice { --photo: url(bg-invoice.webp); --shade: .15; --at: 14%; } /* at 是照片左右要露出的位置，0% 最左邊 */
   body.movie, body.stock, body.news { --photo: url(bg-movie.jpg); --shade: .86; }
-  body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(rgb(10 14 26 / var(--shade)), rgb(10 14 26 / var(--shade))), var(--photo) center / cover no-repeat; }
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(rgb(10 14 26 / var(--shade)), rgb(10 14 26 / var(--shade))), var(--photo) var(--at, 50%) 50% / cover no-repeat; }
   [hidden] { display: none !important; }
   main { max-width: 480px; margin: 0 auto; padding: 12px 14px 20px; display: grid; gap: 10px; }
   .types { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -63,7 +63,9 @@
   #map { display: block; position: absolute; inset: 0 104px 0 0; width: calc(100% - 104px); height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
   #mapHint { position: absolute; left: 10px; top: 8px; font-size: 13px; pointer-events: none; text-shadow: 0 1px 3px #000; }
   /* 指北針：紅色那頭是北邊，點了扶正，再點變回 3D */
-  #compass { position: absolute; left: 8px; bottom: 8px; display: flex; align-items: center; gap: 6px; padding: 6px 11px 6px 9px; border-radius: 18px; background: rgb(12 18 26 / .82); color: #FFF; font-size: 13px; }
+  #compass, #resetMap { position: absolute; bottom: 8px; height: 34px; padding: 0 11px; border-radius: 17px; background: rgb(12 18 26 / .82); color: #FFF; font-size: 13px; white-space: nowrap; }
+  #compass { left: 8px; display: flex; align-items: center; gap: 6px; }
+  #resetMap { right: 112px; } /* 右邊 104px 是選單 */
   #places { grid-column: 2; display: flex; flex-direction: column; min-height: 0; background: rgb(12 18 26 / .72); }
   #placeList { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #8D95A2 transparent; }
   #places button { display: block; width: 100%; min-height: 42px; padding: 6px 10px; border-radius: 0; border-top: 1px solid rgb(255 255 255 / .1); background: none; color: #FFF; font-size: 16px; font-weight: 400; text-align: left; }
@@ -345,6 +347,7 @@
       <canvas id="map" aria-hidden="true"></canvas>
       <p id="mapHint" aria-live="polite"></p>
       <button type="button" id="compass"><svg width="16" height="22" viewBox="0 0 16 22" aria-hidden="true"><path d="M8 0l6 11H2z" fill="#FF5A4F"/><path d="M8 22l6-11H2z" fill="#E8EAED"/></svg><span></span></button>
+      <button type="button" id="resetMap">↺ 重設</button>
       <div id="places"><button type="button" id="allTaiwan">‹ 全台灣</button><div id="placeList"></div></div>
     </div>
     <button type="button" id="whenLine" aria-expanded="false"></button>
@@ -1631,6 +1634,7 @@ $('listView').onclick = () => chooseView(false);
 $('mapFrom').onclick = () => startSide('from');
 $('mapTo').onclick = () => startSide('to');
 $('mapSwap').onclick = () => { const { from, to } = choice(); apply({ from: to, to: from }); startSide(mapSide); };
+$('resetMap').onclick = () => { map?.resetAngle(); startSide('from'); }; // 回到全台灣、原本的角度，從出發重新選
 $('allTaiwan').onclick = () => startSide(mapSide);
 $('whenLine').onclick = () => $('whenLine').setAttribute('aria-expanded', $('pick').classList.toggle('dated'));
 $('search').onclick = search;

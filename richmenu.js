@@ -48,7 +48,7 @@ const MENUS = [
 const PHOTOS = {
   [WEATHER]: { file: 'bg-weather.jpg', shade: 0.42, position: '50%', accent: '#FFD23F' },
   [RAIL]: { file: 'bg-rail.webp', shade: 0.2, position: '50%', accent: '#FF9A3D' },
-  [INVOICE]: { file: 'bg-invoice.jpg', shade: 0.42, position: '50%', accent: '#5FE3A1' },
+  [INVOICE]: { file: 'bg-invoice.webp', shade: 0.1, position: '50%', accent: '#5FE3A1' },
   [AI]: { file: 'bg-movie.jpg', shade: 0.45, position: '50%', accent: '#C79BFF' },
 };
 

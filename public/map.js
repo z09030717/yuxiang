@@ -464,6 +464,11 @@ export function createMap(canvas, { counties, stations: places }, { onCity, onSt
         draw();
       } else fly();
     },
+    // 忘記自己調過的角度，下次 show 就會回到一開始的樣子
+    resetAngle() {
+      lean = null;
+      saveTilt();
+    },
     // 換要顯示的東西：stations 是這個車種全部的車站，city 是拉近的縣市（空白是全台），from、to 是起訖站
     show({ system, stations, city, from, to, isRoute }) {
       const at = (station) => station && { ...station, at: places[system][station.id] };
