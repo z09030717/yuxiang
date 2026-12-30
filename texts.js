@@ -27,16 +27,8 @@ export const MENU_CARD = [
     mode: "ai",
     reply: "🤖 直接打字問我就可以。\n\n問題會送到 Google Gemini 和 Tavily 處理，請不要輸入個人資料。",
   },
-  {
-    label: "🚆 台鐵",
-    mode: "rail",
-    reply: "🚆 輸入起訖站，例如：\n・台鐵 臺北到花蓮\n・台鐵 臺北到花蓮 明天 08:00",
-  },
-  {
-    label: "🚄 高鐵",
-    mode: "rail",
-    reply: "🚄 輸入起訖站，例如：\n・高鐵 臺北到左營\n・高鐵 臺北到左營 明天 08:00",
-  },
+  { label: "🚆 台鐵", page: "type=tra" },
+  { label: "🚄 高鐵", page: "type=thsr" },
   { label: "🧾 發票對獎", page: "type=invoice" },
   { label: "📰 今日新聞", news: true },
   { label: "📈 台股行情", page: "type=stock" },

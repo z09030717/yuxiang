@@ -8,11 +8,11 @@ import { getHistory, getIntraday, MARKET, withLatest } from './history.js';
 import { getLatestInvoices } from './invoice.js';
 import { getMovies, keepNetflixFresh } from './movies.js';
 import { getQuotes, searchQuotes } from './quotes.js';
-import { hasRailKey, STATIONS } from './rail.js';
+import { hasRailKey, searchTrains, STATIONS } from './rail.js';
 import { getStock, keepStockFresh } from './stock.js';
 import { BOOKING } from './messages.js';
 import { getArticle } from './news.js';
-import { LIFF_ID } from './texts.js';
+import { LIFF_ID, RAIL_ERROR } from './texts.js';
 import { CITIES, getHourly, getWeekForecast, hoursOfDay, isPlace, next24Hours, TOWNS } from './weather.js';
 
 const { LINE_CHANNEL_SECRET, LINE_CHANNEL_ACCESS_TOKEN, PORT = 3000 } = process.env;
@@ -151,6 +151,18 @@ app.get('/rail/options', async (req, res) => {
   } catch (err) {
     console.error('上拉視窗失敗：', err.message);
     res.status(503).type('text').send('🚧 目前無法使用，請稍後再試一次。');
+  }
+});
+
+// 上拉視窗的車次：q 是「台鐵 臺北到花蓮 12/30 08:00」這種文字，從那個時間到當天最後一班都列出來
+app.get('/trains', async (req, res) => {
+  try {
+    const trip = hasRailKey() ? await searchTrains(String(req.query.q ?? '').slice(0, 50), Infinity) : null;
+    if (trip) res.json(trip);
+    else res.sendStatus(404);
+  } catch (err) {
+    console.error('查詢車次失敗：', err.message);
+    res.status(503).type('text').send(RAIL_ERROR);
   }
 });
 

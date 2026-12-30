@@ -9,7 +9,7 @@ import { newsMessage, commentType, quoteMessage, videoMessage, weatherIcon } fro
 import { chartSvg, toPng, weekSvg } from './chart.js';
 import { createReply } from './bot.js';
 import { checkNumber, claimable, parseInvoice } from './invoice.js';
-import { downloadStations, parseStations, parseWhen } from './rail.js';
+import { downloadStations, parseStations, parseWhen, searchTrains } from './rail.js';
 import { netflixIsOld, parseCinema, parseNetflix } from './movies.js';
 import { getArticle, parseFeed } from './news.js';
 import { parseHistory, parseIntraday, withLatest } from './history.js';
@@ -356,8 +356,7 @@ test('電腦版選單：輸入「選單」給按鈕卡片，點了會切換功�
     const invoice = actions.find(({ label }) => label.includes('發票'));
     assert.match(invoice.uri, /liff\.line\.me.*type=invoice$/);
     assert.equal(invoice.altUri.desktop, 'https://example.com/rail.html?type=invoice');
-    assert.match((await tap('高鐵')).text, /高鐵 臺北到左營/);
-    assert.equal((await createReply(sayAs('P', '說明'))).text, RAIL_HELP);
+    assert.match(actions.find(({ label }) => label.includes('高鐵')).altUri.desktop, /type=thsr$/);
     await tap('AI');
     assert.equal((await createReply(sayAs('P', '說明'))).text, AI_HELP);
     assert.match((await tap('天氣')).text, /臺中/);
@@ -738,6 +737,9 @@ test('火車分頁：同時查高鐵和台鐵，停駛與已開走的不列出',
     // 票價查不到時仍然顯示卡片
     assert.equal((await ask('台北到花蓮')).contents.contents.length, 1);
     assert.match((await ask('高鐵 台北到花蓮')).text, /查不到/);
+    // 上拉視窗要列出全部班次，聊天室的卡片才限制班數
+    assert.equal((await searchTrains('台鐵 台北到高雄 明天', Infinity)).results[0].trains.length, 2);
+    assert.equal((await searchTrains('台鐵 台北到高雄 明天', 1)).results[0].hasMore, true);
     assert.equal((await ask('台北')).text, RAIL_HELP);
     // 選站網頁：依縣市排列；選「左營(舊城)」要查到舊城站，不是新左營
     const stations = await downloadStations('tra');

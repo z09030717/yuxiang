@@ -185,7 +185,7 @@ async function getFares(system, from, to) {
   }
 }
 
-async function searchSystem(system, stations, [from, to], { date, time }) {
+async function searchSystem(system, stations, [from, to], { date, time }, limit) {
   const { name, alias } = SYSTEMS[system];
   const start = alias[from] ?? from;
   const end = alias[to] ?? to;
@@ -198,7 +198,7 @@ async function searchSystem(system, stations, [from, to], { date, time }) {
   const trains = parseTrains(system, data, stations[start], stations[end])
     .filter(({ depart }) => depart >= time)
     .map((train) => ({ ...train, price: (system === 'thsr' ? fares.standard : fares[train.fareKey]) ?? null }));
-  return { system, name, from: start, to: end, freeSeat: fares.free ?? null, trains: trains.slice(0, SHOW), hasMore: trains.length > SHOW };
+  return { system, name, from: start, to: end, freeSeat: fares.free ?? null, trains: trains.slice(0, limit), hasMore: trains.length > limit };
 }
 
 // 查今天的車時，補上即時資料；抓不到就不補，車次照常顯示
@@ -227,8 +227,8 @@ async function addLives(results) {
   return Promise.all(results.map((result) => (result === tra ? traLive : addLive(result))));
 }
 
-// 回傳 { from, to, date, time, results }；看不出起訖站時回傳 null
-export async function searchTrains(text) {
+// 回傳 { from, to, date, time, results }；看不出起訖站時回傳 null。limit 是最多列幾班
+export async function searchTrains(text, limit = SHOW) {
   const input = normalize(text);
   const wanted = Object.keys(SYSTEMS).filter((system) => SYSTEMS[system].words.test(input));
   const systems = wanted.length ? wanted : Object.keys(SYSTEMS);
@@ -240,7 +240,7 @@ export async function searchTrains(text) {
 
   const when = parseWhen(input);
   const searches = await Promise.allSettled(
-    systems.map((system) => searchSystem(system, stations[system], pair, when)),
+    systems.map((system) => searchSystem(system, stations[system], pair, when, limit)),
   );
   const failed = searches.filter(({ reason }) => reason);
   for (const { reason } of failed) console.error('查詢車次失敗：', reason.message);

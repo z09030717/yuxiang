@@ -55,6 +55,26 @@
     #swap { right: 10px; width: 40px; height: 40px; margin-top: -20px; }
     #rail .stop select:last-child { padding-right: 17px; font-size: 19px; }
   }
+  /* 查到的班次：同一個視窗換成清單，按「重新選」回到選站 */
+  #trains { padding: 14px 16px 20px; }
+  .trip { padding: 12px 16px 14px; border-radius: 14px; background: var(--box); text-align: center; }
+  .trip header { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 0 -4px; font-size: min(15px, 3.9vw); white-space: nowrap; }
+  .trip header b { padding: 2px 14px; border-radius: 14px; background: var(--accent); color: #14171D; }
+  #back { padding: 6px 10px; font-size: inherit; background: rgb(255 255 255 / .16); color: #FFF; }
+  .route { display: grid; grid-template-columns: 1fr 64px 1fr; align-items: center; gap: 10px; margin-top: 10px; font-size: 24px; font-weight: 700; line-height: 1.25; }
+  .route i { height: 3px; border-radius: 2px; background: var(--accent); }
+  .trip p { margin-top: 8px; font-size: 14px; color: #E8EAED; } .trip p.bad { color: #FFD84D; }
+  #trains table { width: 100%; margin-top: 10px; border-collapse: collapse; border-radius: 14px; background: var(--box); overflow: hidden; font-size: min(15px, 3.8vw); font-variant-numeric: tabular-nums; }
+  #trains th { padding: 9px 0; font-size: 13px; font-weight: 400; color: #C9CED8; }
+  #trains td { padding: 11px 0; border-top: 1px solid rgb(255 255 255 / .14); }
+  #trains th, #trains td { text-align: right; white-space: nowrap; }
+  #trains :is(th, td):first-child { padding-left: 12px; text-align: left; } #trains :is(th, td):last-child { padding-right: 12px; }
+  #trains :is(th, td):nth-child(2) { text-align: center; }
+  #trains td:nth-child(2), #trains td:nth-child(4) { font-weight: 700; } #trains td:nth-child(4) { color: var(--accent); }
+  #trains .ok { color: #6BE09A; } #trains .late { color: #FF9C94; font-weight: 700; }
+  #trains #none { margin-top: 10px; padding: 22px 16px; border-radius: 14px; background: var(--box); text-align: center; }
+  #trainsNote { margin: 10px 0; font-size: 13px; text-align: center; text-shadow: 0 1px 4px #000; }
+  #bookTrip { width: 100%; padding: 13px; font-size: 18px; background: var(--accent); color: #14171D; }
   .place { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   #city, #town { font-weight: 700; }
   #now { display: flex; align-items: center; gap: 10px; min-height: 76px; }
@@ -204,6 +224,7 @@
   <button type="button" id="askWeather">傳到聊天室</button>
 </main>
 <main id="rail" hidden>
+  <div id="pick">
   <div class="hero">
     <h1>想去哪裡？</h1>
     <div class="types" role="radiogroup" aria-label="車種">
@@ -229,6 +250,21 @@
       <button type="button" id="book">訂票</button>
       <button type="button" id="search">查詢班次</button>
     </div>
+  </div>
+  </div>
+  <div id="trains" hidden>
+    <div class="trip">
+      <header><button type="button" id="back">‹ 重新選</button><span id="tripWhen"></span><b id="tripType"></b></header>
+      <div class="route"><span id="tripFrom"></span><i></i><span id="tripTo"></span></div>
+      <p id="tripNotice"></p>
+    </div>
+    <table>
+      <thead><tr><th>車次</th><th>時間</th><th>車程</th><th>全票</th><th>狀態</th></tr></thead>
+      <tbody id="trainRows"></tbody>
+    </table>
+    <p id="none">這個時間以後沒有班次了，請改查隔天。</p>
+    <p id="trainsNote"></p>
+    <button type="button" id="bookTrip">訂票</button>
   </div>
 </main>
 <main id="invoice" hidden>
@@ -373,7 +409,63 @@ async function search() {
     return;
   }
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(choice())); } catch {}
-  await send(buildText(), $('search'));
+  $('status').textContent = '';
+  $('search').disabled = true;
+  $('search').textContent = '查詢中…';
+  try {
+    const res = await fetch(`/trains?q=${encodeURIComponent(buildText())}`);
+    if (!res.ok) throw new Error(res.status === 503 ? await res.text() : '查不到這兩站的車次，請換一站。');
+    showTrains(await res.json());
+  } catch (err) {
+    $('status').textContent = err instanceof TypeError ? '連線失敗，請再試一次。' : err.message;
+  } finally {
+    $('search').disabled = false;
+    $('search').textContent = '查詢班次';
+  }
+}
+
+// 每班車的狀態。高鐵沒有每班車的誤點，用全線營運狀況 notice 代替
+function trainStatus(delay, notice) {
+  if (notice) return notice.ok ? ['準點', 'ok'] : ['看公告', 'late'];
+  if (!Number.isInteger(delay)) return ['－', ''];
+  return delay > 0 ? [`晚${delay}分`, 'late'] : ['準點', 'ok'];
+}
+
+// 在同一個視窗列出班次，不會送出訊息
+function showTrains({ date, time, results }) {
+  const [result] = results;
+  if (!result) throw new Error('這兩站沒有直達的車，請換一站。');
+  const { system, name, from, to, trains, freeSeat, live, notice } = result;
+  $('tripType').textContent = name;
+  $('tripWhen').textContent = `${shortDate(date)} ${weekdayOf(date)} ${time === '00:00' ? '整天' : `${time} 後`}`;
+  $('tripFrom').textContent = from;
+  $('tripTo').textContent = to;
+  $('tripNotice').hidden = !notice;
+  $('tripNotice').textContent = notice ? `${notice.ok ? '●' : '⚠️'} ${notice.text}` : '';
+  $('tripNotice').className = notice && !notice.ok ? 'bad' : '';
+  $('trainRows').replaceChildren(...trains.map(({ type: kind, no, depart, arrive, minutes, price: fare, delay }) => {
+    const row = document.createElement('tr');
+    const [status, className] = trainStatus(delay, notice);
+    const length = `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
+    row.append(node('td', `${kind} ${no}`), node('td', `${depart}→${arrive}`), node('td', length), node('td', fare === null ? '－' : `$${fare}`), node('td', status, className));
+    return row;
+  }));
+  document.querySelector('#trains table').hidden = !trains.length;
+  $('none').hidden = trains.length > 0;
+  $('bookTrip').hidden = !trains.length;
+  const seats = system === 'thsr' ? `票價為標準座${freeSeat ? `，自由座 $${freeSeat}` : ''}｜` : '';
+  const hasDelay = trains.some(({ delay }) => Number.isInteger(delay));
+  const status = notice ? '狀態依全線營運狀況，非個別列車' : hasDelay ? `狀態是 ${live} 的資料` : live && trains.length ? '列車開出後才有誤點資料' : '不含誤點';
+  $('trainsNote').textContent = `${seats}${status}｜資料：交通部 TDX`;
+  history.pushState('trains', ''); // 手機的返回鍵會回到選站，不會直接關掉視窗
+  togglePage(true);
+}
+
+function togglePage(isTrains) {
+  $('pick').hidden = isTrains;
+  $('trains').hidden = !isTrains;
+  $('status').textContent = '';
+  scrollTo(0, 0);
 }
 
 // 把文字送到聊天室，然後關掉視窗
@@ -1074,6 +1166,9 @@ for (const side of ['from', 'to']) $(side + 'City').onchange = () => fillStation
 for (const input of document.querySelectorAll('[name=type]')) input.onchange = () => options && apply(choice());
 $('swap').onclick = () => { if (options) { const { from, to } = choice(); apply({ from: to, to: from }); } };
 $('search').onclick = search;
+$('back').onclick = () => history.back();
+addEventListener('popstate', () => { if (!$('rail').hidden) togglePage(false); });
+$('bookTrip').onclick = () => $('book').click();
 $('book').onclick = () => { if (options) location.href = options.booking[type()]; }; // 直接在同一個視窗換成台鐵或高鐵的官方訂票網頁
 $('askWeather').onclick = askWeather;
 $('city').onchange = () => { fillTowns(); showCity(); };
