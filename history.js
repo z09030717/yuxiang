@@ -1,10 +1,11 @@
-// 負責：取得個股和大盤最近一年的每日收盤，用來畫曲線圖（資料來自 FinMind，不用金鑰，每小時最多 300 次）
+// 負責：取得個股和大盤最近一年的每日收盤，用來畫曲線圖（資料來自 FinMind，不用金鑰也能用，每小時最多 300 次；設定 FINMIND_TOKEN 後是 600 次）
 // FinMind 免費版只能用在非商業用途，畫面上要標示來源；平日約 17:30 更新當天收盤，比證交所的開放資料早
 import { download } from './stock.js';
 
 const API_URL = 'https://api.finmindtrade.com/api/v4/data';
 export const MARKET = 'TAIEX'; // 大盤（加權指數）的代號
 const MINUTE = 60 * 1000;
+const login = () => (process.env.FINMIND_TOKEN ? { Authorization: `Bearer ${process.env.FINMIND_TOKEN}` } : {});
 const DAY = 24 * 60 * MINUTE;
 
 // 舊的日子排前面；盤中的大盤還沒有成交金額，不算收盤，要去掉
@@ -25,7 +26,7 @@ export function getHistory(code) {
   if (!saved.has(code)) {
     const query = new URLSearchParams({ dataset: 'TaiwanStockPrice', data_id: code, start_date: new Date(now - 366 * DAY).toISOString().slice(0, 10) });
     const entry = { expires: now + 30 * MINUTE };
-    entry.request = download(`${API_URL}?${query}`, 6_000).then((res) => res.json()).then(parseHistory);
+    entry.request = download(`${API_URL}?${query}`, 6_000, login()).then((res) => res.json()).then(parseHistory);
     entry.request.catch(() => { entry.expires = Date.now() + MINUTE; });
     saved.set(code, entry);
   }
@@ -53,7 +54,7 @@ const intradays = new Map(); // 收盤後的資料不會再變，每天只要下
 async function getIntradayOf(day) {
   if (!intradays.has(day)) {
     const query = new URLSearchParams({ dataset: 'TaiwanVariousIndicators5Seconds', start_date: day });
-    const result = parseIntraday(await download(`${API_URL}?${query}`, 8_000).then((res) => res.json()));
+    const result = parseIntraday(await download(`${API_URL}?${query}`, 8_000, login()).then((res) => res.json()));
     if (!result) return null;
     intradays.set(day, result);
   }

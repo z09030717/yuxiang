@@ -1,11 +1,15 @@
 // 負責：用股票名稱或代號查個股（上市、上櫃和 ETF）最近一個交易日的收盤
 // 資料來自證交所和櫃買中心的開放資料，不用金鑰，今天的收盤要晚一點或隔天清晨才會更新
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { download, toDate } from './stock.js';
 import { STOCK_NICKNAMES } from './texts.js';
 
 const TWSE = 'https://openapi.twse.com.tw/v1/exchangeReport';
 const TPEX = 'https://www.tpex.org.tw/openapi/v1';
-const NAMES_URL = 'https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockInfo';
+// 專案裡存的一份收盤，證交所或櫃買中心連不上時用；更新：npm run stocks
+export const STOCKS_FILE = join(import.meta.dirname, 'stocks.json');
+const MAX_AGE_DAYS = 7; // 存的收盤超過幾天就只用名稱，不顯示舊價格
 const MINUTE = 60 * 1000;
 
 const toNumber = (text) => (/\d/.test(text ?? '') ? Number(text) : null); // 沒有成交時是空白或 ---，除權息日是「除息」
@@ -30,15 +34,14 @@ export function parseQuotes(twse, tpex, ratios = []) {
   });
 }
 
-// 證交所或櫃買中心連不上時的備援：FinMind 的股票清單只有名稱和代號，價格先留空白，查到那一檔時才補（refreshQuote）
-export function parseNames({ data }) {
-  const newest = data.map(({ date }) => date).filter((date) => /^\d{4}-/.test(date)).sort().at(-1) ?? '';
-  const limit = Date.parse(newest) - 14 * 24 * 60 * MINUTE; // 下市的股票日期會停在以前
-  const markets = { twse: '上市', tpex: '上櫃' };
-  const empty = { date: '', price: null, change: null, open: null, high: null, low: null, volume: null, money: null, percent: null, pe: null, dividend: null, pb: null };
-  const rows = data.filter(({ stock_id: code, type, date }) => markets[type] && isStock(code) && Date.parse(date) >= limit);
-  // 同一檔可能列在好幾種產業
-  return [...new Map(rows.map((row) => [row.stock_id, { market: markets[row.type], code: row.stock_id, name: row.stock_name.trim(), ...empty }])).values()];
+// stocks.json 為了省空間，keys 是欄位名稱，rows 每一列是一檔股票；太舊的價格留空白，查到那一檔時才補（refreshQuote）
+export function unpackQuotes({ keys, rows }, now = Date.now()) {
+  const oldest = new Date(now - MAX_AGE_DAYS * 24 * 60 * MINUTE).toISOString().slice(0, 10);
+  return rows.map((row) => {
+    const quote = Object.fromEntries(keys.map((key, i) => [key, row[i]]));
+    if (quote.date >= oldest) return quote;
+    return Object.fromEntries(keys.map((key) => [key, ['market', 'code', 'name'].includes(key) ? quote[key] : key === 'date' ? '' : null]));
+  });
 }
 
 // 比對名稱時忽略空格、全形、大小寫、「臺／台」和名稱後面的 -KY、*
@@ -72,7 +75,7 @@ export function searchQuotes(quotes, text, limit = 12) {
   return { exact, others };
 }
 
-async function loadQuotes() {
+export async function loadQuotes() {
   let complete = true;
   const get = (url) => download(url, 20_000).then((res) => res.json()).catch((err) => {
     console.error('個股資料失敗：', err.message);
@@ -84,26 +87,28 @@ async function loadQuotes() {
     get(`${TWSE}/BWIBBU_ALL`), get(`${TPEX}/tpex_mainboard_peratio_analysis`),
   ]);
   const quotes = parseQuotes(twse, tpex, ratios.flat());
-  const lost = ['上市', '上櫃'].filter((name) => !quotes.some(({ market }) => market === name));
-  if (lost.length === 0) return { quotes, complete };
-  const names = await download(NAMES_URL, 15_000).then((res) => res.json()).then(parseNames).catch((err) => {
-    console.error('股票清單失敗：', err.message);
-    return [];
-  });
-  return { quotes: [...quotes, ...names.filter(({ market }) => lost.includes(market))], complete: false };
+  return { quotes, complete };
 }
 
 let saved = { quotes: [], expires: 0, request: null };
-const countPrices = (quotes) => quotes.filter(({ price }) => price !== null).length;
+
+// 整個市場都沒抓到時，先用記憶體裡的，沒有才用專案裡存的那一份
+function fillMissing(quotes, old) {
+  const of = (list, name) => list.filter(({ market }) => market === name);
+  let backup;
+  return ['上市', '上櫃'].flatMap((name) => {
+    if (of(quotes, name).length > 0) return of(quotes, name);
+    if (of(old, name).length > 0) return of(old, name);
+    backup ??= unpackQuotes(JSON.parse(readFileSync(STOCKS_FILE, 'utf8')));
+    return of(backup, name);
+  });
+}
 
 // 資料留 1 小時；過期時先用舊的，同時在背景更新，不用讓人等
 export async function getQuotes() {
   if (Date.now() > saved.expires && !saved.request) {
     saved.request = loadQuotes().then(({ quotes, complete }) => {
-      const old = saved.quotes;
-      // 沒抓齊時，價格比較多的那一份比較好
-      const isBetter = complete || old.length === 0 || countPrices(quotes) > countPrices(old);
-      saved = { quotes: isBetter ? quotes : old, expires: Date.now() + (complete ? 60 : 5) * MINUTE, request: null };
+      saved = { quotes: fillMissing(quotes, saved.quotes), expires: Date.now() + (complete ? 60 : 5) * MINUTE, request: null };
     }).catch((err) => {
       console.error('個股資料整理失敗：', err.message);
       saved = { ...saved, expires: Date.now() + 5 * MINUTE, request: null };

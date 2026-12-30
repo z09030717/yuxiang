@@ -39,8 +39,8 @@ async function getBackupDays() {
   return days.map(({ date, price, change, money }) => toDay(date, price, change, money));
 }
 
-export async function download(url, timeout = 8_000) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(timeout) });
+export async function download(url, timeout = 8_000, headers = {}) {
+  const res = await fetch(url, { headers, signal: AbortSignal.timeout(timeout) });
   if (!res.ok) throw new Error(`台股資料回應 ${res.status}`);
   return res;
 }
