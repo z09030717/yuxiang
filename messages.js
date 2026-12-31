@@ -83,11 +83,12 @@ const cardButton = (text, action, color, backgroundColor) => ({
 
 // 天氣和班次的卡片照 LINE 最寬的大小（giga，寬 386）排版，送出前文字、方塊、間距一起縮：
 // 自己聊天室的大約七成（mega，寬 300）；完整分享：天氣八成（一樣寬，但是矮一點）、班次六成；
-// 精簡分享內容先減少（kilo，寬 260）：天氣大約四成五、班次三成
+// 精簡分享內容先減少：天氣大約五成（mega）、班次三成（kilo，寬 260）
 const NORMAL_CARD = { size: 'mega', text: 0.88, box: 0.88, space: 0.9 };
 const WEATHER_SHARE = { size: 'giga', text: 0.86, box: 0.72, space: 0.35 };
 const RAIL_SHARE = { size: 'mega', text: 0.8, box: 0.78, space: 0.6 };
-const MINI_SHARE = { size: 'kilo', text: 0.8, box: 0.8, space: 0.65 };
+const WEATHER_MINI = { size: 'mega', text: 0.8, box: 0.75, space: 0.4 };
+const RAIL_MINI = { size: 'kilo', text: 0.8, box: 0.8, space: 0.65 };
 const TEXT_PX = { xxs: 11, xs: 13, sm: 14, md: 16, lg: 19, xl: 22, xxl: 29, '3xl': 35 }; // LINE 的文字大小
 const SPACE_PX = { xs: 2, sm: 4, md: 8, lg: 12, xl: 16, xxl: 20 }; // LINE 的間距
 const SPACE_KEYS = /^(padding|margin$|spacing$|height$|width$|offset)/;
@@ -265,7 +266,7 @@ export function weatherMessage({ city, days: allDays }, hourly, start, { isShare
   return {
     type: 'flex',
     altText: `${city} ${monthDay(shown.date)}：${shown.weather}，${shown.min}～${shown.max}°C`,
-    contents: resizeCard(card(shown), isMini ? MINI_SHARE : isShared ? WEATHER_SHARE : NORMAL_CARD),
+    contents: resizeCard(card(shown), isMini ? WEATHER_MINI : isShared ? WEATHER_SHARE : NORMAL_CARD),
   };
 }
 
@@ -528,7 +529,7 @@ export function railMessage({ from, to, date, time, results }, { isShared = fals
   return {
     type: 'flex',
     altText: `${from}到${to}：${firsts.join('、')}`,
-    contents: { type: 'carousel', contents: results.map((result) => railBubble(result, { date, time, isShared, isCompact, isMini })).map((card) => resizeCard(card, isMini ? MINI_SHARE : isShared ? RAIL_SHARE : NORMAL_CARD)) },
+    contents: { type: 'carousel', contents: results.map((result) => railBubble(result, { date, time, isShared, isCompact, isMini })).map((card) => resizeCard(card, isMini ? RAIL_MINI : isShared ? RAIL_SHARE : NORMAL_CARD)) },
   };
 }
 
