@@ -35,6 +35,17 @@ export const MENU_CARD = [
   { label: "🎬 電影排行", page: "type=movie" },
 ];
 
+// ===== 工具分享 =====
+// 點選單的「工具分享」，會在聊天室回覆一張有 4 格圖的小卡片，每格打開一個上拉視窗；卡片可以再分享給朋友
+// page 是要打開的視窗，image 是 public 資料夾裡的圖
+export const TOOLS_KEYWORDS = ["工具分享"];
+export const TOOLS = [
+  { label: "🌤️ 查天氣", page: "type=weather", image: "tool-weather.jpg" },
+  { label: "🚆 台鐵高鐵", page: "type=tra", image: "tool-rail.jpg" },
+  { label: "🧾 發票對獎", page: "type=invoice", image: "tool-invoice.jpg" },
+  { label: "📰 今日新聞", page: "type=news", image: "tool-news.jpg" },
+];
+
 // ===== 四個功能的切換 =====
 // 點選單的分頁會直接切換，不會送出文字；自己打字時，訊息剛好是這些字也會切換（英文請用小寫，不要有空格）
 export const WEATHER_KEYWORDS = ["查天氣", "天氣模式"];
@@ -188,6 +199,13 @@ export const MENU = [
     note: "選縣市，看一週天氣",
     page: "?type=weather",
   }, // 打開上拉視窗
+  {
+    icon: "ph:share-network-fill",
+    color: "#6FE3C4",
+    label: "工具分享",
+    note: "傳給朋友一起用",
+    tap: "tools",
+  }, // 不會送出文字，機器人直接回覆 TOOLS 的卡片
   {
     icon: "fluent-emoji-high-contrast:bear",
     color: "#FFB067",

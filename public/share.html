@@ -70,6 +70,14 @@ async function send({ message, text }) {
   location.href = `https://line.me/R/share?text=${encodeURIComponent(text)}`;
 }
 
+// 「工具分享」只有一種卡片，不用選大小
+const isTools = url.searchParams.get('type') === 'tools';
+if (isTools) {
+  document.querySelector('h1').textContent = '工具分享';
+  document.querySelector('[data-size=full]').textContent = '分享給朋友';
+  document.querySelector('[data-size=mini]').hidden = true;
+}
+
 // 一打開就先準備，選好大小時多半已經好了
 const waiting = Promise.all([getShare(), startLiff()]);
 const showError = (err) => { $('status').textContent = err.message || '載入失敗，請稍後再試。'; };
@@ -91,6 +99,7 @@ for (const button of document.querySelectorAll('button')) button.onclick = async
     button.disabled = false;
   }
 };
+if (isTools && /Android|iPhone|iPad/.test(navigator.userAgent)) document.querySelector('[data-size=full]').click(); // 手機直接跳出選擇朋友的畫面
 </script>
 </body>
 </html>

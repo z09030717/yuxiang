@@ -1,7 +1,7 @@
 // 負責：產生要回覆給 LINE 使用者的訊息（台詞請到 texts.js 修改）
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { AI_BUSY, CHATS, COMMENTS, ERROR, HELP, LIFF_ID, MENU_CARD } from './texts.js';
+import { AI_BUSY, CHATS, COMMENTS, ERROR, HELP, LIFF_ID, MENU_CARD, TOOLS } from './texts.js';
 import { hoursOfDay, next24Hours } from './weather.js';
 
 // 從清單中隨機挑一句
@@ -364,6 +364,47 @@ export function menuMessage() {
     },
   };
 }
+
+// 工具分享：4 格圖的小卡片，每格打開一個上拉視窗；isShared 是分享給朋友的，沒有「分享」按鈕
+export const TOOLS_TAP = 'tools';
+
+export function toolsMessage({ isShared = false } = {}) {
+  const baseUrl = process.env.RENDER_EXTERNAL_URL;
+  const tiles = TOOLS.map(({ label, page, image }) => ({
+    type: 'box',
+    layout: 'vertical',
+    flex: 1,
+    ...(!baseUrl && { height: '92px' }),
+    cornerRadius: '12px',
+    backgroundColor: '#3C4043',
+    justifyContent: 'center',
+    action: { type: 'uri', label, ...popup(page + (isShared ? FRIEND : '')) },
+    contents: [baseUrl
+      ? { type: 'image', url: `${baseUrl}/${image}`, size: 'full', aspectRatio: '29:23', aspectMode: 'cover' }
+      : { type: 'text', text: label, align: 'center', weight: 'bold', color: '#FFFFFF' }],
+  }));
+  const rows = [tiles.slice(0, 2), tiles.slice(2)].map((contents) => ({ type: 'box', layout: 'horizontal', spacing: '8px', contents }));
+  const share = popup('type=tools&share=tools');
+  return {
+    type: 'flex',
+    altText: `工具：${TOOLS.map(({ label }) => label).join('、')}`,
+    contents: {
+      type: 'bubble',
+      size: 'kilo',
+      body: {
+        type: 'box',
+        layout: 'vertical',
+        backgroundColor: DARK,
+        paddingAll: '10px',
+        spacing: '8px',
+        contents: [...rows, ...(isShared || !share.uri ? [] : [{ type: 'box', layout: 'horizontal', contents: [cardButton('分享給朋友', { type: 'uri', label: '分享給朋友', ...share }, '#FFFFFF', '#3C4043', '36px')] }])],
+      },
+    },
+  };
+}
+
+// 轉傳用的文字版，沒辦法傳卡片時用
+export const toolsText = () => TOOLS.map(({ label, page }) => `${label}\n${popup(page + FRIEND).uri}`).join('\n\n');
 
 export const BOOKING = {
   tra: 'https://www.railway.gov.tw/tra-tip-web/tip/tip001/tip121/query',

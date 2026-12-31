@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { findCity, findDate, findPlace, hoursOfDay, isWeatherQuestion, next24Hours, parseHourly, parseWeek } from './weather.js';
-import { newsMessage, commentType, quoteMessage, railMessage, railText, videoMessage, weatherIcon, weatherMessage, weatherText } from './messages.js';
+import { newsMessage, toolsMessage, commentType, quoteMessage, railMessage, railText, videoMessage, weatherIcon, weatherMessage, weatherText } from './messages.js';
 import { chartSvg, toPng, weekSvg } from './chart.js';
 import { createReply } from './bot.js';
 import { checkNumber, claimable, parseInvoice } from './invoice.js';
@@ -444,6 +444,18 @@ test('今日新聞：抓中央社、由 AI 挑選，標題用原文，每次換�
   assert.equal((await getNewsTab('fun', true)).news.length, 1);
   assert.equal(fetch.mock.callCount(), calls);
   assert.equal(asked, 1);
+});
+
+test('工具分享：點選單直接回覆 4 格卡片，分享給朋友的沒有分享按鈕', async () => {
+  const card = await createReply({ type: 'postback', source: { type: 'user', userId: 'T' }, postback: { data: 'tools' } });
+  assert.equal(card.contents.size, 'kilo');
+  const text = JSON.stringify(card);
+  for (const type of ['weather', 'tra', 'invoice', 'news']) assert.match(text, new RegExp(`liff\\.line\\.me[^"]*\\?type=${type}"`));
+  assert.match(text, /type=tools&share=tools/);
+  assert.deepEqual(await createReply(sayAs('T', '工具分享')), card);
+  const shared = JSON.stringify(toolsMessage({ isShared: true }));
+  assert.match(shared, /type=weather&friend=1/);
+  assert.doesNotMatch(shared, /share=|"type":"(message|postback)"/);
 });
 
 test('新聞原文：中央社在上拉視窗打開，其他網址照原本的方式', () => {

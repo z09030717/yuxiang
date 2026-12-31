@@ -71,9 +71,11 @@ async function buildHtml({ mode, height, items, areas }) {
   const tabs = split(TABS.length, 0, TAB_HEIGHT).map((area, i) =>
     `<div class="tab ${TABS[i].mode === mode ? 'on' : ''}" style="${place(area)}"><span>${TABS[i].label}</span></div>`,
   );
-  const size = items.length === 2 ? 'large' : '';
+  const size = items.length === 2;
+  // 標題太長時縮小，才不會超出那一格
+  const titleSize = (label, width) => Math.min(size ? 136 : 120, Math.floor((width - 124) / label.length));
   const cells = await Promise.all(items.map(async ({ icon, label, note, color = '#FFFFFF' }, i) =>
-    `<div class="cell ${size} ${areas[i].x > 0 ? 'line' : ''}" style="${place(areas[i])};--color:${color}">${await iconHtml(icon, color)}<b>${escapeHtml(label)}</b>${note ? `<small>${escapeHtml(note)}</small>` : ''}</div>`,
+    `<div class="cell ${areas[i].x > 0 ? 'line' : ''}" style="${place(areas[i])};--color:${color}">${await iconHtml(icon, color)}<b style="font-size:${titleSize(label, areas[i].width)}px">${escapeHtml(label)}</b>${note ? `<small>${escapeHtml(note)}</small>` : ''}</div>`,
   ));
   return `<!doctype html><meta charset="utf-8"><style>
     * { box-sizing: border-box; margin: 0; }
@@ -90,9 +92,8 @@ async function buildHtml({ mode, height, items, areas }) {
     .cell { display: flex; flex-direction: column; justify-content: flex-end; padding: 0 0 56px 84px; text-shadow: 0 4px 22px rgba(0, 0, 0, 0.9); }
     .cell i { margin: 0 0 26px -10px; font-size: 200px; filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.7)); }
     /* 標題用按鈕顏色混一半的白，才有顏色又看得清楚 */
-    .cell b { font-size: 120px; line-height: 1.3; color: color-mix(in srgb, var(--color) 55%, white); }
+    .cell b { line-height: 1.3; color: color-mix(in srgb, var(--color) 55%, white); }
     .cell small { font-size: 68px; font-weight: 500; }
-    .large b { font-size: 136px; }
     .line { border-left: 3px solid rgba(255, 255, 255, 0.35); }
   </style>${tabs.join('')}${cells.join('')}`;
 }
@@ -140,11 +141,12 @@ const tabArea = (bounds, { mode, label }) => ({
 
 async function createMenu(client, menu, photo) {
   const base = menu.items.some((item) => item.page) && (await pageBase(client));
-  // 按鈕有三種：打開鍵盤、打開 public 裡的網頁（有 page 時）、傳送文字
-  const actionOf = ({ label: fullLabel, text, page, keyboard }) => {
+  // 按鈕有四種：打開鍵盤、打開 public 裡的網頁（有 page 時）、請機器人回覆但不送出文字（有 tap 時）、傳送文字
+  const actionOf = ({ label: fullLabel, text, page, tap, keyboard }) => {
     const label = fullLabel.slice(0, 20); // LINE 規定最多 20 個字；圖片上還是會顯示完整的字
     if (keyboard) return { type: 'postback', label, data: 'keyboard', inputOption: 'openKeyboard' };
     if (page) return { type: 'uri', label, uri: `${base}${page}` };
+    if (tap) return { type: 'postback', label, data: tap };
     return { type: 'message', label, text };
   };
   const toArea = (bounds, item) => ({ bounds, action: actionOf(item) });

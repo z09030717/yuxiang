@@ -26,6 +26,7 @@ import {
   MENU_KEYWORDS,
   NEWS_DONE,
   NEWS_KEYWORDS,
+  TOOLS_KEYWORDS,
   RAIL_ERROR,
   RAIL_HELP,
   RAIL_HELP_KEYWORDS,
@@ -47,6 +48,8 @@ import {
   menuMessage,
   NEWS_MORE,
   newsMessage,
+  TOOLS_TAP,
+  toolsMessage,
   quoteMessage,
   quoteText,
   railMessage,
@@ -194,6 +197,7 @@ export async function createReply(event) {
   if (event.type === 'postback') {
     // 新聞卡片下面的「換一批」
     if (event.postback.data === NEWS_MORE) return (await replyNews(event.source.userId)) ?? busyMessage();
+    if (event.postback.data === TOOLS_TAP) return toolsMessage(); // 選單的「工具分享」
     if (event.postback.data.startsWith(MENU_TAP)) return replyMenuTap(event.source.userId, event.postback.data);
     // 點了選單上方的分頁：LINE 已經換好選單，這裡只要跟著切換功能，不回覆訊息
     const mode = modeOfAlias(event.postback.params?.newRichMenuAliasId);
@@ -211,6 +215,7 @@ export async function createReply(event) {
 
   const { userId } = event.source;
   if (isCommand(text, MENU_KEYWORDS)) return menuMessage();
+  if (isCommand(text, TOOLS_KEYWORDS)) return toolsMessage();
   if (isCommand(text, WEATHER_KEYWORDS)) {
     await setMode(userId, WEATHER);
     return helpMessage();

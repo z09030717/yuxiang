@@ -11,7 +11,7 @@ import { getMovies, keepNetflixFresh } from './movies.js';
 import { getQuotes, searchQuotes } from './quotes.js';
 import { hasRailKey, searchTrains, STATIONS } from './rail.js';
 import { getStock, keepStockFresh } from './stock.js';
-import { BOOKING, railMessage, railText, weatherMessage, weatherText } from './messages.js';
+import { BOOKING, railMessage, railText, toolsMessage, toolsText, weatherMessage, weatherText } from './messages.js';
 import { getArticle, getFreshNews, getNewsList, getNewsTab, keepNewsFresh, peekNewsList } from './news.js';
 import { LIFF_ID, RAIL_ERROR } from './texts.js';
 import { CITIES, getHourly, getWeekForecast, hoursOfDay, isPlace, next24Hours, TOWNS } from './weather.js';
@@ -246,6 +246,7 @@ app.get('/trains', async (req, res) => {
 // 分享給朋友，有兩種大小：full 完整分享、mini 精簡分享，各有卡片和文字版；查不到時回傳 null
 // q 是「台鐵 臺北到臺中 12/31 10:44」或「新北市三重區 2026-12-31」；車次最後加上「精簡」，兩種卡片都用每班一行的版型
 async function loadShare(type, q) {
+  if (type === 'tools') return { full: { message: toolsMessage({ isShared: true }), text: toolsText() } }; // 只有一種大小
   if (type === 'weather') {
     const [city, date] = q.split(' ');
     if (!isPlace(city)) return null;
