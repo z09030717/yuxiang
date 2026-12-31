@@ -1990,11 +1990,15 @@ async function pickFriends({ message, text }) {
   return false;
 }
 
-// 上拉視窗裡的「分享」：分享完留在原本的畫面；電腦版沒有選擇好友的畫面，改成複製文字
-async function shareHere(button, note, [type, q]) {
+// 上拉視窗裡的「分享」：先在按鈕旁邊選卡片大小
+const SHARE_SIZES = [{ value: 'full', label: '完整分享', note: '大卡片' }, { value: 'mini', label: '精簡分享', note: '小卡片' }];
+const chooseShare = (button, note, what) => openList(button, SHARE_SIZES, null, (size) => shareHere(button, note, what, size));
+
+// 分享完留在原本的畫面；電腦版沒有選擇好友的畫面，改成複製文字
+async function shareHere(button, note, [type, q], size) {
   button.disabled = true;
   try {
-    const share = await getShare(type, q);
+    const share = (await getShare(type, q))[size];
     if (canSend()) return await pickFriends(share);
     await navigator.clipboard.writeText(share.text);
     note.textContent = '已複製，可以貼給朋友了。';
@@ -2107,7 +2111,7 @@ for (const name of ['pointerdown', 'wheel']) $('trainBox').addEventListener(name
 $('sendTrip').onclick = sendTrains; // 送出文字，機器人會回覆車次卡片
 const tripShare = () => [type(), tripText() + (isOneLine ? ' 精簡' : '')]; // 卡片的版型和現在看的一樣
 $('shareTrip').onpointerdown = () => { getShare(...tripShare()).catch(() => {}); };
-$('shareTrip').onclick = () => shareHere($('shareTrip'), $('trainsNote'), tripShare());
+$('shareTrip').onclick = () => chooseShare($('shareTrip'), $('trainsNote'), tripShare());
 $('flip').onclick = swapTrip;
 $('tripDate').onclick = openDays;
 for (const button of document.querySelectorAll('.drop button')) button.onclick = () => openSelect(button);
@@ -2120,7 +2124,7 @@ $('book').onclick = openBooking;
 $('askWeather').onclick = askWeather;
 const weatherShare = () => ['weather', `${placeNow()} ${view.days[view.index].date}`];
 $('shareWeather').onpointerdown = () => { if (view) getShare(...weatherShare()).catch(() => {}); };
-$('shareWeather').onclick = () => { if (view) shareHere($('shareWeather'), $('status'), weatherShare()); };
+$('shareWeather').onclick = () => { if (view) chooseShare($('shareWeather'), $('status'), weatherShare()); };
 $('city').onchange = () => { fillTowns(); showCity(); };
 $('town').onchange = showCity;
 $('chart').onpointerdown = dragChart;

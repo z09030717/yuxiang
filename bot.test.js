@@ -543,7 +543,10 @@ test('分享天氣：分享卡片上的那一天，朋友收到的沒有分享�
   const week = { city: '新北市三重區', days: [day('2026-12-31', 10), day('2027-01-01', null)] };
   const shares = [undefined, '2027-01-01'].map((date) => new URL(/"uri":"([^"]*&share=[^"]*)"/.exec(JSON.stringify(weatherMessage(week, null, date)))[1]).searchParams.get('share'));
   assert.deepEqual(shares, ['新北市三重區 2026-12-31', '新北市三重區 2027-01-01']);
-  const shared = weatherMessage(week, null, '2027-01-01', true);
+  const shared = weatherMessage(week, null, '2027-01-01', { isShared: true });
+  const mini = weatherMessage(week, null, '2027-01-01', { isShared: true, isMini: true }).contents;
+  assert.deepEqual([shared.contents.size, mini.size, mini.hero], ['giga', 'kilo', undefined]);
+  assert.match(JSON.stringify(mini), /查其他天氣/);
   assert.match(shared.contents.action.uri, /&day=2027-01-01&friend=1$/);
   assert.match(JSON.stringify(shared.contents.body), /&day=2027-01-01&friend=1".*查其他天氣/);
   assert.doesNotMatch(JSON.stringify(shared), /分享|share=/);
@@ -557,7 +560,7 @@ test('分享：卡片只留網址按鈕，沒有班次就不能轉傳', () => {
   const share = /"uri":"([^"]*&share=[^"]*)"/.exec(card)[1];
   assert.equal(new URL(share).searchParams.get('share'), '台鐵 臺北到臺中 12/31 10:44');
   assert.match(card, /更晚班次/);
-  const shared = JSON.stringify(railMessage(trip([train]), true));
+  const shared = JSON.stringify(railMessage(trip([train]), { isShared: true }));
   assert.doesNotMatch(shared, /"type":"(message|postback)"|"分享"/);
   const open = new URL(/"uri":"([^"]*&from=[^"]*)"/.exec(shared)[1]).searchParams;
   assert.deepEqual(['type', 'from', 'to', 'day', 'friend'].map((name) => open.get(name)), ['tra', '臺北', '臺中', '12/31', '1']);
@@ -571,9 +574,14 @@ test('分享：卡片只留網址按鈕，沒有班次就不能轉傳', () => {
   Object.assign(delayed.results[0], { system: 'thsr', name: '高鐵', notice: { ok: false, text: '部分列車延誤' } });
   assert.match(JSON.stringify(railMessage(delayed)), /⚠️ 部分列車延誤.*看公告/);
   // 精簡版每班一行，車程自己一欄
-  const compact = JSON.stringify(railMessage(trip([train]), true, true));
+  const compact = JSON.stringify(railMessage(trip([train]), { isShared: true, isCompact: true }));
   assert.match(compact, /"車程".*"自強 110".*"11:00→13:03".*"2:03".*"\$375".*"準點"/);
   assert.match(compact, /查其他班次/);
+  // 精簡分享：小卡片，只列 3 班
+  const mini = railMessage(trip(Array(6).fill(train)), { isShared: true, isMini: true }).contents.contents[0];
+  assert.deepEqual([mini.size, mini.body.contents.length], ['kilo', 3]);
+  assert.match(JSON.stringify(mini), /查其他班次.*訂票/);
+  assert.equal(railText(trip(Array(6).fill(train)), true).match(/自強 110/g).length, 3);
   // 台鐵左營站要用「舊城」查，不然會變成新左營
   const zuoying = trip([train]);
   zuoying.results[0].from = '左營';

@@ -123,10 +123,9 @@ app.get('/chart/:file', async (req, res) => {
   try {
     const now = Date.now();
     for (const [key, chart] of charts) if (now > chart.expires) charts.delete(key);
-    const isBig = 'big' in req.query; // 分享用的小卡片
-    const key = city + day + isBig;
+    const key = city + day;
     if (!charts.has(key)) {
-      const png = toPng(await drawChart(city, day), isBig);
+      const png = toPng(await drawChart(city, day));
       if (charts.size < 300) charts.set(key, { png, expires: now + 10 * 60 * 1000 });
       return res.set('Cache-Control', 'public, max-age=600').type('png').send(png);
     }
@@ -242,17 +241,20 @@ app.get('/trains', async (req, res) => {
   }
 });
 
-// 分享給朋友：和聊天室一樣的卡片，加上文字版；查不到時回傳 null
-// q 是「台鐵 臺北到臺中 12/31 10:44」或「新北市三重區 2026-12-31」；車次最後加上「精簡」就用精簡版的卡片
+// 分享給朋友，有兩種大小：full 完整分享、mini 精簡分享，各有卡片和文字版；查不到時回傳 null
+// q 是「台鐵 臺北到臺中 12/31 10:44」或「新北市三重區 2026-12-31」；車次最後加上「精簡」，完整分享就用每班一行的版型
 async function loadShare(type, q) {
   if (type === 'weather') {
     const [city, date] = q.split(' ');
     if (!isPlace(city)) return null;
     const [week, hourly] = await Promise.all([getWeekForecast(city), getHourly(city).catch(() => null)]);
-    return { message: weatherMessage(week, hourly, date, true), text: weatherText(week, date) };
+    const make = (isMini) => ({ message: weatherMessage(week, hourly, date, { isShared: true, isMini }), text: weatherText(week, date, isMini) });
+    return { full: make(false), mini: make(true) };
   }
   const trip = hasRailKey() ? await searchTrains(q) : null;
-  return trip?.results.some(({ trains }) => trains.length) ? { message: railMessage(trip, true, q.endsWith('精簡')), text: railText(trip) } : null;
+  if (!trip?.results.some(({ trains }) => trains.length)) return null;
+  const make = (isMini) => ({ message: railMessage(trip, { isShared: true, isCompact: q.endsWith('精簡'), isMini }), text: railText(trip, isMini) });
+  return { full: make(false), mini: make(true) };
 }
 
 const SHARE_MS = 60 * 1000;

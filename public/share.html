@@ -10,24 +10,24 @@
   * { box-sizing: border-box; margin: 0; }
   body { max-width: 480px; margin: 0 auto; padding: 14px; background: #17181A; color: #FFF; font: 16px/1.5 system-ui, "PingFang TC", "Microsoft JhengHei", sans-serif; }
   main:not([hidden]) { display: grid; gap: 10px; }
-  pre { padding: 14px; border-radius: 14px; background: #242A35; font: inherit; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
-  button { padding: 12px; border: 0; border-radius: 12px; background: #242A35; color: #FFF; font: inherit; font-weight: 700; }
-  #to { background: #FF9A3D; color: #14171D; font-size: 18px; }
+  h1 { font-size: 20px; text-align: center; }
+  button { padding: 14px; border: 0; border-radius: 12px; background: #242A35; color: #FFF; font: inherit; font-size: 18px; font-weight: 700; }
+  button small { display: block; font-size: 13px; font-weight: 400; color: #C9CED8; }
+  button:disabled { opacity: .5; }
   #status { padding: 10px 0; text-align: center; color: #FFD93D; }
 </style>
 </head>
 <body>
-<!-- 平常會直接跳出選擇好友的畫面，沒辦法時才用到這裡 -->
-<main hidden>
-  <pre id="text"></pre>
-  <button type="button" id="to">選擇好友或群組</button>
-  <button type="button" id="copy">複製文字</button>
+<main>
+  <h1>要分享哪一種？</h1>
+  <button type="button" data-size="full">完整分享<small>大卡片，資料全部都有</small></button>
+  <button type="button" data-size="mini">精簡分享<small>小卡片，不佔聊天版面</small></button>
 </main>
-<p id="status" role="status">準備分享…</p>
+<p id="status" role="status"></p>
 <script>
 const $ = (id) => document.getElementById(id);
 const liffId = /*LIFF_ID*/ ''; // 這兩個由伺服器送出網頁時填進來（index.js）
-const ready = /*SHARE*/ null; // { message, text }；還沒準備好就是 null，再問一次
+const ready = /*SHARE*/ null; // { full, mini }，各有 message 和 text；還沒準備好就是 null，再問一次
 
 // 用 LIFF 打開時，網址的參數會放在 liff.state 裡；LIFF 看到它會把整頁重新載入，所以先換成一般的網址
 const url = new URL(location.href);
@@ -68,21 +68,27 @@ async function send({ message, text }) {
   location.href = `https://line.me/R/share?text=${encodeURIComponent(text)}`;
 }
 
-async function start() {
-  const [share] = await Promise.all([getShare(), startLiff()]);
-  const isPhone = /Android|iPhone|iPad/.test(navigator.userAgent) || globalThis.liff?.isInClient?.(); // 電腦版沒有選擇好友的畫面，用複製的
-  $('text').textContent = share.text;
-  $('to').hidden = !isPhone;
-  $('to').onclick = () => send(share);
-  $('copy').onclick = async () => {
-    await navigator.clipboard.writeText(share.text);
-    $('status').textContent = '已複製，可以貼給朋友了。';
-  };
-  $('status').textContent = '';
-  document.querySelector('main').hidden = false;
-  if (isPhone) await send(share);
-}
-start().catch((err) => { $('status').textContent = err.message || '載入失敗，請稍後再試。'; });
+// 一打開就先準備，選好大小時多半已經好了
+const waiting = Promise.all([getShare(), startLiff()]);
+const showError = (err) => { $('status').textContent = err.message || '載入失敗，請稍後再試。'; };
+waiting.catch(showError);
+
+for (const button of document.querySelectorAll('button')) button.onclick = async () => {
+  button.disabled = true;
+  $('status').textContent = '準備分享…';
+  try {
+    const [shares] = await waiting;
+    const share = shares[button.dataset.size];
+    const isPhone = /Android|iPhone|iPad/.test(navigator.userAgent) || globalThis.liff?.isInClient?.();
+    if (isPhone) await send(share);
+    else await navigator.clipboard.writeText(share.text); // 電腦版沒有選擇好友的畫面，改成複製文字
+    $('status').textContent = isPhone ? '' : '已複製，可以貼給朋友了。';
+  } catch (err) {
+    showError(err);
+  } finally {
+    button.disabled = false;
+  }
+};
 </script>
 </body>
 </html>
