@@ -10,7 +10,7 @@
   /* 背景照片放在 public 資料夾，想換照片就換掉同名的檔案；shade 是蓋在照片上的深色，數字越大越暗 */
   body.weather { --photo: url(bg-weather.jpg); --shade: .66; }
   body.rail { --photo: url(bg-rail.webp); --shade: .2; }
-  body.invoice { --photo: url(bg-invoice-stars.jpg); --shade: 0; } /* 下面的選單圖用的是另一張 bg-invoice.webp */
+  body.invoice { --photo: url(bg-invoice-stars.jpg); --shade: .5; } /* 下面的選單圖用的是另一張 bg-invoice.webp */
   body.movie { --photo: url(bg-movie.jpg); --shade: .86; }
   body.stock, body.news { --photo: url(bg-movie.jpg); --shade: .95; }
   body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(rgb(10 14 26 / var(--shade)), rgb(10 14 26 / var(--shade))), var(--photo) var(--at, 50%) 50% / cover no-repeat; }
@@ -187,56 +187,66 @@
   #book, #bookTrip { padding: 12px 0; font-size: 18px; background: var(--box); color: #FFF; border: 2px solid rgb(255 255 255 / .4); }
   #search, #sendTrip { padding: 14px; font-size: 18px; background: var(--accent); color: #14171D; }
   button:disabled { opacity: .5; }
-  /* 對獎：上面大字顯示號碼和結果，下面是數字鍵盤 */
-  #screen { display: grid; align-content: center; justify-items: center; gap: 8px; min-height: 150px; padding: 10px; border-radius: 14px; background: rgb(10 14 26 / .85); text-align: center; }
-  #slots { display: flex; gap: 8px; }
-  #slots b { display: grid; place-items: center; width: 56px; height: 62px; border-radius: 10px; background: #262A35; border: 2px solid #6B7280; font-size: 40px; line-height: 1; }
-  #slots b.next { border-color: #FFCC00; }
-  #slots.long { gap: 4px; } #slots.long b { width: 32px; height: 48px; font-size: 26px; border-radius: 8px; }
-  #answer { min-height: 54px; }
-  #answer strong { display: block; font-size: 24px; line-height: 1.35; } #answer small { display: block; font-size: 14px; color: #DADCE0; }
-  #screen.win { background: #FFCC00; animation: pop .35s ease-out; } #screen.win #answer * { color: #17181A; }
-  #screen.win #answer strong { font-size: min(28px, 7.2vw); }
-  #screen.near { background: rgb(70 58 10 / .95); outline: 2px solid #FFCC00; outline-offset: -2px; } #screen.near strong { color: #FFCC00; }
-  #screen.lose #answer strong { color: #C9CED8; }
-  #keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  #keys button { height: 48px; font-size: 24px; border: 1px solid rgb(255 255 255 / .26); background: rgb(30 36 50 / .72); color: #FFF; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
-  #keys button:active { background: #FFCC00; color: #17181A; }
-  #keys [data-key="clear"] { font-size: 16px; }
-  /* 對獎結果：最新輸入的在最上面，太多時在框裡捲動 */
-  #results { border-radius: 14px; background: rgb(10 14 26 / .78); overflow: hidden; }
-  #results header { display: flex; justify-content: space-between; align-items: center; padding: 6px 6px 6px 14px; font-size: 14px; }
-  #results header button { padding: 6px 10px; background: none; color: #DADCE0; font-size: 14px; font-weight: 400; }
+  /* 對獎：上面是一張紙本發票，中獎會蓋紅章；下面是數字鍵盤 */
+  body.invoice { --paper: #F7F2E6; --ink: #2A2A2A; --red: #B3382C; --soft: #6F6757; --mono: ui-monospace, Consolas, Menlo, "Roboto Mono", monospace; }
+  body.invoice #status:empty { min-height: 0; }
+  #invoice { gap: 8px; padding: 6px 18px 12px; }
+  #invoice .types { display: flex; justify-content: center; gap: 26px; }
+  #invoice .types label { padding: 8px 0 5px; border-radius: 0; border-bottom: 3px solid transparent; background: none; font-size: 16px; font-weight: 400; color: #C3C9D4; }
+  #invoice .types label:has(:checked) { border-color: currentColor; color: #FFB9A8; font-weight: 700; }
+  .paper { position: relative; padding: 12px 16px 24px; background: var(--paper); color: var(--ink); -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 16px 100%; mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 16px 100%; }
+  .paper header { display: flex; justify-content: space-between; padding-bottom: 5px; border-bottom: 1px solid var(--red); font-size: 15px; font-weight: 700; color: var(--red); }
+  .paper td, .paper th { white-space: nowrap; }
+  #slots { display: flex; justify-content: center; gap: 14px; height: 84px; padding-top: 6px; font-family: var(--mono); }
+  #slots b { width: 48px; height: 74px; border-bottom: 3px solid #C9C0AB; font-size: 60px; line-height: 72px; text-align: center; }
+  #slots b:not(:empty) { border-color: var(--ink); } #slots b.next { border-color: var(--red); }
+  #slots.long { gap: 7px; height: 64px; } #slots.long b { flex: 0 1 31px; min-width: 0; height: 52px; font-size: 38px; line-height: 50px; }
+  #screen.win #slots:not(.long) { justify-content: flex-start; gap: 10px; }
+  #answer { display: grid; align-content: center; min-height: 44px; text-align: center; font-size: 14px; line-height: 1.4; color: var(--soft); }
+  #answer strong { font-size: 19px; line-height: 1.3; color: var(--ink); } #screen.near #answer strong { color: var(--red); }
+  #stamp { position: absolute; top: 48px; right: 14px; padding: 4px 9px; border: 3px solid #C22D20; border-radius: 6px; background: rgb(247 242 230 / .85); color: #C22D20; font-size: 15px; font-weight: 700; line-height: 1.3; text-align: center; transform: rotate(-11deg); animation: stamp .28s ease-in; }
+  #stamp b { display: block; font-size: 20px; }
+  .long ~ #stamp { position: static; justify-self: center; display: flex; gap: 10px; align-items: center; margin-top: 2px; transform: rotate(-3deg); }
+  @keyframes stamp { from { opacity: 0; scale: 2; } 70% { scale: .94; } }
+  #screen { display: grid; }
+  #tails { width: 100%; margin-top: 4px; padding-top: 5px; border-top: 1px dashed #A79F8D; border-spacing: 0; font-size: 12px; color: var(--soft); }
+  #tails td { padding: 2px 0; } #tails td:last-child { text-align: right; }
+  #tails b { padding: 0 2px; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--ink); } #tails b.hit { background: var(--red); color: #FFF; }
+  @media (max-width: 370px) { #tails { font-size: 10px; letter-spacing: -.3px; } #tails b { padding: 0 1px; font-size: 12.5px; } #screen { padding: 10px 12px 22px; } #slots.long { gap: 5px; } #slots.long b { font-size: 32px; } }
+  #keys { --key: clamp(44px, (100dvh - 336px) / 4, 66px); display: grid; grid-template-columns: repeat(3, 1fr); }
+  #entry:has(#results:not([hidden])) #keys { --key: clamp(44px, (100dvh - 378px) / 4, 60px); } /* 留位置給下面的「對了幾張」 */
+  #keys button { height: var(--key); border-radius: 0; border-bottom: 1px solid rgb(255 255 255 / .14); background: none; color: #FFF; font-size: 27px; font-weight: 400; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  #keys button:nth-last-child(-n+3) { border: 0; }
+  #keys button:active { transform: none; background: rgb(255 255 255 / .16); }
+  #keys :is([data-key="clear"], [data-key="back"]) { font-size: 17px; color: #C3C9D4; }
+  /* 對過的號碼：最新的在最上面，太多時在框裡捲動 */
+  #results { border-top: 1px solid rgb(255 255 255 / .3); }
+  #results header { display: flex; justify-content: space-between; align-items: center; font-size: 15px; }
+  #results header button { padding: 7px 0; background: none; color: #C3C9D4; font-size: 14px; font-weight: 400; }
+  #count.won { font-weight: 700; color: #FFB9A8; }
   #list { max-height: 290px; padding: 0; overflow-y: auto; list-style: none; }
-  #list li { display: flex; align-items: center; gap: 14px; padding: 9px 14px; border-top: 1px solid rgb(255 255 255 / .14); }
-  #list b { flex: none; font-size: 20px; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
-  #list div { flex: 1; min-width: 0; text-align: right; color: #C9CED8; }
-  #list strong { display: block; color: #FFF; }
-  #list small { display: block; font-size: 13px; line-height: 1.4; }
-  /* 中獎整排黃底，只有末三碼和大獎相同的是黃框 */
-  #list .win { background: #FFCC00; } #list .win * { color: #17181A; }
-  #list .win strong { font-size: 19px; }
-  #list .near { border: 2px solid #FFCC00; background: rgb(255 204 0 / .2); }
-  #list .near b, #list .near strong { color: #FFCC00; }
-  #count.won { font-size: 17px; font-weight: 700; color: #FFCC00; }
-  @keyframes pop { from { transform: scale(.85); } 60% { transform: scale(1.04); } }
-  @media (prefers-reduced-motion: reduce) { #screen.win { animation: none; } }
-  #entry { display: grid; gap: 10px; }
-  #prizes { padding: 6px 14px 12px; border-radius: 14px; background: rgb(10 14 26 / .78); }
+  #list li { display: flex; align-items: center; gap: 14px; padding: 7px 0; border-top: 1px solid rgb(255 255 255 / .14); }
+  #list b { flex: none; font: 700 19px var(--mono); }
+  #list div { flex: 1; min-width: 0; text-align: right; color: #C3C9D4; }
+  #list strong { display: block; color: #FFF; } #list small { display: block; font-size: 13px; line-height: 1.4; }
+  #list :is(.win, .near) { margin-top: 4px; padding: 7px 10px; border: 0; background: var(--paper); color: var(--ink); }
+  #list :is(.win, .near) :is(div, strong) { color: var(--soft); } #list .win strong { font-size: 18px; color: #C22D20; } #list .near strong { color: var(--ink); }
+  #entry { display: grid; gap: 8px; }
+  #prizes { display: grid; gap: 12px; }
   #prizes table { width: 100%; border-collapse: collapse; }
-  #prizes th { font-size: 13px; font-weight: 400; color: #DADCE0; }
-  #prizes th, #prizes td { padding: 8px 0; text-align: left; white-space: nowrap; border-bottom: 1px solid rgb(255 255 255 / .14); }
+  #prizes th { font-size: 13px; font-weight: 400; color: var(--soft); }
+  #prizes th, #prizes td { padding: 6px 0; text-align: left; border-bottom: 1px dashed #C9C0AB; }
   #prizes td:first-child { font-weight: 700; }
   #prizes th:last-child, #prizes td:last-child { text-align: right; }
-  #prizes td:last-child { font-weight: 700; color: #FFCC00; }
-  #prizes p { margin-top: 10px; font-size: 13px; color: #DADCE0; }
-  #periods { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  #periods section { padding: 10px 6px; border-radius: 14px; background: rgb(10 14 26 / .78); text-align: center; }
-  #periods h2 { font-size: 16px; }
-  #periods h3 { margin-top: 8px; font-size: 13px; font-weight: 400; color: #DADCE0; }
-  #periods p { font-size: 20px; line-height: 1.45; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
-  #periods p b { color: #FFCC00; }
-  #periods small { display: block; margin-top: 8px; font-size: 12px; color: #DADCE0; }
+  #prizes td:last-child { font-weight: 700; color: var(--red); }
+  #prizes p { margin-top: 8px; font-size: 13px; color: var(--soft); }
+  #periods { display: grid; grid-template-columns: 1fr 1fr; text-align: center; }
+  #periods section + section { border-left: 1px dashed #A79F8D; }
+  #periods h2 { font-size: 16px; color: var(--red); }
+  #periods h3 { margin-top: 6px; font-size: 13px; font-weight: 400; color: var(--soft); }
+  #prizes #periods p { margin: 0; font: 400 19px/1.4 var(--mono); color: var(--ink); }
+  #periods p b { color: var(--red); }
+  #periods small { display: block; margin-top: 6px; font-size: 12px; color: var(--soft); }
   #stockInput { width: 100%; height: 52px; padding: 0 14px; font: inherit; font-size: 18px; color: #FFF; background: #262A35; border: 2px solid #FFCC00; border-radius: 12px; }
   #stockInput::placeholder { font-size: 16px; color: #C4C9D4; }
   #recent { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -427,21 +437,25 @@
   <div class="types three" role="radiogroup" aria-label="發票功能">
     <label><input type="radio" name="digits" value="3" checked>末三碼</label>
     <label><input type="radio" name="digits" value="8">完整 8 碼</label>
-    <label><input type="radio" name="digits" value="prizes">獎金說明</label>
+    <label><input type="radio" name="digits" value="prizes">號碼與獎金</label>
   </div>
   <div id="entry">
-  <div id="screen">
+  <div id="screen" class="paper">
+    <header><span>統一發票</span><span id="latest"></span></header>
     <div id="slots" aria-label="發票號碼"></div>
+    <div id="stamp" hidden></div>
     <div id="answer" aria-live="assertive"></div>
+    <table id="tails" aria-label="中獎號碼末三碼"></table>
   </div>
   <div id="keys" role="group" aria-label="數字鍵盤"></div>
   <div id="results" hidden>
     <header><span id="count"></span><button type="button" id="clear">全部清除</button></header>
     <ul id="list"></ul>
   </div>
-  <div id="periods" aria-label="最新兩期中獎號碼"></div>
   </div>
   <div id="prizes" hidden>
+    <div id="periods" class="paper" aria-label="最新兩期中獎號碼"></div>
+    <div class="paper">
     <table>
       <tr><th>獎項</th><th>對中</th><th>獎金</th></tr>
       <tr><td>特別獎</td><td>8 碼全中</td><td>1,000 萬</td></tr>
@@ -454,6 +468,7 @@
       <tr><td>六獎</td><td>頭獎末 3 碼</td><td>200</td></tr>
     </table>
     <p>單位：元。雲端發票專屬獎這裡不會對，請用財政部的統一發票兌獎 App。</p>
+    </div>
   </div>
 </main>
 <main id="movie" hidden>
@@ -1184,14 +1199,15 @@ const winsOf = (number) => periods.filter(({ open }) => open).flatMap((period) =
 // 一個號碼的結果：{ kind: 'win' 中獎、'near' 還要看 8 碼、'lose' 沒中, lines: [[大字, 小字], ...] }
 function resultOf(number) {
   const wins = winsOf(number);
-  if (!wins.length) return { kind: 'lose', lines: [['沒中獎', '']] };
+  if (!wins.length) return { kind: 'lose', wins, lines: [['沒中獎', '']] };
   return {
     kind: wins.some(({ prize }) => prize) ? 'win' : 'near',
+    wins,
     lines: wins.map(({ prize, amount, maybe, period }) => {
       const month = period.name.replace(/^\d+年/, ''); // 115年9～10月 → 9～10月
-      if (prize) return [`🎉 中${prize} ${prizeMoney(amount)}`, maybe ? `${month}，再用 8 碼看有沒有更大獎` : month];
+      if (prize) return [`中${prize} ${prizeMoney(amount)}`, maybe ? `${month}，再用 8 碼看有沒有更大獎` : month];
       // 只有末三碼和特別獎或特獎相同，還不算中獎
-      return [`👀 和${period.special.endsWith(number) ? '特別獎' : '特獎'}末三碼相同`, `${month}，8 碼全中才有獎`];
+      return [`和${period.special.endsWith(number) ? '特別獎' : '特獎'}末三碼相同`, `${month}，8 碼全中才有獎`];
     }),
   };
 }
@@ -1211,13 +1227,33 @@ function showNumbers() {
   $('slots').className = size === 8 ? 'long' : '';
   $('slots').replaceChildren(...Array.from({ length: size }, (_, i) => Object.assign(document.createElement('b'), { textContent: typed[i] ?? '', className: i === typed.length ? 'next' : i === typed.length - 1 ? 'new' : '' })));
   const result = isDone && periods ? resultOf(typed) : null;
-  $('screen').className = result?.kind ?? '';
+  $('screen').className = `paper ${result?.kind ?? ''}`;
   $('answer').replaceChildren();
-  if (result) addLines($('answer'), result.lines);
+  const [top] = (result?.wins ?? []).filter(({ prize }) => prize).sort((a, b) => b.amount - a.amount); // 蓋章的是最大獎
+  $('stamp').hidden = !top;
+  if (top) {
+    $('stamp').replaceChildren(`中${top.prize}`, Object.assign(document.createElement('b'), { textContent: prizeMoney(top.amount) }));
+    const month = (period) => period.name.replace(/^\d+年/, '');
+    const others = result.wins.filter((win) => win !== top && win.prize).map(({ prize, amount, period }) => `${month(period)}也中${prize} ${prizeMoney(amount)}`);
+    add($('answer'), 'small', [`${month(top.period)}${top.maybe ? '，再用 8 碼看有沒有更大獎' : ''}`, ...others].join('；'));
+  } else if (result) addLines($('answer'), result.lines);
   else add($('answer'), 'small', isDone ? loadError || '中獎號碼載入中…' : size === 3 ? '輸入發票末三碼' : '輸入 8 碼數字，不用打英文');
 
+  // 發票下面的中獎號碼末三碼，對中的標紅
+  $('latest').textContent = periods?.[0].name ?? '';
+  $('tails').replaceChildren(...(periods ?? []).map((period) => {
+    const row = document.createElement('tr');
+    const isHit = (number) => result?.wins.some((win) => win.period === period) && typed.endsWith(number.slice(-3));
+    add(row, 'td', period.name.replace(/^\d+年/, ''));
+    for (const [name, list] of [['特別獎', [period.special]], ['特獎', [period.grand]], ['頭獎', period.first]]) {
+      const cell = add(row, 'td', `${name} `);
+      for (const number of list) add(cell, 'b', number.slice(-3)).classList.toggle('hit', Boolean(isHit(number)));
+    }
+    return row;
+  }));
+
   // 下面的紀錄
-  $('results').hidden = !numbers.length || !periods;
+  $('results').hidden = numbers.length < 2 || !periods; // 只有一張時，上面的發票已經看得到
   if (!periods) return;
   let won = 0;
   $('list').replaceChildren(...numbers.map((number) => {
