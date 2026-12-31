@@ -12,7 +12,7 @@ import { getQuotes, searchQuotes } from './quotes.js';
 import { hasRailKey, searchTrains, STATIONS } from './rail.js';
 import { getStock, keepStockFresh } from './stock.js';
 import { BOOKING, railMessage, railText, weatherMessage, weatherText } from './messages.js';
-import { getArticle, getNewsList, getNewsTab, keepNewsFresh, peekNewsList } from './news.js';
+import { getArticle, getFreshNews, getNewsList, getNewsTab, keepNewsFresh, peekNewsList } from './news.js';
 import { LIFF_ID, RAIL_ERROR } from './texts.js';
 import { CITIES, getHourly, getWeekForecast, hoursOfDay, isPlace, next24Hours, TOWNS } from './weather.js';
 
@@ -208,11 +208,11 @@ app.get('/intraday', async (req, res) => {
   }
 });
 
-// 上拉視窗的新聞列表：沒有 tab 是「重點」，其他分頁見 news.js 的 TABS
+// 上拉視窗的新聞列表：沒有 tab 是「重點」，其他分頁見 news.js 的 TABS；fresh 是按了「刷新」
 app.get('/news', async (req, res) => {
   try {
-    const { tab } = req.query;
-    const list = await (tab === undefined ? getNewsList() : getNewsTab(tab));
+    const { tab, fresh } = req.query;
+    const list = await (tab !== undefined ? getNewsTab(tab, Boolean(fresh)) : fresh ? getFreshNews() : getNewsList());
     if (list) res.json(list);
     else res.sendStatus(404);
   } catch (err) {

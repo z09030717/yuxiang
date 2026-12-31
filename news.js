@@ -17,6 +17,8 @@ const DAY = 24 * 60 * 60 * 1000;
 const REFRESH_MS = 30 * 60 * 1000; // 每 30 分鐘在背景重新挑一次（一天約 48 次 Gemini），大家共用
 const MAX_AGE_MS = 3 * 60 * 60 * 1000; // 更新失敗時，3 小時內的先拿來用
 const FEED_MS = 10 * 60 * 1000; // 每 10 分鐘抓一次各分頁的新聞（不會用到 AI）
+const FRESH_FEED_MS = 60 * 1000; // 按「刷新」時，1 分鐘內抓過的就不再抓
+const FRESH_PICK_MS = 10 * 60 * 1000; // 「重點」要用 AI，10 分鐘內挑過的就不再挑
 const MAX_TAB = 100; // 每個分頁最多幾則
 const MAX_NEWS = 40; // 一次請 AI 挑幾則起來放
 const PAGE_SIZE = 8; // 每按一次給幾則
@@ -83,11 +85,12 @@ async function fetchNews() {
 
 const plainText = (html) => html.replace(/<[^>]+>/g, '').trim();
 
-// 上拉視窗的分頁：新的在前面，摘要是內文的開頭；沒有這個分頁時回傳 null
-export async function getNewsTab(tab) {
+// 上拉視窗的分頁：新的在前面，摘要是內文的開頭；沒有這個分頁時回傳 null。isFresh 是按了「刷新」
+export async function getNewsTab(tab, isFresh = false) {
   if (!Object.hasOwn(TABS, tab)) return null;
   const find = () => [...articles.values()].filter(({ tabs }) => tabs.has(tab));
-  if (!find().length) await fetchNews(); // 剛啟動，還沒抓過
+  // 剛啟動還沒抓過，或是要最新的
+  if (!find().length || (isFresh && Date.now() - fetchedAt > FRESH_FEED_MS)) await fetchNews();
   const news = find().sort((a, b) => b.time - a.time).slice(0, MAX_TAB).map(({ title, url, time, content }) => {
     const text = plainText(content);
     return { title, url, time, summary: text.length > 45 ? `${text.slice(0, 45)}…` : text };
@@ -146,6 +149,14 @@ async function getPool() {
   if (age > MAX_AGE_MS) return updatePool();
   if (age > REFRESH_MS + 5 * 60 * 1000) updatePool().catch((err) => console.error('新聞更新失敗：', err.message));
   return pool;
+}
+
+// 按「刷新」時的「重點」：重新挑一次，失敗就給原本的
+export async function getFreshNews() {
+  if (!pool || Date.now() - pool.time > FRESH_PICK_MS) {
+    await updatePool().catch((err) => console.error('新聞更新失敗：', err.message));
+  }
+  return getPool();
 }
 
 // 上拉視窗的「重點」：全部列出來；peekNewsList 是已經準備好的，沒有時是 null（不用等）

@@ -439,6 +439,10 @@ test('今日新聞：抓中央社、由 AI 挑選，標題用原文，每次換�
   assert.deepEqual([local.news.length, local.news.at(-1).title, local.news[0].summary], [11, '昨天的舊聞', '內容1']);
   assert.deepEqual((await getNewsTab('fun')).news.map(({ title }) => title), ['潑飲料 A & B']);
   assert.equal(await getNewsTab('constructor'), null);
+  // 刷新：1 分鐘內抓過的不再抓
+  const calls = fetch.mock.callCount();
+  assert.equal((await getNewsTab('fun', true)).news.length, 1);
+  assert.equal(fetch.mock.callCount(), calls);
   assert.equal(asked, 1);
 });
 

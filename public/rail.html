@@ -291,14 +291,19 @@
   #news .panel { padding: 16px; }
   body.news #status:empty { min-height: 0; }
   /* 新聞的小分頁：往下滑時留在最上面 */
-  #newsKinds { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: repeat(5, 1fr); margin: 6px -16px 8px; padding: 0 16px; background: #14171D; }
+  #newsKinds { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: repeat(5, 1fr) 44px; margin: 6px -16px 8px; padding: 0 16px; background: #14171D; }
   #newsKinds label { position: relative; padding: 10px 0 8px; border-bottom: 3px solid transparent; text-align: center; font-size: 16px; color: #C9CED8; }
   #newsKinds input { position: absolute; inset: 0; opacity: 0; }
   #newsKinds label:has(:checked) { border-color: #FFCC00; color: #FFCC00; font-weight: 700; }
   #newsKinds label:has(:focus-visible) { outline: 3px solid #FFF; outline-offset: -3px; }
   #newsKinds[hidden] { display: none; }
+  #freshNews { padding: 0; background: none; color: #FFF; } #freshNews svg { display: block; margin: auto; }
+  #freshNews:disabled svg { animation: turn .8s linear infinite; }
+  @keyframes turn { to { transform: rotate(360deg); } }
+  #newsNote { margin-bottom: 8px; text-align: center; font-size: 14px; color: #FFCC00; } #newsNote:empty { display: none; }
+  #newsEnd { margin-top: 14px; text-align: center; font-size: 15px; color: #C9CED8; }
   #newsRows { border-radius: 14px; background: rgb(32 33 36 / .92); overflow: hidden; }
-  #newsKinds[hidden] + #newsRows { margin-top: 10px; }
+  #newsKinds[hidden] ~ #newsRows { margin-top: 10px; }
   #newsRows p { padding: 28px 14px; font-size: 15px; text-align: center; color: #BDC1C6; }
   #newsRows :is(b, small) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   #moreNews { width: 100%; margin-top: 10px; padding: 12px; background: #3C4043; color: #FFF; font-size: 16px; }
@@ -537,9 +542,12 @@
       <label><input type="radio" name="newskind" value="local" autocomplete="off">國內</label>
       <label><input type="radio" name="newskind" value="fun" autocomplete="off">娛樂</label>
       <label><input type="radio" name="newskind" value="money" autocomplete="off">財經</label>
+      <button type="button" id="freshNews" aria-label="刷新新聞"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v5h-5"/></svg></button>
     </div>
+    <div id="newsNote" role="status"></div>
     <div id="newsRows"></div>
     <button type="button" id="moreNews" hidden></button>
+    <div id="newsEnd" hidden></div>
     <small id="newsCredit"></small>
   </section>
   <div id="newsTop" hidden>
@@ -1880,11 +1888,46 @@ function drawNewsList() {
   const rest = list.length - newsShown;
   $('moreNews').hidden = rest <= 0;
   $('moreNews').textContent = `展開更多（還有 ${rest} 則）`;
+  $('newsEnd').hidden = rest > 0 || !list.length;
+  $('newsEnd').textContent = isSaved ? '沒有更多收藏了' : '已經到底，沒有更多新聞了';
   $('newsCredit').textContent = isSaved ? '收藏只存在這支手機' : today ? `${clockText(today.time)} 更新｜新聞：中央社${newsKind() === 'top' ? '｜挑選和摘要：AI' : ''}` : '';
+}
+
+// 下載一個小分頁；isFresh 是按了「刷新」，請伺服器抓最新的
+async function loadNews(kind, isFresh) {
+  const query = new URLSearchParams({ ...(kind !== 'top' && { tab: kind }), ...(isFresh && { fresh: 1 }) }).toString();
+  const res = await load(query ? `/news?${query}` : '/news');
+  if (!res.ok) throw new Error(await res.text());
+  const { news, time } = await res.json();
+  const pathOf = (url) => /\/news\/(\w+\/\w+)\.aspx/.exec(url)?.[1];
+  newsLists[kind] = { time, news: news.map(({ title, url, summary, time }) => ({ path: pathOf(url), title, summary, time })).filter(({ path }) => path) };
+}
+
+async function freshNews() {
+  const kind = newsKind();
+  const old = new Set(newsLists[kind]?.news.map(({ path }) => path));
+  const isHere = () => !isSavedTab() && newsKind() === kind && !$('newsList').hidden; // 等的時候可能換到別的分頁
+  $('freshNews').disabled = true;
+  $('newsNote').textContent = '更新中…';
+  try {
+    await loadNews(kind, true);
+    if (!isHere()) return;
+    const count = newsLists[kind].news.filter(({ path }) => !old.has(path)).length;
+    newsShown = NEWS_PAGE;
+    drawNewsList();
+    scrollTo(0, 0);
+    $('status').textContent = '';
+    $('newsNote').textContent = count ? `已更新，有 ${count} 則新的` : '已經是最新的了';
+  } catch {
+    if (isHere()) $('newsNote').textContent = '更新失敗，請稍後再試';
+  } finally {
+    $('freshNews').disabled = false;
+  }
 }
 
 // 換分頁：從第一則開始
 function changeNewsTab() {
+  $('newsNote').textContent = '';
   newsShown = NEWS_PAGE;
   newsScroll = 0;
   showNewsList().catch(showError);
@@ -1898,11 +1941,7 @@ async function showNewsList() {
   const kind = newsKind();
   if (!isSavedTab() && !newsLists[kind]) {
     $('status').textContent = '新聞載入中…';
-    const res = await load(kind === 'top' ? '/news' : `/news?tab=${kind}`);
-    if (!res.ok) throw new Error(await res.text());
-    const { news, time } = await res.json();
-    const pathOf = (url) => /\/news\/(\w+\/\w+)\.aspx/.exec(url)?.[1];
-    newsLists[kind] = { time, news: news.map(({ title, url, summary, time }) => ({ path: pathOf(url), title, summary, time })).filter(({ path }) => path) };
+    await loadNews(kind);
     if (no !== newsRead) return;
     $('status').textContent = '';
     drawNewsList();
@@ -2145,6 +2184,7 @@ for (const input of document.querySelectorAll('[name=digits]')) input.onchange =
   showNumbers();
 };
 $('newsBack').onclick = backToNewsList;
+$('freshNews').onclick = freshNews;
 $('moreNews').onclick = () => { newsShown += NEWS_PAGE; drawNewsList(); };
 for (const input of document.querySelectorAll('[name=newstab], [name=newskind]')) input.onchange = changeNewsTab;
 addEventListener('popstate', () => {
