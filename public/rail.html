@@ -107,6 +107,11 @@
   #trains > * { flex: none; }
   .trip { padding: 12px 16px 14px; border-radius: 14px; background: var(--box); text-align: center; }
   .trip header { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 0 -4px; font-size: min(15px, 3.9vw); white-space: nowrap; }
+  /* 日期在上、時間在下，左右兩顆按鈕不一樣寬也要在正中間 */
+  .trip header { position: relative; min-height: 44px; }
+  #tripWhen { position: absolute; left: 50%; transform: translateX(-50%); line-height: 1.3; }
+  #tripWhen strong { display: block; font-size: min(18px, 4.8vw); }
+  #tripWhen small { display: block; font-size: 13px; color: var(--accent); }
   .trip header b { padding: 2px 14px; border-radius: 14px; background: var(--accent); color: #14171D; }
   #back { padding: 6px 10px; font-size: inherit; background: rgb(255 255 255 / .16); color: #FFF; }
   .route { display: grid; grid-template-columns: 1fr 64px 1fr; align-items: center; gap: 10px; margin-top: 10px; font-size: 24px; font-weight: 700; line-height: 1.25; }
@@ -864,7 +869,7 @@ function showTrains(trip) {
   if (!result) throw new Error('這兩站沒有直達的車，請換一站。');
   const { name, from, to, trains, notice } = result;
   $('tripType').textContent = name;
-  $('tripWhen').textContent = `${shortDate(date)} ${weekdayOf(date)} ${time === '00:00' ? '整天' : `${time} 後`}`;
+  $('tripWhen').replaceChildren(node('strong', `${shortDate(date)} ${weekdayOf(date)}`), node('small', time === '00:00' ? '整天班次' : `${time} 後發車`));
   $('tripFrom').textContent = from;
   $('tripTo').textContent = to;
   $('tripNotice').hidden = !notice;
