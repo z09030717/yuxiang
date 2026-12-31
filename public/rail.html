@@ -432,8 +432,8 @@
       <div id="more">
         <span id="total"></span>
         <div role="group" aria-label="每班車的樣式">
-          <button type="button" id="twoLines">兩行</button>
-          <button type="button" id="oneLine">一行</button>
+          <button type="button" id="twoLines">詳細</button>
+          <button type="button" id="oneLine">精簡</button>
         </div>
         <div id="listMode" role="group" aria-label="清單的看法">
           <button type="button" id="slideList">滑動</button>
@@ -880,7 +880,7 @@ function showTrains(trip) {
   drawTrains();
 }
 
-const STYLE_KEY = 'train-style'; // 記住每個人喜歡每班車「兩行」還是「一行」
+const STYLE_KEY = 'train-style'; // 記住每個人喜歡「詳細」（每班兩行）還是「精簡」（每班一行）
 let isOneLine = false;
 try { isOneLine = localStorage.getItem(STYLE_KEY) === 'one'; } catch {}
 
