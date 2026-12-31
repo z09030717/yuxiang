@@ -266,9 +266,9 @@ function trainStatus(delay, notice) {
   return delay > 0 ? [`晚${delay}分`, '#D93025'] : ['準點', '#188038'];
 }
 
-// 一班車一列：車次、時間、票價、狀態；內容是 [大字, 小字] 時，小字放在下面一行
+// 一班車一列。詳細版 4 欄：車次、時間、票價、狀態，內容是 [大字, 小字] 時，小字放在下面一行；精簡版 5 欄，車程自己一欄
 function trainRow(texts, style = {}, cellStyles = []) {
-  const flex = [14, 26, 12, 12];
+  const flex = texts.length === 5 ? [18, 21, 9, 11, 11] : [14, 26, 12, 12];
   return {
     type: 'box',
     layout: 'horizontal',
@@ -279,7 +279,7 @@ function trainRow(texts, style = {}, cellStyles = []) {
     alignItems: 'center',
     contents: texts.map((text, i) => {
       const [big, small] = [text].flat();
-      const align = i === 0 ? 'start' : i === 1 ? 'center' : 'end';
+      const align = i === 0 ? 'start' : i === 1 && texts.length === 4 ? 'center' : i === 1 ? 'start' : 'end';
       const line = { type: 'text', text: big, size: 'sm', color: '#333333', align, adjustMode: 'shrink-to-fit', ...cellStyles[i] };
       if (!small) return { ...line, flex: flex[i] };
       return { type: 'box', layout: 'vertical', flex: flex[i], contents: [line, { type: 'text', text: small, size: 'xs', color: '#777777', align }] };
@@ -404,20 +404,29 @@ function railHeader({ system, name, from, to, notice }, when) {
 }
 
 // isShared：分享給朋友的卡片，LINE 規定只能放開網址的按鈕，所以「更晚班次」和「分享」換成「查其他班次」
-function railBubble({ system, name, from, to, trains, hasMore, freeSeat, live, notice }, { date, time, isShared }) {
+function railBubble({ system, name, from, to, trains, hasMore, freeSeat, live, notice }, { date, time, isShared, isCompact }) {
   const last = trains.at(-1);
   const color = system === 'thsr' ? '#B8480E' : '#1F4E8C';
   const LIGHT = '#EEF2F7'; // 次要按鈕的底色
-  const headings = Array(4).fill({ size: 'xs', color: '#777777' });
+  const headings = Array(5).fill({ size: 'xs', color: '#777777' });
   const contents = trains.length
     ? [
-        trainRow(['車次', '時間／車程', '全票', '狀態'], { paddingAll: '4px', paddingStart: '8px', paddingEnd: '8px' }, headings),
+        trainRow(isCompact ? ['車次', '時間', '車程', '全票', '狀態'] : ['車次', '時間／車程', '全票', '狀態'], { paddingAll: '4px', paddingStart: '8px', paddingEnd: '8px' }, headings),
         ...trains.map(({ type, no, depart, arrive, minutes, price, delay }, i) => {
           const [status, statusColor] = trainStatus(delay, notice);
           return trainRow(
-            [[type, no], [`${depart} → ${arrive}`, duration(minutes)], price === null ? '－' : `$${price}`, status],
+            [
+              ...(isCompact
+                ? [`${type} ${no}`, `${depart}→${arrive}`, `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`]
+                : [[type, no], [`${depart} → ${arrive}`, duration(minutes)]]),
+              price === null ? '－' : `$${price}`,
+              status,
+            ],
             i % 2 ? {} : { backgroundColor: '#F3F6FA' },
-            [{ weight: 'bold' }, { size: 'md', weight: 'bold', color: '#111111' }, { weight: 'bold', color }, { weight: 'bold', color: statusColor }],
+            [
+              ...(isCompact ? [{}, { weight: 'bold', color: '#111111' }, { color: '#666666' }] : [{ weight: 'bold' }, { size: 'md', weight: 'bold', color: '#111111' }]),
+              { weight: 'bold', color }, { weight: 'bold', color: statusColor },
+            ],
           );
         }),
       ]
@@ -472,8 +481,8 @@ export function railText({ date, time, results }) {
   ].join('\n')).join('\n\n');
 }
 
-// 高鐵和台鐵各一張卡片，可左右滑動
-export function railMessage({ from, to, date, time, results }, isShared = false) {
+// 高鐵和台鐵各一張卡片，可左右滑動；isCompact 是精簡版，每班只有一行
+export function railMessage({ from, to, date, time, results }, isShared = false, isCompact = false) {
   if (results.length === 0) {
     return textMessage(`查不到「${from}到${to}」可以直達的車種，請確認站名，或拿掉「高鐵」「台鐵」再查一次。`);
   }
@@ -481,7 +490,7 @@ export function railMessage({ from, to, date, time, results }, isShared = false)
   return {
     type: 'flex',
     altText: `${from}到${to}：${firsts.join('、')}`,
-    contents: { type: 'carousel', contents: results.map((result) => railBubble(result, { date, time, isShared })) },
+    contents: { type: 'carousel', contents: results.map((result) => railBubble(result, { date, time, isShared, isCompact })) },
   };
 }
 

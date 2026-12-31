@@ -2105,7 +2105,7 @@ $('openList').onclick = () => chooseList(true);
 addEventListener('resize', fitTrains);
 for (const name of ['pointerdown', 'wheel']) $('trainBox').addEventListener(name, () => $('trainBox').classList.add('touched'), { passive: true });
 $('sendTrip').onclick = sendTrains; // 送出文字，機器人會回覆車次卡片
-const tripShare = () => [type(), tripText()];
+const tripShare = () => [type(), tripText() + (isOneLine ? ' 精簡' : '')]; // 卡片的版型和現在看的一樣
 $('shareTrip').onpointerdown = () => { getShare(...tripShare()).catch(() => {}); };
 $('shareTrip').onclick = () => shareHere($('shareTrip'), $('trainsNote'), tripShare());
 $('flip').onclick = swapTrip;

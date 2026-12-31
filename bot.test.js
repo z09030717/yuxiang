@@ -566,6 +566,10 @@ test('分享：卡片只留網址按鈕，沒有班次就不能轉傳', () => {
   assert.match(shared, /railway\.gov\.tw/);
   assert.match(railText(trip([train])), /^台鐵 臺北 → 臺中\n12\/31 10:44 後\n11:00→13:03 {2}自強 110 {2}\$375\n訂票：https/);
   assert.doesNotMatch(JSON.stringify(railMessage(trip([]))), /分享/);
+  // 精簡版每班一行，車程自己一欄
+  const compact = JSON.stringify(railMessage(trip([train]), true, true));
+  assert.match(compact, /"車程".*"自強 110".*"11:00→13:03".*"2:03".*"\$375".*"準點"/);
+  assert.match(compact, /查其他班次/);
   // 台鐵左營站要用「舊城」查，不然會變成新左營
   const zuoying = trip([train]);
   zuoying.results[0].from = '左營';

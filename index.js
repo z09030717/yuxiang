@@ -242,7 +242,7 @@ app.get('/trains', async (req, res) => {
 });
 
 // 分享給朋友：和聊天室一樣的卡片，加上文字版；查不到時回傳 null
-// q 是「台鐵 臺北到臺中 12/31 10:44」或「新北市三重區 2026-12-31」
+// q 是「台鐵 臺北到臺中 12/31 10:44」或「新北市三重區 2026-12-31」；車次最後加上「精簡」就用精簡版的卡片
 async function loadShare(type, q) {
   if (type === 'weather') {
     const [city, date] = q.split(' ');
@@ -251,7 +251,7 @@ async function loadShare(type, q) {
     return { message: weatherMessage(week, hourly, date, true), text: weatherText(week, date) };
   }
   const trip = hasRailKey() ? await searchTrains(q) : null;
-  return trip?.results.some(({ trains }) => trains.length) ? { message: railMessage(trip, true), text: railText(trip) } : null;
+  return trip?.results.some(({ trains }) => trains.length) ? { message: railMessage(trip, true, q.endsWith('精簡')), text: railText(trip) } : null;
 }
 
 const SHARE_MS = 60 * 1000;
