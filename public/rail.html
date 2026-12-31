@@ -140,7 +140,6 @@
   #more button[aria-pressed="true"] { background: var(--accent); color: #14171D; }
   #trains.open #trainFoot { position: sticky; bottom: 0; margin: 0 -16px -10px; padding: 0 16px 10px; background: #141820; }
   #trains.open #more { margin: 0; padding-top: 8px; }
-  .go:has(#sendTrip[hidden]) { grid-template-columns: 1fr; }
   .place { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   #city, #town { font-weight: 700; }
   #now { display: flex; align-items: center; gap: 10px; min-height: 76px; }
@@ -158,7 +157,8 @@
   #days button[aria-pressed="true"] { background: rgb(255 255 255 / .22); }
   #days b { display: block; color: #E8EAED; } #days i { display: block; font-style: normal; font-size: 22px; }
   #days small { display: block; color: #A8CBFF; }
-  #askWeather { padding: 10px; background: rgb(10 14 26 / .6); color: #FFF; }
+  .send { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .send:has([hidden]) { grid-template-columns: 1fr; }
+  #askWeather, #shareWeather { padding: 10px; background: rgb(10 14 26 / .6); color: #FFF; }
   .three { grid-template-columns: repeat(3, 1fr); }
   #note { font-size: 13px; text-align: center; color: #DADCE0; }
   /* 往下滑一段後才出現的「TOP」，點了回到最上面 */
@@ -184,8 +184,11 @@
   #movies span { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
   #movies small { flex: none; text-align: right; font-size: 13px; color: #DADCE0; }
   .go { display: grid; grid-template-columns: 3fr 7fr; gap: 10px; }
-  #book, #bookTrip { padding: 12px 0; font-size: 18px; background: var(--box); color: #FFF; border: 2px solid rgb(255 255 255 / .4); }
+  .go:has(#shareTrip) { grid-template-columns: 3fr 3fr 6fr; gap: 8px; }
+  .go:has(#sendTrip[hidden]) { grid-template-columns: 1fr 1fr; }
+  #book, #bookTrip, #shareTrip { padding: 12px 0; font-size: 18px; background: var(--box); color: #FFF; border: 2px solid rgb(255 255 255 / .4); }
   #search, #sendTrip { padding: 14px; font-size: 18px; background: var(--accent); color: #14171D; }
+  #sendTrip { padding: 14px 0; font-size: min(18px, 4.4vw); }
   button:disabled { opacity: .5; }
   /* 分享給朋友：平常會直接跳出選擇好友的畫面，沒辦法時才用到這裡 */
   #shareText { padding: 14px; border-radius: 14px; background: rgb(20 24 32 / .85); font: inherit; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -350,7 +353,10 @@
   <svg id="chart" viewBox="0 0 360 160" role="slider" tabindex="0" aria-label="拖曳看不同時間的天氣"></svg>
   <p id="hint"></p>
   <div id="days"></div>
-  <button type="button" id="askWeather">傳到聊天室</button>
+  <div class="send">
+    <button type="button" id="shareWeather">分享</button>
+    <button type="button" id="askWeather">傳到聊天室</button>
+  </div>
 </main>
 <main id="rail" hidden>
   <div id="pick">
@@ -431,6 +437,7 @@
       <p id="trainsNote"></p>
       <div class="go">
         <button type="button" id="bookTrip">訂票</button>
+        <button type="button" id="shareTrip">分享</button>
         <button type="button" id="sendTrip">傳到聊天室</button>
       </div>
     </div>
@@ -920,12 +927,12 @@ function showNote() {
 }
 
 // 傳到聊天室：有點選班次就從那一班開始列
-function sendTrains() {
-  const train = chosenTrain();
-  if (!train) return send(buildText(), $('sendTrip'));
-  const { date, results: [{ name }] } = shownTrip;
-  return send(`${name} ${$('fromStation').value}到${$('toStation').value} ${shortDate(date)} ${train.depart}`, $('sendTrip'));
+function tripText() {
+  const { date, time, results: [{ name }] } = shownTrip;
+  return `${name} ${$('fromStation').value}到${$('toStation').value} ${shortDate(date)} ${chosenTrain()?.depart ?? time}`;
 }
+
+const sendTrains = () => send(chosenTrain() ? tripText() : buildText(), $('sendTrip'));
 
 // 到官方訂票網頁前，先記住目前的畫面；從那裡按返回時網頁會重新載入，要還原成離開時的樣子
 const BOOK_KEY = 'before-booking';
@@ -1834,25 +1841,50 @@ async function showNews(path) {
   scrollTo(0, 0);
 }
 
-// 從卡片按「分享」進來：LINE 的「選擇傳送對象」可以一次選很多好友和群組
-async function showShare(type, q) {
-  $('status').textContent = '準備分享…';
+// 向伺服器拿要分享的卡片和文字版
+async function getShare(type, q) {
   const [res] = await Promise.all([fetch(`/share?${new URLSearchParams({ type, q })}`), liffStart]);
   if (!res.ok) throw new Error(res.status === 404 ? '這張卡片已經過期，請重新查詢再分享。' : await res.text());
-  const { message, text } = await res.json();
-  $('shareText').textContent = text;
-  const send = async () => {
-    // 要先在 LINE Developers 後台開啟 shareTargetPicker，才能傳卡片；沒開就改傳文字
-    if (globalThis.liff?.isApiAvailable?.('shareTargetPicker')) {
-      try {
-        await liff.shareTargetPicker([message], { isMultiple: true });
-        return liff.closeWindow(); // 傳送或取消後都回到聊天室
-      } catch (err) {
-        console.error('不能傳卡片，改傳文字：', err);
-      }
+  return res.json();
+}
+
+// LINE 的「選擇傳送對象」可以一次選很多好友和群組；傳送或取消後才會繼續
+async function pickFriends({ message, text }) {
+  // 要先在 LINE Developers 後台開啟 shareTargetPicker，才能傳卡片；沒開就改傳文字
+  if (globalThis.liff?.isApiAvailable?.('shareTargetPicker')) {
+    try {
+      await liff.shareTargetPicker([message], { isMultiple: true });
+      return true;
+    } catch (err) {
+      console.error('不能傳卡片，改傳文字：', err);
     }
-    location.href = `https://line.me/R/share?text=${encodeURIComponent(text)}`;
-  };
+  }
+  location.href = `https://line.me/R/share?text=${encodeURIComponent(text)}`;
+  return false;
+}
+
+// 上拉視窗裡的「分享」：分享完留在原本的畫面；電腦版沒有選擇好友的畫面，改成複製文字
+async function shareHere(button, note, type, q) {
+  button.disabled = true;
+  try {
+    const share = await getShare(type, q);
+    if (canSend()) return await pickFriends(share);
+    await navigator.clipboard.writeText(share.text);
+    note.textContent = '已複製，可以貼給朋友了。';
+  } catch (err) {
+    note.textContent = err.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+// 從卡片按「分享」進來
+async function showShare(type, q) {
+  $('status').textContent = '準備分享…';
+  const share = await getShare(type, q);
+  const { text } = share;
+  $('shareText').textContent = text;
+  const send = async () => { if (await pickFriends(share)) liff.closeWindow(); }; // 傳完或取消都回到聊天室
   const isPhone = canSend();
   $('shareTo').hidden = !isPhone; // 電腦版沒有選擇好友的畫面，用複製的
   $('shareTo').onclick = send;
@@ -1958,11 +1990,13 @@ $('openList').onclick = () => chooseList(true);
 addEventListener('resize', fitTrains);
 for (const name of ['pointerdown', 'wheel']) $('trainBox').addEventListener(name, () => $('trainBox').classList.add('touched'), { passive: true });
 $('sendTrip').onclick = sendTrains; // 送出文字，機器人會回覆車次卡片
+$('shareTrip').onclick = () => shareHere($('shareTrip'), $('trainsNote'), type(), tripText());
 $('flip').onclick = searchBack;
 for (const button of document.querySelectorAll('[data-sort]')) button.onclick = () => { shownTrip.sort = button.dataset.sort; drawTrains(); };
 setInterval(() => { if (chosenTrain()) showNote(); }, 10_000); // 倒數每 10 秒更新
 $('book').onclick = openBooking;
 $('askWeather').onclick = askWeather;
+$('shareWeather').onclick = () => { if (view) shareHere($('shareWeather'), $('status'), 'weather', `${placeNow()} ${view.days[view.index].date}`); };
 $('city').onchange = () => { fillTowns(); showCity(); };
 $('town').onchange = showCity;
 $('chart').onpointerdown = dragChart;
