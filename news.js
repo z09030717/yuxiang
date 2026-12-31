@@ -20,6 +20,7 @@ const MAX_AGE_MS = 3 * 60 * 60 * 1000; // 更新失敗時，3 小時內的先拿
 const FEED_MS = 10 * 60 * 1000; // 每 10 分鐘抓一次各分頁的新聞（不會用到 AI）
 const FRESH_FEED_MS = 60 * 1000; // 按「刷新」時，1 分鐘內抓過的就不再抓
 const FRESH_PICK_MS = 10 * 60 * 1000; // 「重點」要用 AI，10 分鐘內挑過的就不再挑
+const RETRY_MS = 60 * 1000; // 挑選失敗後，1 分鐘內不再問 AI，一直按「刷新」也不會浪費額度
 const MAX_TAB = 100; // 每個分頁最多幾則
 const MAX_NEWS = 40; // 一次請 AI 挑幾則起來放
 const PAGE_SIZE = 8; // 每按一次給幾則
@@ -152,9 +153,15 @@ async function pickNews() {
 let pool = null; // 挑好的新聞 { news, time }
 let request = null; // 正在挑的那一次，同時有很多人問也只挑一次
 
+let failedAt = 0; // 上次挑選失敗的時間
+
 function updatePool() {
+  if (!request && Date.now() - failedAt < RETRY_MS) return Promise.reject(new Error('剛剛才失敗，稍後再試'));
   request ??= pickNews()
-    .then((result) => (pool = result))
+    .then((result) => (pool = result), (err) => {
+      failedAt = Date.now();
+      throw err;
+    })
     .finally(() => { request = null; });
   return request;
 }

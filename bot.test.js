@@ -448,6 +448,28 @@ test('今日新聞：抓中央社、由 AI 挑選，標題用原文，每次換�
   assert.equal(asked, 1);
 });
 
+test('重點挑選失敗：1 分鐘內一直按刷新，也不會再問 AI', async () => {
+  process.env.GEMINI_API_KEY = 'test';
+  const { getFreshNews } = await import('./news.js?failed'); // 重新載入一份，才沒有前面測試挑好的
+  let isBroken = true;
+  let asked = 0;
+  mock.method(globalThis, 'fetch', async (url) => {
+    if (String(url).includes('rsscna')) return new Response(`<item><title>標題</title><link>https://www.cna.com.tw/news/a/1.aspx</link><pubDate>${new Date().toUTCString()}</pubDate><description>內容</description></item>`);
+    if (String(url).includes('news.google')) return new Response('');
+    asked += 1;
+    return isBroken ? new Response('', { status: 503 }) : aiReply(JSON.stringify([{ id: 0, summary: '摘要' }]));
+  });
+  await assert.rejects(getFreshNews());
+  const count = asked;
+  assert.ok(count > 0);
+  for (let i = 0; i < 5; i++) await assert.rejects(getFreshNews());
+  assert.equal(asked, count);
+  isBroken = false;
+  const now = Date.now();
+  mock.method(Date, 'now', () => now + 61_000); // 過了 1 分鐘可以再試
+  assert.equal((await getFreshNews()).news.length, 1);
+});
+
 test('新聞全文整理：去掉廣告和編輯，整理過的不再問 AI', async () => {
   const html = '<p>選單</p><div class="paragraph"><p>（中央社記者<a>某某</a>台北31日電）第一段</p><div><p class="ad">廣告</p></div><p>第二段。（編輯：某某）1151231</p><div class=\'articlekeywordGroup\'></div></div><div class="paragraph appDownload"><p>小額贊助</p></div>';
   assert.equal(parseArticle(html), '第一段\n第二段。');

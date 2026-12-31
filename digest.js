@@ -5,6 +5,7 @@ import { DIGEST_RULE } from './texts.js';
 
 const BATCH = 5; // 一次請 AI 整理幾則，比一則一則問省額度
 const MAX_CHARS = 2500; // 每則全文最多給 AI 看幾個字
+const MAX_LENGTH = 400; // 請 AI 最多寫幾個字，它通常會多寫兩三成，成品大約 500 字；原文比較短時，是原文的八成，再多就會開始亂編
 const DAILY_BACKGROUND = 200; // 背景一天最多問幾次 AI
 const DAILY_TOTAL = 260; // 加上使用者點開時才整理的，一天最多幾次；其他額度留給 AI 問答
 const GAP_MS = 4_000; // 每次之間休息一下，不要超過每分鐘的次數限制
@@ -66,7 +67,10 @@ async function digestAll(items) {
   const list = read.filter(Boolean);
   if (!list.length) return;
   used.count += 1;
-  const text = list.map(({ title, text }, i) => `【新聞 ${i}】${title}\n${text.slice(0, MAX_CHARS)}`).join('\n\n');
+  const text = list.map(({ title, text }, i) => {
+    const length = Math.min(Math.round((text.length * 0.8) / 10) * 10, MAX_LENGTH);
+    return `【新聞 ${i}】${title}（寫 ${Math.max(Math.round(length / 90), 2)} 段，大約 ${length} 個字）\n${text.slice(0, MAX_CHARS)}`;
+  }).join('\n\n');
   for (const { id, paragraphs } of await askJson(DIGEST_RULE, text, SCHEMA, { isBackground: true })) {
     const digest = paragraphs.map((line) => line.trim()).filter(Boolean).join('\n\n');
     if (list[id] && digest) digests.set(list[id].url, digest.slice(0, 1000));
