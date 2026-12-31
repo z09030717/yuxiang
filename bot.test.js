@@ -9,6 +9,8 @@ import { newsMessage, toolsMessage, commentType, quoteMessage, railMessage, rail
 import { chartSvg, toPng, weekSvg } from './chart.js';
 import { createReply } from './bot.js';
 import { checkNumber, claimable, parseInvoice } from './invoice.js';
+import { Readable } from 'node:stream';
+import { findFares, packFares, readFares, unpackFares } from './fares.js';
 import { downloadStations, parseStations, parseWhen, searchTrains } from './rail.js';
 import { netflixIsOld, parseCinema, parseNetflix } from './movies.js';
 import { digestNow, parseArticle } from './digest.js';
@@ -678,6 +680,23 @@ test('分享卡片的「傳到聊天室」：不管對方在哪個功能都查�
   assert.notEqual(await ask('台鐵 臺北到臺中 12/31 10:44'), other); // 預設是查天氣，也會去查車次
 });
 
+test('台鐵票價檔：邊讀邊整理，存起來再讀要一樣', async () => {
+  const item = (from, to, way, type, price) => JSON.stringify({ OriginStationID: from, OriginStationName: {}, DestinationStationID: to, Direction: way, TrainType: type, Fares: [{ TicketType: 1, FareClass: 3, CabinClass: 1, Price: 1 }, { TicketType: 1, FareClass: 1, CabinClass: 1, Price: price }] });
+  const items = [item('1000', '3300', '逆行', 11, 500), item('1000', '3300', '順行', 3, 1741), item('3300', '1000', '順行', 6, 322)];
+  const text = `{"SrcUpdateTime":"2026-10-03T05:19:22\\u002B08:00","ODFares":[${items}]}`;
+  for (const size of [7, 100, 5000]) { // 不管從哪裡切開都要一樣
+    const parts = text.match(new RegExp(`[^]{1,${size}}`, 'g'));
+    const fares = await readFares(Readable.from(parts, { objectMode: false, encoding: 'utf8' }));
+    const saved = unpackFares(packFares(fares));
+    assert.deepEqual([fares.count, saved.source], [3, '2026-10-03T05:19:22+08:00']);
+    const found = findFares(saved, '1000', '3300');
+    assert.deepEqual([found['3-1'], found['1-0'], found['6-1']], [500, 1741, null]);
+    assert.equal(findFares(saved, '3300', '1000')['5-0'], 322);
+    assert.equal(findFares(saved, '1000', '9999'), null);
+  }
+  await assert.rejects(readFares(Readable.from([`{"ODFares":[${item('1', '2', '順行', 99, 5)}]}`])), /車種代碼/);
+});
+
 test('電影的中文片名和分類：同名才採用，查不到就保留原名', async () => {
   const list = [{ title: 'V' }, { title: 'Gift' }, { title: 'Nobody Knows' }];
   assert.equal(await addDetails('movie', list, 'en-US'), list); // 沒有金鑰時跳過
@@ -845,12 +864,13 @@ test('火車分頁：同時查高鐵和台鐵，停駛與已開走的不列出',
   });
   const calls = [];
   let liveOk = true;
+  let thsrOk = true;
   mock.method(globalThis, 'fetch', async (url, options) => {
     calls.push(String(url));
     if (url.includes('/token')) return Response.json({ access_token: 'T', expires_in: 86400 });
     assert.equal(options.headers.Authorization, 'Bearer T');
     const fare = (Price, CabinClass = 1, FareClass = 1) => ({ TicketType: 1, FareClass, CabinClass, Price });
-    if (url.includes('THSR/ODFare')) return Response.json([{ Fares: [fare(745, 1, 9), fare(1490), fare(1445, 3)] }]);
+    if (url.includes('THSR/ODFare')) return Response.json([{ OriginStationID: '1070', DestinationStationID: '1000', Fares: [fare(1)] }, { OriginStationID: '1000', DestinationStationID: '1070', Fares: [fare(745, 1, 9), fare(1490), fare(1445, 3)] }]);
     if (url.includes('TRA/ODFare')) {
       if (url.includes('/7000')) return new Response('', { status: 429 });
       return Response.json({ ODFares: [{ TrainType: 3, Direction: 0, Fares: [fare(9999)] }, { TrainType: 3, Direction: 1, Fares: [fare(421, 1, 3), fare(843)] }] });
@@ -862,7 +882,13 @@ test('火車分頁：同時查高鐵和台鐵，停駛與已開走的不列出',
       return Response.json({ Stations: [['4400', '高雄', '807高雄市三民區'], ['4350', '左營(舊城)', '813高雄市左營區'], ['4340', '新左營', '813高雄市左營區'], ['1000', '臺北', '100台北市中正區'], ['7000', '花蓮', '970花蓮縣花蓮市']].map(([StationID, name, StationAddress]) => ({ StationID, StationName: zh(name), StationAddress })) });
     }
     if (url.includes('THSR/DailyTimetable')) {
-      return Response.json([{ DailyTrainInfo: { TrainNo: '0803', EndingStationName: zh('左營') }, OriginStopTime: { DepartureTime: '18:26' }, DestinationStopTime: { ArrivalTime: '20:00' } }]);
+      if (!thsrOk) return new Response('', { status: 429 });
+      const stop = (StopSequence, StationID, time) => ({ StopSequence, StationID, ArrivalTime: time, DepartureTime: time });
+      return Response.json([
+        { DailyTrainInfo: { TrainNo: '0803' }, StopTimes: [stop(1, '1000', '18:26'), stop(2, '1040', '19:10'), stop(3, '1070', '20:00')] },
+        { DailyTrainInfo: { TrainNo: '0804' }, StopTimes: [stop(1, '1070', '18:30'), stop(2, '1000', '20:10')] }, // 反方向
+        { DailyTrainInfo: { TrainNo: '0805' }, StopTimes: [stop(1, '1000', '18:40'), stop(2, '1040', '19:40')] }, // 沒到左營
+      ]);
     }
     return Response.json({ TrainTimetables: [tra('9', '23:30', '00:40'), tra('1', '17:00', '22:00'), tra('5', '19:00', '23:50', 1)] });
   });
@@ -870,11 +896,16 @@ test('火車分頁：同時查高鐵和台鐵，停駛與已開走的不列出',
     const reply = await ask('明天 台北到高雄 18:00');
     const [thsr, traCard] = reply.contents.contents.map((bubble) => JSON.stringify(bubble));
     assert.match(thsr, /高鐵.*臺北.*左營.*18:26 → 20:00.*1 小時 34 分.*\$1490.*自由座 \$1445/);
-    assert.match(traCard, /台鐵.*臺北.*高雄.*"新自強".*"9".*23:30 → 00:40.*1 小時 10 分.*\$843/);
+    assert.match(traCard, /台鐵.*臺北.*高雄.*"新自強".*"9".*23:30 → 00:40.*1 小時 10 分.*\$\d{3}/);
     assert.doesNotMatch(traCard, /17:00|19:00/);
     assert.match(thsr, /訂票.*liff\.line\.me[^"]*type=thsr&book=1/);
     assert.match(traCard, /訂票.*liff\.line\.me[^"]*type=tra&book=1/);
-    assert.ok(calls.some((url) => /THSR\/DailyTimetable\/OD\/1000\/to\/1070\/\d{4}-\d\d-\d\d\?/.test(url)));
+    // 高鐵一次拿整天的班次和全部票價，換別的車站、同時很多人查都不會再問
+    const thsrCalls = () => calls.filter((url) => /THSR\/(DailyTimetable\/TrainDate\/\d{4}-\d\d-\d\d|ODFare)\?/.test(url)).length;
+    assert.equal(thsrCalls(), 2);
+    const trips = await Promise.all(['左營到台北', '台北到台中', '台中到左營'].map((pair) => searchTrains(`高鐵 ${pair} 明天`)));
+    assert.deepEqual(trips.map(({ results: [{ trains }] }) => trains.map(({ no }) => no)), [['0804'], ['0803', '0805'], ['0803']]);
+    assert.equal(thsrCalls(), 2);
     // 誤點只有查今天才有；明天的不查
     assert.ok(!calls.some((url) => /LiveBoard|AlertInfo/.test(url)));
     assert.match(traCard, /狀態.*－.*不含誤點/); // 「狀態」那格固定都在
@@ -892,6 +923,13 @@ test('火車分頁：同時查高鐵和台鐵，停駛與已開走的不列出',
     assert.match(failed, /自強".*"9".*不含誤點/);
     assert.doesNotMatch(failed, /準點|晚4分/);
     assert.equal((await ask('明天 高鐵 台北到高雄')).contents.contents.length, 1);
+    // TDX 連不上時，高鐵先用上一份時刻表
+    const target = new Date(Date.now() + 32 * 36e5);
+    thsrOk = false;
+    mock.timers.enable({ apis: ['Date'], now: Date.now() + 3 * 36e5 });
+    const old = await searchTrains(`高鐵 台北到左營 ${target.getUTCMonth() + 1}/${target.getUTCDate()} 00:00`);
+    mock.timers.reset();
+    assert.equal(old.results[0].trains[0].no, '0803');
     assert.equal(reply.quickReply, undefined);
     // 票價查不到時仍然顯示卡片
     assert.equal((await ask('台北到花蓮')).contents.contents.length, 1);
@@ -904,10 +942,11 @@ test('火車分頁：同時查高鐵和台鐵，停駛與已開走的不列出',
     const stations = await downloadStations('tra');
     assert.deepEqual(stations.map(({ city }) => city), ['臺北市', '高雄市', '高雄市', '高雄市', '花蓮縣']);
     assert.equal(stations.find(({ name }) => name === '左營(舊城)').text, '舊城');
-    await ask('台鐵 臺北到舊城 08:00');
-    assert.ok(calls.some((url) => /Timetable\/OD\/1000\/to\/4350/.test(url)));
-    await ask('台鐵 臺北到左營');
-    assert.ok(calls.some((url) => /Timetable\/OD\/1000\/to\/4340/.test(url)));
+    assert.equal((await searchTrains('台鐵 臺北到舊城 明天')).results[0].to, '左營');
+    assert.equal((await searchTrains('台鐵 臺北到左營 明天')).results[0].to, '新左營');
+    // 台鐵也是一次拿整天，換車站不會再問；票價用檔案裡的
+    assert.equal(calls.filter((url) => /TRA\/DailyTrainTimetable\/TrainDate\/\d{4}-\d\d-\d\d\?/.test(url)).length, new Set(calls.filter((url) => url.includes('TRA/DailyTrainTimetable'))).size);
+    assert.ok(!calls.some((url) => url.includes('TRA/ODFare')));
     assert.equal(calls.filter((url) => url.includes('/token')).length, 1);
   } finally {
     delete process.env.TDX_CLIENT_ID;

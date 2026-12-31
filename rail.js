@@ -1,14 +1,17 @@
 // 負責：用交通部 TDX 查台鐵和高鐵時刻表和票價；查今天的車時，再加上台鐵每班車的誤點和高鐵的營運狀況
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
+import { findFares, loadFares, updateFares } from './fares.js';
 import { CITIES } from './weather.js';
 
 const TOKEN_URL = 'https://tdx.transportdata.tw/auth/realms/TDXConnect/protocol/openid-connect/token';
 const API_URL = 'https://tdx.transportdata.tw/api/basic';
 const MINUTE = 60 * 1000;
-const TIMETABLE_CACHE = 2 * 60 * MINUTE; // TDX 免費會員每分鐘只能查 5 次，同路線同日期 2 小時內不重查
+const TIMETABLE_CACHE = 2 * 60 * MINUTE; // TDX 免費會員每分鐘只能查 5 次，時刻表 2 小時內不重查
 const FARE_CACHE = 24 * 60 * MINUTE;
 const LIVE_CACHE = MINUTE; // 誤點資料大約每分鐘更新
+const OLD_CACHE = 24 * 60 * MINUTE; // 過期的再留一天，TDX 連不上時還能用
 const SHOW = 6; // 一次列出幾班車
 
 // 大家習慣的講法 → 實際站名
@@ -51,20 +54,39 @@ async function requestToken() {
   return token.value;
 }
 
-async function callTdx(path, cacheMs) {
-  const now = Date.now();
-  for (const [key, saved] of cache) if (now > saved.expires) cache.delete(key);
-  if (cache.has(path)) return cache.get(path).data;
+const pending = new Map(); // 正在問 TDX 的，同時有很多人查一樣的也只問一次
 
+async function callTdx(path, cacheMs, simplify) {
+  const now = Date.now();
+  for (const [key, { expires }] of cache) if (now > expires + OLD_CACHE) cache.delete(key);
+  const saved = cache.get(path);
+  if (saved && now <= saved.expires) return saved.data;
+  if (!pending.has(path)) pending.set(path, requestTdx(path, cacheMs, simplify).finally(() => pending.delete(path)));
+  try {
+    return await pending.get(path);
+  } catch (err) {
+    // 時刻表和票價很少變，連不上時先用上一份；誤點會變，不能用舊的
+    if (!saved || cacheMs <= LIVE_CACHE) throw err;
+    console.error('先用上一份資料：', err.message);
+    return saved.data;
+  }
+}
+
+// simplify 只留下需要的部分，才不會佔太多記憶體
+async function requestTdx(path, cacheMs, simplify = (data) => data) {
+  const data = simplify(await (await openTdx(path)).json());
+  cache.set(path, { data, expires: Date.now() + cacheMs });
+  return data;
+}
+
+async function openTdx(path, timeout = 10_000) {
   const res = await fetch(`${API_URL}${path}?%24format=JSON`, {
     headers: { Authorization: `Bearer ${await getToken()}` },
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(timeout),
   });
   if (res.status === 401) token = { value: '', expires: 0 }; // 下次重新取得
   if (!res.ok) throw new Error(`TDX 回應錯誤：${res.status}`);
-  const data = await res.json();
-  cache.set(path, { data, expires: now + cacheMs });
-  return data;
+  return res;
 }
 
 // 車站清單存在 stations.json，格式是 { tra: [{ id, city, name, text }], thsr: [...] }
@@ -136,21 +158,33 @@ const trainType = (name) => (name.startsWith('自強(3000)') ? '新自強' : nam
 
 const toMinutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
+// 整天每一班車的停靠站，找出先停起站、後停訖站的；沒有的話 end 是 undefined
+function findStops(stops, from, to) {
+  const start = stops.findIndex((stop) => stop.StationID === from);
+  return start < 0 ? [] : [stops[start], stops.slice(start + 1).find((stop) => stop.StationID === to)];
+}
+
+// 台鐵一天有 900 多班車，只留查詢會用到的
+const simplifyTra = ({ TrainTimetables = [] }) => ({
+  TrainTimetables: TrainTimetables.map(({ TrainInfo: { TrainNo, TrainTypeName, TrainTypeCode, Direction, SuspendedFlag }, StopTimes }) => ({
+    TrainInfo: { TrainNo, TrainTypeName: { Zh_tw: TrainTypeName.Zh_tw }, TrainTypeCode, Direction, SuspendedFlag },
+    StopTimes: StopTimes.map(({ StationID, ArrivalTime, DepartureTime, SuspendedFlag }) => ({ StationID, ArrivalTime, DepartureTime, SuspendedFlag })),
+  })),
+});
+
 // 把兩種時刻表整理成同樣的格式，依發車時間排序
 export function parseTrains(system, data, from, to) {
   const trains =
     system === 'thsr'
-      ? data.map((train) => ({
-          no: train.DailyTrainInfo.TrainNo,
-          type: '高鐵',
-          depart: train.OriginStopTime.DepartureTime,
-          arrive: train.DestinationStopTime.ArrivalTime,
-        }))
+      ? data.flatMap(({ DailyTrainInfo: info, StopTimes: stops }) => {
+          const [start, end] = findStops(stops, from, to);
+          if (!end) return [];
+          return { no: info.TrainNo, type: '高鐵', depart: start.DepartureTime, arrive: end.ArrivalTime };
+        })
       : (data.TrainTimetables ?? []).flatMap(({ TrainInfo: info, StopTimes: stops }) => {
-          const start = stops.find((stop) => stop.StationID === from);
-          const end = stops.find((stop) => stop.StationID === to);
+          const [start, end] = findStops(stops, from, to);
           // 停駛的車次不列出
-          if (!start || !end || info.SuspendedFlag || start.SuspendedFlag || end.SuspendedFlag) return [];
+          if (!end || info.SuspendedFlag || start.SuspendedFlag || end.SuspendedFlag) return [];
           return {
             no: info.TrainNo,
             type: trainType(info.TrainTypeName.Zh_tw),
@@ -165,20 +199,65 @@ export function parseTrains(system, data, from, to) {
 }
 
 // 全票票價：高鐵回傳 { standard, free }，台鐵回傳 { '車種-方向': 價格 }
-export function parseFares(system, data) {
+export function parseFares(system, data, from, to) {
   const price = (fares, cabin) =>
     fares?.find((fare) => fare.TicketType === 1 && fare.FareClass === 1 && fare.CabinClass === cabin)?.Price ?? null;
-  if (system === 'thsr') return { standard: price(data[0]?.Fares, 1), free: price(data[0]?.Fares, 3) };
+  if (system === 'thsr') {
+    const fares = data.find((fare) => fare.OriginStationID === from && fare.DestinationStationID === to)?.Fares;
+    return { standard: price(fares, 1), free: price(fares, 3) };
+  }
   return Object.fromEntries(
     (data.ODFares ?? []).map((fare) => [`${fare.TrainType}-${fare.Direction}`, price(fare.Fares, 1)]),
   );
 }
 
+// 一次拿整天全部的班次，不管查哪兩站都不用再問 TDX
+const getDay = (system, date) =>
+  system === 'thsr'
+    ? callTdx(`/v2/Rail/THSR/DailyTimetable/TrainDate/${date}`, TIMETABLE_CACHE)
+    : callTdx(`/v3/Rail/TRA/DailyTrainTimetable/TrainDate/${date}`, TIMETABLE_CACHE, simplifyTra);
+
+// 高鐵的票價也一次拿全部；台鐵的太大，先整理成 fares.bin.gz（見 fares.js）
+const getThsrFares = () => callTdx('/v2/Rail/THSR/ODFare', FARE_CACHE);
+const getTraFares = (from, to) => callTdx(`/v3/Rail/TRA/ODFare/${from}/to/${to}`, FARE_CACHE);
+
+// 台鐵調整票價後，檔案裡的就不能用了，改成一條路線一條路線問 TDX
+let isFareOld = false;
+
+async function checkTraFares() {
+  const file = loadFares();
+  if (!file) return;
+  isFareOld = Date.parse((await getTraFares('1000', '3300')).SrcUpdateTime) > Date.parse(file.source); // 臺北到臺中，看資料時間就知道
+  if (isFareOld) console.error('台鐵票價有更新，請執行 npm run fares 再上傳');
+}
+
+// 給 npm run fares 用
+export async function downloadFares() {
+  return updateFares(Readable.fromWeb((await openTdx('/v3/Rail/TRA/ODFare', 120_000)).body));
+}
+
+// 啟動時先拿今天和明天的，之後定時更新，查車次時就不用等
+export function keepRailReady() {
+  const run = async (jobs) => {
+    for (const job of jobs) await job().catch((err) => console.error('準備時刻表失敗：', err.message));
+  };
+  const update = async () => {
+    const [today, tomorrow] = [0, 1].map((day) => new Date(Date.now() + (8 + day * 24) * 60 * MINUTE).toISOString().slice(0, 10)); // 臺灣日期
+    const first = [() => getDay('tra', today), () => getDay('thsr', today), getThsrFares];
+    await run(first);
+    // 每分鐘只能問 5 次，留幾次給正在查的人，其他的過一分鐘再拿；剛才失敗的也會再試，已經有的不會重複問
+    setTimeout(() => run([...first, () => getDay('tra', tomorrow), () => getDay('thsr', tomorrow), checkTraFares]), MINUTE + 5000).unref();
+  };
+  update();
+  setInterval(update, TIMETABLE_CACHE + MINUTE).unref();
+}
+
 // 查不到票價時，還是要能顯示車次
 async function getFares(system, from, to) {
-  const base = system === 'thsr' ? '/v2/Rail/THSR/ODFare' : '/v3/Rail/TRA/ODFare';
   try {
-    return parseFares(system, await callTdx(`${base}/${from}/to/${to}`, FARE_CACHE));
+    const saved = system === 'tra' && !isFareOld && loadFares();
+    const found = saved && findFares(saved, from, to);
+    return found || parseFares(system, await (system === 'thsr' ? getThsrFares() : getTraFares(from, to)), from, to);
   } catch (err) {
     console.error('查詢票價失敗：', err.message);
     return {};
@@ -190,9 +269,8 @@ async function searchSystem(system, stations, [from, to], { date, time }, limit)
   const start = alias[from] ?? from;
   const end = alias[to] ?? to;
   if (!stations[start] || !stations[end] || start === end) return null; // 這兩站之間沒有這種車
-  const base = system === 'thsr' ? '/v2/Rail/THSR/DailyTimetable' : '/v3/Rail/TRA/DailyTrainTimetable';
   const [data, fares] = await Promise.all([
-    callTdx(`${base}/OD/${stations[start]}/to/${stations[end]}/${date}`, TIMETABLE_CACHE),
+    getDay(system, date),
     getFares(system, stations[start], stations[end]),
   ]);
   const trains = parseTrains(system, data, stations[start], stations[end])

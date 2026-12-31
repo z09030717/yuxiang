@@ -9,7 +9,7 @@ import { getHistory, getIntraday, MARKET, refreshQuote, withLatest } from './his
 import { getLatestInvoices } from './invoice.js';
 import { getMovies, keepNetflixFresh } from './movies.js';
 import { getQuotes, searchQuotes } from './quotes.js';
-import { hasRailKey, searchTrains, STATIONS } from './rail.js';
+import { hasRailKey, keepRailReady, searchTrains, STATIONS } from './rail.js';
 import { getStock, keepStockFresh } from './stock.js';
 import { BOOKING, railMessage, railText, toolsMessage, toolsText, weatherMessage, weatherText } from './messages.js';
 import { getArticle, getArticles, getFreshNews, getNewsList, getNewsTab, keepNewsFresh, peekNewsList } from './news.js';
@@ -357,6 +357,7 @@ app.listen(PORT, (err) => {
   keepStockFresh();
   if (process.env.GEMINI_API_KEY) keepNewsFresh();
   keepReady();
+  if (hasRailKey()) keepRailReady();
   getQuotes(); // 先載入個股資料，第一個人查的時候就不用等
   console.log(`伺服器已啟動：http://localhost:${PORT}（Webhook 路徑：/webhook）`);
 });
