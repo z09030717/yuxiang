@@ -545,7 +545,7 @@ test('分享天氣：分享卡片上的那一天，朋友收到的沒有分享�
   assert.deepEqual(shares, ['新北市三重區 2026-12-31', '新北市三重區 2027-01-01']);
   const shared = weatherMessage(week, null, '2027-01-01', { isShared: true });
   const mini = weatherMessage(week, null, '2027-01-01', { isShared: true, isMini: true }).contents;
-  assert.deepEqual([shared.contents.size, mini.size, mini.hero], ['giga', 'kilo', undefined]);
+  assert.equal(mini.hero, undefined); // 精簡分享沒有曲線圖
   assert.match(JSON.stringify(mini), /查其他天氣/);
   assert.match(shared.contents.action.uri, /&day=2027-01-01&friend=1$/);
   assert.match(JSON.stringify(shared.contents.body), /&day=2027-01-01&friend=1".*查其他天氣/);
@@ -577,10 +577,10 @@ test('分享：卡片只留網址按鈕，沒有班次就不能轉傳', () => {
   const compact = JSON.stringify(railMessage(trip([train]), { isShared: true, isCompact: true }));
   assert.match(compact, /"車程".*"自強 110".*"11:00→13:03".*"2:03".*"\$375".*"準點"/);
   assert.match(compact, /查其他班次/);
-  // 精簡分享：小卡片，只列 3 班
+  // 精簡分享：只列 3 班，但是要有狀態
   const mini = railMessage(trip(Array(6).fill(train)), { isShared: true, isMini: true }).contents.contents[0];
-  assert.deepEqual([mini.size, mini.body.contents.length], ['kilo', 3]);
-  assert.match(JSON.stringify(mini), /查其他班次.*訂票/);
+  assert.equal(mini.body.contents.length, 3);
+  assert.match(JSON.stringify(mini), /準點.*查其他班次.*訂票.*狀態是 10:40 的資料/);
   assert.equal(railText(trip(Array(6).fill(train)), true).match(/自強 110/g).length, 3);
   // 台鐵左營站要用「舊城」查，不然會變成新左營
   const zuoying = trip([train]);

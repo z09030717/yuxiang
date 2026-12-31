@@ -12,7 +12,6 @@
   main:not([hidden]) { display: grid; gap: 10px; }
   h1 { font-size: 20px; text-align: center; }
   button { padding: 14px; border: 0; border-radius: 12px; background: #242A35; color: #FFF; font: inherit; font-size: 18px; font-weight: 700; }
-  button small { display: block; font-size: 13px; font-weight: 400; color: #C9CED8; }
   button:disabled { opacity: .5; }
   #status { padding: 10px 0; text-align: center; color: #FFD93D; }
 </style>
@@ -20,8 +19,8 @@
 <body>
 <main>
   <h1>要分享哪一種？</h1>
-  <button type="button" data-size="full">完整分享<small>大卡片，資料全部都有</small></button>
-  <button type="button" data-size="mini">精簡分享<small>小卡片，不佔聊天版面</small></button>
+  <button type="button" data-size="full">完整分享(大)</button>
+  <button type="button" data-size="mini">精簡分享(小)</button>
 </main>
 <p id="status" role="status"></p>
 <script>
