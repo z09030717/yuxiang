@@ -545,6 +545,7 @@ test('分享天氣：分享卡片上的那一天，朋友收到的沒有分享�
   assert.deepEqual(shares, ['新北市三重區 2026-12-31', '新北市三重區 2027-01-01']);
   const shared = weatherMessage(week, null, '2027-01-01', true);
   assert.match(shared.contents.action.uri, /&day=2027-01-01&friend=1$/);
+  assert.match(JSON.stringify(shared.contents.body), /&day=2027-01-01&friend=1".*查其他天氣/);
   assert.doesNotMatch(JSON.stringify(shared), /分享|share=/);
   assert.equal(weatherText(week, '2027-01-01'), '新北市三重區天氣\n1/1 週五 ☀️ 晴天 15～20°C\n資料：中央氣象署');
 });

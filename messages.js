@@ -151,7 +151,7 @@ function weekStrip(days, current, today) {
 
 // 天氣：只放一張卡片，start 是要顯示的日期，沒有指定或超出範圍就是今天；其他天點卡片到上拉視窗看
 // 圖片由 index.js 的 /chart 產生；網址每 10 分鐘會變，LINE 才不會一直顯示舊圖
-// isShared：分享給朋友的卡片，不用再放分享按鈕
+// isShared：分享給朋友的卡片，「分享」換成「查其他天氣」
 export function weatherMessage({ city, days: allDays }, hourly, start, isShared = false) {
   const days = allDays.slice(0, 7);
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' });
@@ -188,13 +188,14 @@ export function weatherMessage({ city, days: allDays }, hourly, start, isShared 
         };
     const isHourly = isNow || hoursOfDay(hourly, day.date);
     const comment = pick(COMMENTS[commentType({ ...day, rain: day.rain ?? 0 })]); // 留空白就不顯示
+    const open = popup(`type=weather&city=${encodeURIComponent(city)}&day=${day.date}${isShared ? FRIEND : ''}`);
     const share = popup(`type=weather&share=${encodeURIComponent(`${city} ${day.date}`)}`);
     const query = isNow ? `v=${version}` : `day=${day.date}&v=${version}`;
     return {
       type: 'bubble',
       size: 'giga', // LINE 最寬的卡片
       // 點卡片會滑出互動版，可以在曲線上拖曳看每小時的天氣
-      ...(LIFF_ID && { action: { type: 'uri', label: '互動天氣', ...popup(`type=weather&city=${encodeURIComponent(city)}&day=${day.date}${isShared ? FRIEND : ''}`) } }),
+      ...(LIFF_ID && { action: { type: 'uri', label: '互動天氣', ...open } }),
       header: weatherHeader(city, day, { ...info, details: info.details.filter(Boolean) }),
       ...(baseUrl && {
         hero: {
@@ -216,7 +217,14 @@ export function weatherMessage({ city, days: allDays }, hourly, start, isShared 
           smallText(isHourly ? '黃線：氣溫　藍字：降雨機率' : '黃線：最高溫　藍線：最低溫', { size: 'xxs', align: 'center' }),
           weekStrip(days, day, today),
           ...(comment ? [smallText(comment, { size: 'sm', color: '#FDD663', align: 'center', wrap: true, margin: 'lg' })] : []),
-          ...(share.uri && !isShared ? [{ type: 'box', layout: 'horizontal', margin: 'lg', contents: [cardButton('分享', { type: 'uri', label: '分享', ...share }, '#FFFFFF', '#3C4043')] }] : []),
+          ...(share.uri ? [{
+            type: 'box',
+            layout: 'horizontal',
+            margin: 'lg',
+            contents: [isShared
+              ? cardButton('查其他天氣', { type: 'uri', label: '查其他天氣', ...open }, '#FFFFFF', '#3C4043')
+              : cardButton('分享', { type: 'uri', label: '分享', ...share }, '#FFFFFF', '#3C4043')],
+          }] : []),
           smallText('點卡片看其他天和每小時｜中央氣象署', { size: 'xxs', align: 'center', color: '#9AA0A6', margin: 'md' }),
         ],
       },
