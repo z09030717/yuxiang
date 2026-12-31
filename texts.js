@@ -36,14 +36,18 @@ export const MENU_CARD = [
 ];
 
 // ===== 工具分享 =====
-// 點選單的「工具分享」，會在聊天室回覆一張有 4 格圖的小卡片，每格打開一個上拉視窗；卡片可以再分享給朋友
-// page 是要打開的視窗，image 是 public 資料夾裡的圖
+// 點選單的「工具分享」，會在聊天室回覆一張有 6 個工具的小卡片，每個打開一個上拉視窗；卡片可以再分享給朋友
+// page 是要打開的視窗，image 是 public 資料夾裡的圖示，emoji 用在通知和文字版；一排 3 個，數量要是 3 的倍數
 export const TOOLS_KEYWORDS = ["工具分享"];
+export const TOOLS_TITLE = "Jerry測試版"; // 卡片最上面的標題
+export const TOOLS_NOTE = "常用工具，點了就開"; // 標題下面的小字
 export const TOOLS = [
-  { label: "🌤️ 查天氣", page: "type=weather", image: "tool-weather.jpg" },
-  { label: "🚆 台鐵高鐵", page: "type=tra", image: "tool-rail.jpg" },
-  { label: "🧾 發票對獎", page: "type=invoice", image: "tool-invoice.jpg" },
-  { label: "📰 今日新聞", page: "type=news", image: "tool-news.jpg" },
+  { emoji: "🌤️", label: "查天氣", page: "type=weather", image: "tool-weather.png" },
+  { emoji: "🚆", label: "台鐵高鐵", page: "type=tra", image: "tool-rail.png" },
+  { emoji: "🧾", label: "發票對獎", page: "type=invoice", image: "tool-invoice.png" },
+  { emoji: "📰", label: "今日新聞", page: "type=news", image: "tool-news.png" },
+  { emoji: "📈", label: "今日股票", page: "type=stock", image: "tool-stock.png" },
+  { emoji: "🎬", label: "電影排行", page: "type=movie", image: "tool-movie.png" },
 ];
 
 // ===== 四個功能的切換 =====

@@ -1,7 +1,7 @@
 // 負責：產生要回覆給 LINE 使用者的訊息（台詞請到 texts.js 修改）
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { AI_BUSY, CHATS, COMMENTS, ERROR, HELP, LIFF_ID, MENU_CARD, TOOLS } from './texts.js';
+import { AI_BUSY, CHATS, COMMENTS, ERROR, HELP, LIFF_ID, MENU_CARD, TOOLS, TOOLS_NOTE, TOOLS_TITLE } from './texts.js';
 import { hoursOfDay, next24Hours } from './weather.js';
 
 // 從清單中隨機挑一句
@@ -365,46 +365,62 @@ export function menuMessage() {
   };
 }
 
-// 工具分享：4 格圖的小卡片，每格打開一個上拉視窗；isShared 是分享給朋友的，沒有「分享」按鈕
+// 工具分享：上面是照片和標題，下面每個工具打開一個上拉視窗；isShared 是分享給朋友的，沒有「分享」按鈕
 export const TOOLS_TAP = 'tools';
 
 export function toolsMessage({ isShared = false } = {}) {
   const baseUrl = process.env.RENDER_EXTERNAL_URL;
-  const tiles = TOOLS.map(({ label, page, image }) => ({
+  const banner = {
+    type: 'box',
+    layout: 'vertical',
+    contents: [
+      ...(baseUrl ? [{ type: 'image', url: `${baseUrl}/rail-card.jpg`, size: 'full', aspectRatio: '26:9', aspectMode: 'cover' }] : []),
+      {
+        type: 'box',
+        layout: 'vertical',
+        justifyContent: 'center',
+        ...(baseUrl ? { position: 'absolute', offsetTop: '0px', offsetStart: '0px', width: '100%', height: '100%', backgroundColor: '#00000033' } : { paddingTop: '16px' }),
+        contents: [
+          { type: 'text', text: TOOLS_TITLE, size: 'xl', weight: 'bold', align: 'center', color: '#FFFFFF' },
+          { type: 'text', text: TOOLS_NOTE, size: 'xs', align: 'center', color: '#E3E8F0' },
+        ],
+      },
+    ],
+  };
+  const tools = TOOLS.map(({ label, page, image }) => ({
     type: 'box',
     layout: 'vertical',
     flex: 1,
-    ...(!baseUrl && { height: '92px' }),
-    cornerRadius: '12px',
-    backgroundColor: '#3C4043',
-    justifyContent: 'center',
+    alignItems: 'center',
     action: { type: 'uri', label, ...popup(page + (isShared ? FRIEND : '')) },
-    contents: [baseUrl
-      ? { type: 'image', url: `${baseUrl}/${image}`, size: 'full', aspectRatio: '29:23', aspectMode: 'cover' }
-      : { type: 'text', text: label, align: 'center', weight: 'bold', color: '#FFFFFF' }],
+    contents: [
+      ...(baseUrl ? [{ type: 'image', url: `${baseUrl}/${image}`, size: '32px', aspectRatio: '1:1' }] : []),
+      { type: 'text', text: label, size: 'xs', align: 'center', color: '#FFFFFF', margin: '4px' },
+    ],
   }));
-  const rows = [tiles.slice(0, 2), tiles.slice(2)].map((contents) => ({ type: 'box', layout: 'horizontal', spacing: '8px', contents }));
+  const rows = [];
+  for (let i = 0; i < tools.length; i += 3) rows.push({ type: 'box', layout: 'horizontal', spacing: '4px', contents: tools.slice(i, i + 3) });
   const share = popup('type=tools&share=tools');
+  const shareRow = { type: 'box', layout: 'horizontal', contents: [cardButton('分享給朋友', { type: 'uri', label: '分享給朋友', ...share }, '#FFFFFF', '#2A3342', '36px')] };
   return {
     type: 'flex',
-    altText: `工具：${TOOLS.map(({ label }) => label).join('、')}`,
+    altText: `${TOOLS_TITLE}：${TOOLS.map(({ label }) => label).join('、')}`,
     contents: {
       type: 'bubble',
       size: 'kilo',
       body: {
         type: 'box',
         layout: 'vertical',
-        backgroundColor: DARK,
-        paddingAll: '10px',
-        spacing: '8px',
-        contents: [...rows, ...(isShared || !share.uri ? [] : [{ type: 'box', layout: 'horizontal', contents: [cardButton('分享給朋友', { type: 'uri', label: '分享給朋友', ...share }, '#FFFFFF', '#3C4043', '36px')] }])],
+        backgroundColor: '#10151F',
+        paddingAll: '0px',
+        contents: [banner, { type: 'box', layout: 'vertical', paddingAll: '12px', spacing: '12px', contents: [...rows, ...(isShared || !share.uri ? [] : [shareRow])] }],
       },
     },
   };
 }
 
 // 轉傳用的文字版，沒辦法傳卡片時用
-export const toolsText = () => TOOLS.map(({ label, page }) => `${label}\n${popup(page + FRIEND).uri}`).join('\n\n');
+export const toolsText = () => [TOOLS_TITLE, ...TOOLS.map(({ emoji, label, page }) => `${emoji} ${label}\n${popup(page + FRIEND).uri}`)].join('\n\n');
 
 export const BOOKING = {
   tra: 'https://www.railway.gov.tw/tra-tip-web/tip/tip001/tip121/query',

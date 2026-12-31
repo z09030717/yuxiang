@@ -18,7 +18,7 @@ import { parseClose, parseStock } from './stock.js';
 import { addDetails } from './tmdb.js';
 import { toPlainText } from './ai.js';
 import { AI, INVOICE, menuAlias, RAIL, setMode, WEATHER } from './mode.js';
-import { AI_BUSY, AI_HELP, CARE, CHATS, INVOICE_HELP, NEWS_DONE, RAIL_HELP, RAIL_NOT_READY, WEATHER_ONLY } from './texts.js';
+import { AI_BUSY, AI_HELP, CARE, CHATS, INVOICE_HELP, NEWS_DONE, RAIL_HELP, RAIL_NOT_READY, TOOLS_TITLE, WEATHER_ONLY } from './texts.js';
 
 const say = (text, type = 'user') => ({
   type: 'message', message: { type: 'text', text }, source: { type },
@@ -446,12 +446,13 @@ test('今日新聞：抓中央社、由 AI 挑選，標題用原文，每次換�
   assert.equal(asked, 1);
 });
 
-test('工具分享：點選單直接回覆 4 格卡片，分享給朋友的沒有分享按鈕', async () => {
+test('工具分享：點選單直接回覆 6 個工具的卡片，分享給朋友的沒有分享按鈕', async () => {
   const card = await createReply({ type: 'postback', source: { type: 'user', userId: 'T' }, postback: { data: 'tools' } });
   assert.equal(card.contents.size, 'kilo');
   const text = JSON.stringify(card);
-  for (const type of ['weather', 'tra', 'invoice', 'news']) assert.match(text, new RegExp(`liff\\.line\\.me[^"]*\\?type=${type}"`));
+  for (const type of ['weather', 'tra', 'invoice', 'news', 'stock', 'movie']) assert.match(text, new RegExp(`liff\\.line\\.me[^"]*\\?type=${type}"`));
   assert.match(text, /type=tools&share=tools/);
+  assert.ok(text.includes(TOOLS_TITLE));
   assert.deepEqual(await createReply(sayAs('T', '工具分享')), card);
   const shared = JSON.stringify(toolsMessage({ isShared: true }));
   assert.match(shared, /type=weather&friend=1/);
