@@ -1601,6 +1601,8 @@ function loadScript(src) {
   });
 }
 
+const PAGE_MARK = 2; // 網址加上這個標記，手機裡以前存的舊版網頁（沒有標記）就不會再被拿出來用
+
 async function startLiff() {
   if (!options.liffId) return;
   try {
@@ -1610,6 +1612,7 @@ async function startLiff() {
     if (state !== null) {
       url.searchParams.delete('liff.state');
       for (const [name, value] of new URLSearchParams(state.split('?')[1])) url.searchParams.set(name, value);
+      url.searchParams.set('v', PAGE_MARK);
       history.replaceState(history.state, '', url);
     }
     await loadScript('https://static.line-scdn.net/liff/edge/2/sdk.js');
@@ -1660,7 +1663,7 @@ const clockText = (time) => { // 臺灣時間，例如 12/30 15:20
   const [date, clock] = new Date(time + 8 * HOUR).toISOString().split('T');
   return `${Number(date.slice(5, 7))}/${Number(date.slice(8))} ${clock.slice(0, 5)}`;
 };
-const newsUrl = (path) => `?type=news${path ? `&path=${path}` : ''}${location.hash}`;
+const newsUrl = (path) => `?type=news&v=${PAGE_MARK}${path ? `&path=${path}` : ''}${location.hash}`;
 
 function showNewsPart(isList) {
   $('newsList').hidden = !isList;

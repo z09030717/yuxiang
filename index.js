@@ -77,7 +77,8 @@ app.get('/rail.html', async (req, res) => {
   const options = { liffId: LIFF_ID, basicId, cities: CITIES, towns: TOWNS, booking: BOOKING, stations: hasRailKey() ? STATIONS : null };
   const toJson = (data) => JSON.stringify(data).replaceAll('<', '\\u003c');
   const page = html.replace('/*OPTIONS*/ null', () => toJson(options)).replace('/*READY*/ {}', () => toJson(readyFor(req.query)));
-  res.set('Cache-Control', 'no-cache').type('html').send(page);
+  // 手機不可以存這個網頁，不然從訂票網頁返回時，會拿出以前存的舊版
+  res.set('Cache-Control', 'no-store').type('html').send(page);
 });
 
 // public 資料夾裡的檔案（影片、圖片）任何人都能用網址打開
