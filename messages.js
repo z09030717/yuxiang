@@ -305,11 +305,11 @@ const monthDay = (date) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 1
 // 107 分鐘 → 1 小時 47 分
 const duration = (minutes) => [minutes >= 60 && `${Math.floor(minutes / 60)} 小時`, minutes % 60 && `${minutes % 60} 分`].filter(Boolean).join(' ');
 
-// 每班車的狀態；沒有資料（還沒開出、不是今天的車）顯示「－」
+// 每班車的狀態；還沒從起點站開出是「未發車」，沒有資料（不是今天的車、查不到）顯示「－」
 // 高鐵沒有每班車的誤點，用全線營運狀況 notice 代替：正常就顯示準點，有狀況就請對方看上面的公告
-function trainStatus(delay, notice) {
+function trainStatus({ delay, isWaiting }, notice) {
   if (notice) return notice.ok ? ['準點', '#188038'] : ['看公告', '#D93025'];
-  if (!Number.isInteger(delay)) return ['－', '#999999'];
+  if (!Number.isInteger(delay)) return [isWaiting ? '未發車' : '－', '#999999'];
   return delay > 0 ? [`晚${delay}分`, '#D93025'] : ['準點', '#188038'];
 }
 
@@ -529,8 +529,9 @@ function railBubble({ system, name, from, to, trains: all, hasMore, freeSeat, li
   const contents = trains.length
     ? [
         ...(isMini ? [] : [trainRow(isCompact ? ['車次', '時間', '車程', '全票', '狀態'] : ['車次', '時間／車程', '全票', '狀態'], flex, { paddingAll: '4px', paddingStart: '8px', paddingEnd: '8px' }, headings)]),
-        ...trains.map(({ type, no, depart, arrive, minutes, price, delay }, i) => {
-          const [status, statusColor] = trainStatus(delay, notice);
+        ...trains.map((train, i) => {
+          const { type, no, depart, arrive, minutes, price } = train;
+          const [status, statusColor] = trainStatus(train, notice);
           return trainRow(
             [
               ...(isCompact

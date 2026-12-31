@@ -954,9 +954,9 @@ function openDays() {
 }
 
 // 每班車的狀態。高鐵沒有每班車的誤點，用全線營運狀況 notice 代替
-function trainStatus(delay, notice) {
+function trainStatus({ delay, isWaiting }, notice) {
   if (notice) return notice.ok ? ['準點', 'ok'] : ['看公告', 'late'];
-  if (!Number.isInteger(delay)) return ['－', ''];
+  if (!Number.isInteger(delay)) return [isWaiting ? '未發車' : '－', '']; // 還沒從起點站開出，就還沒有誤點資料
   return delay > 0 ? [`晚${delay}分`, 'late'] : ['準點', 'ok'];
 }
 
@@ -1013,12 +1013,12 @@ function drawTrains() {
   const sorted = trains.toSorted((a, b) => (sort === 'depart' ? 0 : (a[sort] ?? Infinity) - (b[sort] ?? Infinity)) || a.depart.localeCompare(b.depart));
   drawHead();
   $('trainRows').replaceChildren(...sorted.map((train, i) => {
-    const { type: kind, no, depart, arrive, minutes, price: fare, delay } = train;
+    const { type: kind, no, depart, arrive, minutes, price: fare } = train;
     const row = document.createElement('tr');
     row.style.setProperty('--i', i); // 一列接一列滑進來
     row.dataset.no = no;
     row.tabIndex = 0;
-    const [status, className] = trainStatus(delay, notice);
+    const [status, className] = trainStatus(train, notice);
     const length = [minutes >= 60 && `${Math.floor(minutes / 60)} 小時`, minutes % 60 && `${minutes % 60} 分`].filter(Boolean).join(' ');
     const twoLines = (big, small) => { const cell = node('td'); cell.append(node('b', big), node('small', small)); return cell; };
     const cells = [node('td', fare === null ? '－' : `$${fare}`, 'fare'), node('td', status, className)];

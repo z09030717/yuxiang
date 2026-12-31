@@ -915,13 +915,23 @@ test('火車分頁：同時查高鐵和台鐵，停駛與已開走的不列出',
     const none = JSON.stringify(await ask('台鐵 台北到高雄 23:59'));
     assert.match(none, /沒有班次了/);
     assert.doesNotMatch(none, /訂票/);
+    // 還沒從起點站開出的車是「未發車」，有誤點資料的照常
+    const evening = Date.parse(`${new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10)}T18:00:00+08:00`);
+    mock.timers.enable({ apis: ['Date'], now: evening });
+    const waiting = (await searchTrains('台鐵 台北到高雄 00:00', Infinity)).results[0].trains;
+    mock.timers.reset();
+    assert.deepEqual(waiting.map(({ no, isWaiting }) => [no, isWaiting]), [['1', false], ['9', true]]);
+    const oneTrain = (train) => JSON.stringify(railMessage({ from: '臺北', to: '高雄', date: '2026-12-31', time: '18:00', results: [{ system: 'tra', name: '台鐵', from: '臺北', to: '高雄', live: '18:00', trains: [{ type: '自強', no: '9', depart: '23:30', arrive: '23:50', minutes: 20, price: 1, ...train }] }] }));
+    assert.match(oneTrain({ delay: null, isWaiting: true }), /未發車/);
+    assert.match(oneTrain({ delay: null, isWaiting: false }), /"－"/);
+    assert.match(oneTrain({ delay: 0, isWaiting: true }), /準點/);
     // 誤點查不到時，車次照常顯示
-    mock.timers.enable({ apis: ['Date'], now: Date.now() + 90_000 });
+    mock.timers.enable({ apis: ['Date'], now: Math.max(Date.now(), evening) + 90_000 }); // 上面存的狀態已經過期
     liveOk = false;
     const failed = JSON.stringify(await ask('台鐵 台北到高雄 00:00'));
     mock.timers.reset();
     assert.match(failed, /自強".*"9".*不含誤點/);
-    assert.doesNotMatch(failed, /準點|晚4分/);
+    assert.doesNotMatch(failed, /準點|晚4分|未發車/); // 抓不到時不可以寫未發車
     assert.equal((await ask('明天 高鐵 台北到高雄')).contents.contents.length, 1);
     // TDX 連不上時，高鐵先用上一份時刻表
     const target = new Date(Date.now() + 32 * 36e5);

@@ -191,6 +191,7 @@ export function parseTrains(system, data, from, to) {
             fareKey: `${info.TrainTypeCode}-${info.Direction}`, // 台鐵票價依車種和方向計算
             depart: start.DepartureTime,
             arrive: end.ArrivalTime,
+            origin: stops[0].DepartureTime, // 這班車從起點站開出的時間
           };
         });
   return trains
@@ -280,7 +281,7 @@ async function searchSystem(system, stations, [from, to], { date, time }, limit)
 }
 
 // 查今天的車時，補上即時資料；抓不到就不補，車次照常顯示
-// 台鐵：live 是資料時間，每班車的 delay 是晚幾分鐘（0 是準點），還沒開出或沒有資料的車是 null
+// 台鐵：live 是資料時間，每班車的 delay 是晚幾分鐘（0 是準點），沒有資料的車是 null；isWaiting 是還沒到起點站的開車時間（有抓到即時資料才判斷）
 // 高鐵：沒有每班車的誤點，只有全線的 notice，例如「全線營運正常」
 async function addLive(result) {
   try {
@@ -291,7 +292,8 @@ async function addLive(result) {
     }
     const board = await callTdx('/v3/Rail/TRA/TrainLiveBoard', LIVE_CACHE);
     const delays = new Map(board.TrainLiveBoards.map((train) => [train.TrainNo, train.DelayTime]));
-    return { ...result, live: board.SrcUpdateTime.slice(11, 16), trains: result.trains.map((train) => ({ ...train, delay: delays.get(train.no) ?? null })) };
+    const now = new Date(Date.now() + 8 * 60 * MINUTE).toISOString().slice(11, 16);
+    return { ...result, live: board.SrcUpdateTime.slice(11, 16), trains: result.trains.map((train) => ({ ...train, delay: delays.get(train.no) ?? null, isWaiting: now < train.origin })) };
   } catch (err) {
     console.error('即時誤點失敗：', err.message);
     return result;
