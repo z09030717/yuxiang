@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-Hant">
+<!-- 從卡片按「分享」時打開的小網頁，愈小愈快；網址和 rail.html 一樣，只是多了 &share=，由 index.js 決定送出哪一個 -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分享</title>
+<script async id="sdk" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { max-width: 480px; margin: 0 auto; padding: 14px; background: #17181A; color: #FFF; font: 16px/1.5 system-ui, "PingFang TC", "Microsoft JhengHei", sans-serif; }
+  main:not([hidden]) { display: grid; gap: 10px; }
+  pre { padding: 14px; border-radius: 14px; background: #242A35; font: inherit; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  button { padding: 12px; border: 0; border-radius: 12px; background: #242A35; color: #FFF; font: inherit; font-weight: 700; }
+  #to { background: #FF9A3D; color: #14171D; font-size: 18px; }
+  #status { padding: 10px 0; text-align: center; color: #FFD93D; }
+</style>
+</head>
+<body>
+<!-- 平常會直接跳出選擇好友的畫面，沒辦法時才用到這裡 -->
+<main hidden>
+  <pre id="text"></pre>
+  <button type="button" id="to">選擇好友或群組</button>
+  <button type="button" id="copy">複製文字</button>
+</main>
+<p id="status" role="status">準備分享…</p>
+<script>
+const $ = (id) => document.getElementById(id);
+const liffId = /*LIFF_ID*/ ''; // 這兩個由伺服器送出網頁時填進來（index.js）
+const ready = /*SHARE*/ null; // { message, text }；還沒準備好就是 null，再問一次
+
+// 用 LIFF 打開時，網址的參數會放在 liff.state 裡；LIFF 看到它會把整頁重新載入，所以先換成一般的網址
+const url = new URL(location.href);
+const state = url.searchParams.get('liff.state');
+if (state !== null) {
+  url.searchParams.delete('liff.state');
+  for (const [name, value] of new URLSearchParams(state.split('?')[1])) url.searchParams.set(name, value);
+  history.replaceState(null, '', url); // # 後面是登入資料，會留著
+}
+
+async function startLiff() {
+  if (!liffId) return;
+  try {
+    if (!globalThis.liff) await new Promise((resolve, reject) => { $('sdk').onload = resolve; $('sdk').onerror = reject; });
+    await liff.init({ liffId });
+  } catch (err) {
+    console.error('LIFF 無法使用：', err);
+  }
+}
+
+async function getShare() {
+  if (ready) return ready;
+  const res = await fetch(`/share?${new URLSearchParams({ type: url.searchParams.get('type'), q: url.searchParams.get('share') })}`);
+  if (!res.ok) throw new Error(res.status === 404 ? '這張卡片已經過期，請重新查詢再分享。' : await res.text());
+  return res.json();
+}
+
+// 可以一次選很多好友和群組；要先在 LINE Developers 後台開啟 shareTargetPicker 才能傳卡片，沒開就改傳文字
+async function send({ message, text }) {
+  if (globalThis.liff?.isApiAvailable?.('shareTargetPicker')) {
+    try {
+      await liff.shareTargetPicker([message], { isMultiple: true });
+      return liff.closeWindow(); // 傳送或取消後都回到聊天室
+    } catch (err) {
+      console.error('不能傳卡片，改傳文字：', err);
+    }
+  }
+  location.href = `https://line.me/R/share?text=${encodeURIComponent(text)}`;
+}
+
+async function start() {
+  const [share] = await Promise.all([getShare(), startLiff()]);
+  const isPhone = /Android|iPhone|iPad/.test(navigator.userAgent) || globalThis.liff?.isInClient?.(); // 電腦版沒有選擇好友的畫面，用複製的
+  $('text').textContent = share.text;
+  $('to').hidden = !isPhone;
+  $('to').onclick = () => send(share);
+  $('copy').onclick = async () => {
+    await navigator.clipboard.writeText(share.text);
+    $('status').textContent = '已複製，可以貼給朋友了。';
+  };
+  $('status').textContent = '';
+  document.querySelector('main').hidden = false;
+  if (isPhone) await send(share);
+}
+start().catch((err) => { $('status').textContent = err.message || '載入失敗，請稍後再試。'; });
+</script>
+</body>
+</html>

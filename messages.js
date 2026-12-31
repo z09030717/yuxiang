@@ -247,8 +247,8 @@ export function weatherText({ city, days: allDays }, start) {
 // 「2026-12-30」→「12/30」
 const monthDay = (date) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
 
-// 107 分鐘 → 1:47
-const duration = (minutes) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
+// 107 分鐘 → 1 小時 47 分
+const duration = (minutes) => [minutes >= 60 && `${Math.floor(minutes / 60)} 小時`, minutes % 60 && `${minutes % 60} 分`].filter(Boolean).join(' ');
 
 // 每班車的狀態；沒有資料（還沒開出、不是今天的車）顯示「－」
 // 高鐵沒有每班車的誤點，用全線營運狀況 notice 代替：正常就顯示準點，有狀況就請對方看上面的公告
@@ -258,9 +258,9 @@ function trainStatus(delay, notice) {
   return delay > 0 ? [`晚${delay}分`, '#D93025'] : ['準點', '#188038'];
 }
 
-// 一班車一行：車次、時間、車程、票價、狀態
+// 一班車一列：車次、時間、票價、狀態；內容是 [大字, 小字] 時，小字放在下面一行
 function trainRow(texts, style = {}, cellStyles = []) {
-  const flex = [18, 21, 9, 11, 11];
+  const flex = [14, 26, 12, 12];
   return {
     type: 'box',
     layout: 'horizontal',
@@ -268,17 +268,14 @@ function trainRow(texts, style = {}, cellStyles = []) {
     paddingAll: '8px',
     cornerRadius: 'sm',
     ...style,
-    contents: texts.map((text, i) => ({
-      type: 'text',
-      text,
-      size: 'sm',
-      color: '#333333',
-      flex: flex[i],
-      align: i < 2 ? 'start' : 'end',
-      gravity: 'center',
-      adjustMode: 'shrink-to-fit',
-      ...cellStyles[i],
-    })),
+    alignItems: 'center',
+    contents: texts.map((text, i) => {
+      const [big, small] = [text].flat();
+      const align = i === 0 ? 'start' : i === 1 ? 'center' : 'end';
+      const line = { type: 'text', text: big, size: 'sm', color: '#333333', align, adjustMode: 'shrink-to-fit', ...cellStyles[i] };
+      if (!small) return { ...line, flex: flex[i] };
+      return { type: 'box', layout: 'vertical', flex: flex[i], contents: [line, { type: 'text', text: small, size: 'xs', color: '#777777', align }] };
+    }),
   };
 }
 
@@ -403,16 +400,16 @@ function railBubble({ system, name, from, to, trains, hasMore, freeSeat, live, n
   const last = trains.at(-1);
   const color = system === 'thsr' ? '#B8480E' : '#1F4E8C';
   const LIGHT = '#EEF2F7'; // 次要按鈕的底色
-  const headings = Array(5).fill({ size: 'xs', color: '#777777' });
+  const headings = Array(4).fill({ size: 'xs', color: '#777777' });
   const contents = trains.length
     ? [
-        trainRow(['車次', '時間', '車程', '全票', '狀態'], { paddingAll: '4px', paddingStart: '8px', paddingEnd: '8px' }, headings),
+        trainRow(['車次', '時間／車程', '全票', '狀態'], { paddingAll: '4px', paddingStart: '8px', paddingEnd: '8px' }, headings),
         ...trains.map(({ type, no, depart, arrive, minutes, price, delay }, i) => {
           const [status, statusColor] = trainStatus(delay, notice);
           return trainRow(
-            [`${type} ${no}`, `${depart}→${arrive}`, duration(minutes), price === null ? '－' : `$${price}`, status],
+            [[type, no], [`${depart} → ${arrive}`, duration(minutes)], price === null ? '－' : `$${price}`, status],
             i % 2 ? {} : { backgroundColor: '#F3F6FA' },
-            [{}, { weight: 'bold', color: '#111111' }, { color: '#666666' }, { weight: 'bold', color }, { weight: 'bold', color: statusColor }],
+            [{ weight: 'bold' }, { size: 'md', weight: 'bold', color: '#111111' }, { weight: 'bold', color }, { weight: 'bold', color: statusColor }],
           );
         }),
       ]

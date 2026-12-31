@@ -765,8 +765,8 @@ test('火車分頁：同時查高鐵和台鐵，停駛與已開走的不列出',
   try {
     const reply = await ask('明天 台北到高雄 18:00');
     const [thsr, traCard] = reply.contents.contents.map((bubble) => JSON.stringify(bubble));
-    assert.match(thsr, /高鐵.*臺北.*左營.*18:26→20:00.*1:34.*\$1490.*自由座 \$1445/);
-    assert.match(traCard, /台鐵.*臺北.*高雄.*"新自強 9".*23:30→00:40.*1:10.*\$843/);
+    assert.match(thsr, /高鐵.*臺北.*左營.*18:26 → 20:00.*1 小時 34 分.*\$1490.*自由座 \$1445/);
+    assert.match(traCard, /台鐵.*臺北.*高雄.*"新自強".*"9".*23:30 → 00:40.*1 小時 10 分.*\$843/);
     assert.doesNotMatch(traCard, /17:00|19:00/);
     assert.match(thsr, /訂票.*liff\.line\.me[^"]*type=thsr&book=1/);
     assert.match(traCard, /訂票.*liff\.line\.me[^"]*type=tra&book=1/);
@@ -775,7 +775,7 @@ test('火車分頁：同時查高鐵和台鐵，停駛與已開走的不列出',
     assert.ok(!calls.some((url) => /LiveBoard|AlertInfo/.test(url)));
     assert.match(traCard, /狀態.*－.*不含誤點/); // 「狀態」那格固定都在
     const live = JSON.stringify(await ask('台北到高雄 00:00'));
-    assert.match(live, /全線營運正常.*18:26→20:00.*準點.*非個別列車.*"自強 1".*準點.*"新自強 9".*晚4分.*狀態是 23:20 的資料/);
+    assert.match(live, /全線營運正常.*18:26 → 20:00.*準點.*非個別列車.*"自強".*"1".*準點.*"新自強".*"9".*晚4分.*狀態是 23:20 的資料/);
     const none = JSON.stringify(await ask('台鐵 台北到高雄 23:59'));
     assert.match(none, /沒有班次了/);
     assert.doesNotMatch(none, /訂票/);
@@ -784,7 +784,7 @@ test('火車分頁：同時查高鐵和台鐵，停駛與已開走的不列出',
     liveOk = false;
     const failed = JSON.stringify(await ask('台鐵 台北到高雄 00:00'));
     mock.timers.reset();
-    assert.match(failed, /自強 9.*不含誤點/);
+    assert.match(failed, /自強".*"9".*不含誤點/);
     assert.doesNotMatch(failed, /準點|晚4分/);
     assert.equal((await ask('明天 高鐵 台北到高雄')).contents.contents.length, 1);
     assert.equal(reply.quickReply, undefined);

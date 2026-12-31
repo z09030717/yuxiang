@@ -33,6 +33,7 @@ const app = express();
 
 // 上拉視窗 public/rail.html：縣市、車站這些資料直接寫進網頁一起送出，手機不用再多問一次
 const PAGE = join(import.meta.dirname, 'public', 'rail.html');
+const SHARE_PAGE = join(import.meta.dirname, 'public', 'share.html');
 let basicId; // 官方帳號的 ID（@ 開頭），用來回到聊天室
 
 async function loadBasicId() {
@@ -64,19 +65,33 @@ async function keepReady() {
   setTimeout(keepReady, WARM_MS).unref();
 }
 
+// 用 LIFF 打開時，網址的參數會放在 liff.state 裡
+const pageQuery = (query) => (query.type ? new URLSearchParams(query) : new URLSearchParams(String(query['liff.state'] ?? '').split('?')[1]));
+
 // 太舊的（一直更新失敗）就不附上，讓網頁自己來問
-function readyFor(query) {
-  const type = query.type ?? new URLSearchParams(String(query['liff.state'] ?? '').split('?')[1]).get('type');
+function readyFor(type) {
   if (type === 'news') return peekNewsList() ? { '/news': peekNewsList() } : {};
   const urls = Object.hasOwn(SHARED, type) ? Object.keys(SHARED[type]) : [];
   return Object.fromEntries(urls.filter((url) => Date.now() - ready.get(url)?.time < 3 * WARM_MS).map((url) => [url, ready.get(url).data]));
 }
 
+const toJson = (data) => JSON.stringify(data).replaceAll('<', '\\u003c');
+const SHARE_WAIT_MS = 500; // 卡片內容超過這個時間還沒好，就先送出網頁，讓網頁自己來問
+
 app.get('/rail.html', async (req, res) => {
+  const query = pageQuery(req.query);
+  // 從卡片按「分享」：只送很小的網頁，卡片內容一起附上，才能很快跳出選擇好友的畫面
+  if (query.has('share')) {
+    const [html, share] = await Promise.all([
+      readFile(SHARE_PAGE, 'utf8'),
+      Promise.race([getShare(query.get('type'), query.get('share')).catch(() => null), new Promise((done) => setTimeout(done, SHARE_WAIT_MS, null))]),
+    ]);
+    const page = html.replace("/*LIFF_ID*/ ''", () => toJson(LIFF_ID)).replace('/*SHARE*/ null', () => toJson(share));
+    return res.set('Cache-Control', 'no-store').type('html').send(page);
+  }
   const [html] = await Promise.all([readFile(PAGE, 'utf8'), loadBasicId()]);
   const options = { liffId: LIFF_ID, basicId, cities: CITIES, towns: TOWNS, booking: BOOKING, stations: hasRailKey() ? STATIONS : null };
-  const toJson = (data) => JSON.stringify(data).replaceAll('<', '\\u003c');
-  const page = html.replace('/*OPTIONS*/ null', () => toJson(options)).replace('/*READY*/ {}', () => toJson(readyFor(req.query)));
+  const page = html.replace('/*OPTIONS*/ null', () => toJson(options)).replace('/*READY*/ {}', () => toJson(readyFor(query.get('type'))));
   // 手機不可以存這個網頁，不然從訂票網頁返回時，會拿出以前存的舊版
   res.set('Cache-Control', 'no-store').type('html').send(page);
 });
@@ -226,26 +241,42 @@ app.get('/trains', async (req, res) => {
   }
 });
 
-// 分享給朋友：和聊天室一樣的卡片，加上文字版；q 是「台鐵 臺北到臺中 12/31 10:44」或「新北市三重區 2026-12-31」
-app.get('/share', async (req, res) => {
-  if (req.query.type === 'weather') {
-    const [city, date] = String(req.query.q ?? '').split(' ');
-    if (!isPlace(city)) return res.sendStatus(404);
-    try {
-      const [week, hourly] = await Promise.all([getWeekForecast(city), getHourly(city).catch(() => null)]);
-      return res.json({ message: weatherMessage(week, hourly, date, true), text: weatherText(week, date) });
-    } catch (err) {
-      console.error('分享天氣失敗：', err.message);
-      return res.status(503).type('text').send('目前無法取得天氣，請稍後再試一次。');
-    }
+// 分享給朋友：和聊天室一樣的卡片，加上文字版；查不到時回傳 null
+// q 是「台鐵 臺北到臺中 12/31 10:44」或「新北市三重區 2026-12-31」
+async function loadShare(type, q) {
+  if (type === 'weather') {
+    const [city, date] = q.split(' ');
+    if (!isPlace(city)) return null;
+    const [week, hourly] = await Promise.all([getWeekForecast(city), getHourly(city).catch(() => null)]);
+    return { message: weatherMessage(week, hourly, date, true), text: weatherText(week, date) };
   }
+  const trip = hasRailKey() ? await searchTrains(q) : null;
+  return trip?.results.some(({ trains }) => trains.length) ? { message: railMessage(trip, true), text: railText(trip) } : null;
+}
+
+const SHARE_MS = 60 * 1000;
+const shares = new Map(); // 一分鐘內同一張卡片不用重新準備；正在準備的也共用
+
+function getShare(type, q) {
+  const key = `${type} ${String(q ?? '').slice(0, 50)}`;
+  const now = Date.now();
+  for (const [old, { time }] of shares) if (now - time > SHARE_MS) shares.delete(old);
+  if (!shares.has(key)) {
+    const data = loadShare(type, key.slice(`${type} `.length));
+    shares.set(key, { data, time: now });
+    data.catch(() => shares.delete(key)); // 失敗的不要留著
+  }
+  return shares.get(key).data;
+}
+
+app.get('/share', async (req, res) => {
   try {
-    const trip = hasRailKey() ? await searchTrains(String(req.query.q ?? '').slice(0, 50)) : null;
-    if (trip?.results.some(({ trains }) => trains.length)) res.json({ message: railMessage(trip, true), text: railText(trip) });
+    const share = await getShare(req.query.type, req.query.q);
+    if (share) res.json(share);
     else res.sendStatus(404);
   } catch (err) {
-    console.error('轉傳失敗：', err.message);
-    res.status(503).type('text').send(RAIL_ERROR);
+    console.error('分享失敗：', err.message);
+    res.status(503).type('text').send(req.query.type === 'weather' ? '目前無法取得天氣，請稍後再試一次。' : RAIL_ERROR);
   }
 });
 

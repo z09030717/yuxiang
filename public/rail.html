@@ -114,6 +114,7 @@
   #flip { height: 32px; padding: 0; border: 2px solid var(--accent); border-radius: 16px; background: none; color: var(--accent); font-size: 14px; line-height: 1; }
   #trains th button { padding: 9px 0; margin: -9px 0; background: none; color: inherit; font-size: 13px; font-weight: 400; }
   #trains th button::after { content: "▾"; margin-left: 1px; color: #7E8794; }
+  #trains th button + button { margin-left: 16px; }
   #trains th [aria-pressed="true"] { color: var(--accent); font-weight: 700; } #trains th [aria-pressed="true"]::after { content: "▴"; color: inherit; }
   #trainRows tr { cursor: pointer; transition: background-color .18s; } #trainRows tr:active { background: rgb(255 255 255 / .1); }
   #trainRows .chosen { background: rgb(255 154 61 / .26); }
@@ -126,11 +127,13 @@
   #trainRows tr { height: var(--row); scroll-snap-align: start; }
   #trains table { width: 100%; border-collapse: collapse; font-size: min(15px, 3.8vw); font-variant-numeric: tabular-nums; }
   #trains th { position: sticky; top: 0; z-index: 1; background: #1B2029; padding: 9px 0; font-size: 13px; font-weight: 400; color: #C9CED8; }
-  #trains td { padding: 11px 0; border-top: 1px solid rgb(255 255 255 / .14); }
+  #trains td { padding: 6px 0; line-height: 1.25; border-top: 1px solid rgb(255 255 255 / .14); }
   #trains th, #trains td { text-align: right; white-space: nowrap; }
   #trains :is(th, td):first-child { padding-left: 12px; text-align: left; } #trains :is(th, td):last-child { padding-right: 12px; }
   #trains :is(th, td):nth-child(2) { text-align: center; }
-  #trains td:nth-child(2), #trains td:nth-child(4) { font-weight: 700; } #trains td:nth-child(4) { color: var(--accent); }
+  #trains td b { display: block; } #trains td small { display: block; font-size: 13px; color: #C9CED8; } /* 每班兩行：車種和車次、時間和車程 */
+  #trains td:nth-child(2) b { font-size: min(20px, 5.2vw); }
+  #trains td:nth-child(3) { font-size: min(17px, 4.4vw); font-weight: 700; color: var(--accent); }
   #trains .ok { color: #6BE09A; } #trains .late { color: #FF9C94; font-weight: 700; }
   #trains #none { margin-top: 10px; padding: 22px 16px; border-radius: 14px; background: var(--box); text-align: center; }
   #trainsNote { margin: 8px 0; font-size: min(13px, 3.4vw); text-align: center; text-shadow: 0 1px 4px #000; }
@@ -190,9 +193,6 @@
   #search, #sendTrip { padding: 14px; font-size: 18px; background: var(--accent); color: #14171D; }
   #sendTrip { padding: 14px 0; font-size: min(18px, 4.4vw); }
   button:disabled { opacity: .5; }
-  /* 分享給朋友：平常會直接跳出選擇好友的畫面，沒辦法時才用到這裡 */
-  #shareText { padding: 14px; border-radius: 14px; background: rgb(20 24 32 / .85); font: inherit; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
-  #shareTo { padding: 13px; font-size: 18px; background: #FF9A3D; color: #14171D; } #copyText { padding: 11px; background: rgb(20 24 32 / .8); color: #FFF; }
   /* 對獎：上面是一張紙本發票，中獎會蓋紅章；下面是數字鍵盤 */
   body.invoice { --paper: #F7F2E6; --ink: #2A2A2A; --red: #B3382C; --soft: #6F6757; --mono: ui-monospace, Consolas, Menlo, "Roboto Mono", monospace; }
   body.invoice #status:empty { min-height: 0; }
@@ -421,7 +421,7 @@
     </div>
     <div id="trainBox">
     <table>
-      <thead><tr><th>車次</th><th><button type="button" data-sort="depart">時間</button></th><th><button type="button" data-sort="minutes">車程</button></th><th><button type="button" data-sort="price">全票</button></th><th>狀態</th></tr></thead>
+      <thead><tr><th>車次</th><th><button type="button" data-sort="depart">時間</button><button type="button" data-sort="minutes">車程</button></th><th><button type="button" data-sort="price">全票</button></th><th>狀態</th></tr></thead>
       <tbody id="trainRows"></tbody>
     </table>
     </div>
@@ -527,11 +527,6 @@
     <button type="button" id="newsMore">看全文</button>
     <small>來源：中央社｜全文在中央社網站，會有廣告</small>
   </article>
-</main>
-<main id="share" hidden>
-  <pre id="shareText"></pre>
-  <button type="button" id="shareTo">選擇好友或群組</button>
-  <button type="button" id="copyText">複製文字</button>
 </main>
 <p id="status" role="status">載入中…</p>
 <script>
@@ -890,8 +885,9 @@ function drawTrains() {
     row.dataset.no = no;
     row.tabIndex = 0;
     const [status, className] = trainStatus(delay, notice);
-    const length = `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
-    row.append(node('td', `${kind} ${no}`), node('td', `${depart}→${arrive}`), node('td', length), node('td', fare === null ? '－' : `$${fare}`), node('td', status, className));
+    const length = [minutes >= 60 && `${Math.floor(minutes / 60)} 小時`, minutes % 60 && `${minutes % 60} 分`].filter(Boolean).join(' ');
+    const twoLines = (big, small) => { const cell = node('td'); cell.append(node('b', big), node('small', small)); return cell; };
+    row.append(twoLines(kind, no), twoLines(`${depart} → ${arrive}`, length), node('td', fare === null ? '－' : `$${fare}`), node('td', status, className));
     row.onclick = () => chooseTrain(shownTrip.chosen === no ? null : no); // 再點一次取消
     row.onkeydown = ({ key }) => { if (key === 'Enter') row.click(); };
     return row;
@@ -1845,8 +1841,19 @@ async function showNews(path) {
   scrollTo(0, 0);
 }
 
+const shares = new Map(); // 手指一碰到「分享」就先去拿，放開時多半已經好了
+
+function getShare(type, q) {
+  const key = `${type} ${q}`;
+  if (!shares.has(key)) {
+    shares.set(key, loadShare(type, q).finally(() => setTimeout(() => shares.delete(key), 30_000)));
+    shares.get(key).catch(() => shares.delete(key)); // 失敗的可以馬上再試
+  }
+  return shares.get(key);
+}
+
 // 向伺服器拿要分享的卡片和文字版
-async function getShare(type, q) {
+async function loadShare(type, q) {
   const [res] = await Promise.all([fetch(`/share?${new URLSearchParams({ type, q })}`), liffStart]);
   if (!res.ok) throw new Error(res.status === 404 ? '這張卡片已經過期，請重新查詢再分享。' : await res.text());
   return res.json();
@@ -1868,7 +1875,7 @@ async function pickFriends({ message, text }) {
 }
 
 // 上拉視窗裡的「分享」：分享完留在原本的畫面；電腦版沒有選擇好友的畫面，改成複製文字
-async function shareHere(button, note, type, q) {
+async function shareHere(button, note, [type, q]) {
   button.disabled = true;
   try {
     const share = await getShare(type, q);
@@ -1880,25 +1887,6 @@ async function shareHere(button, note, type, q) {
   } finally {
     button.disabled = false;
   }
-}
-
-// 從卡片按「分享」進來
-async function showShare(type, q) {
-  $('status').textContent = '準備分享…';
-  const share = await getShare(type, q);
-  const { text } = share;
-  $('shareText').textContent = text;
-  const send = async () => { if (await pickFriends(share)) liff.closeWindow(); }; // 傳完或取消都回到聊天室
-  const isPhone = canSend();
-  $('shareTo').hidden = !isPhone; // 電腦版沒有選擇好友的畫面，用複製的
-  $('shareTo').onclick = send;
-  $('copyText').onclick = async () => {
-    await navigator.clipboard.writeText(text);
-    $('status').textContent = '已複製，可以貼給朋友了。';
-  };
-  $('status').textContent = '';
-  $('share').hidden = false;
-  if (isPhone) await send();
 }
 
 async function start() {
@@ -1916,7 +1904,6 @@ async function start() {
   isFriend = query.has('friend');
   liffStart = startLiff();
   $('status').textContent = '';
-  if (query.has('share')) return showShare(wanted, query.get('share'));
   if (wanted === 'invoice') {
     $('invoice').hidden = false;
     showKeys();
@@ -2000,13 +1987,17 @@ $('openList').onclick = () => chooseList(true);
 addEventListener('resize', fitTrains);
 for (const name of ['pointerdown', 'wheel']) $('trainBox').addEventListener(name, () => $('trainBox').classList.add('touched'), { passive: true });
 $('sendTrip').onclick = sendTrains; // 送出文字，機器人會回覆車次卡片
-$('shareTrip').onclick = () => shareHere($('shareTrip'), $('trainsNote'), type(), tripText());
+const tripShare = () => [type(), tripText()];
+$('shareTrip').onpointerdown = () => { getShare(...tripShare()).catch(() => {}); };
+$('shareTrip').onclick = () => shareHere($('shareTrip'), $('trainsNote'), tripShare());
 $('flip').onclick = searchBack;
 for (const button of document.querySelectorAll('[data-sort]')) button.onclick = () => { shownTrip.sort = button.dataset.sort; drawTrains(); };
 setInterval(() => { if (chosenTrain()) showNote(); }, 10_000); // 倒數每 10 秒更新
 $('book').onclick = openBooking;
 $('askWeather').onclick = askWeather;
-$('shareWeather').onclick = () => { if (view) shareHere($('shareWeather'), $('status'), 'weather', `${placeNow()} ${view.days[view.index].date}`); };
+const weatherShare = () => ['weather', `${placeNow()} ${view.days[view.index].date}`];
+$('shareWeather').onpointerdown = () => { if (view) getShare(...weatherShare()).catch(() => {}); };
+$('shareWeather').onclick = () => { if (view) shareHere($('shareWeather'), $('status'), weatherShare()); };
 $('city').onchange = () => { fillTowns(); showCity(); };
 $('town').onchange = showCity;
 $('chart').onpointerdown = dragChart;
