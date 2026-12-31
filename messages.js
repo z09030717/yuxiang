@@ -436,13 +436,12 @@ function railHeader({ system, name, from, to, notice }, when) {
 }
 
 // isShared：分享給朋友的卡片，LINE 規定只能放開網址的按鈕，所以「更晚班次」和「分享」換成「查其他班次」
-// isMini：精簡分享，只列最近 3 班，每班一行，沒有標題和說明
+// isMini：精簡分享，只列最近 3 班，沒有標題和說明；兩種大小都有詳細和精簡（isCompact）版型
 const MINI_TRAINS = 3;
 
 function railBubble({ system, name, from, to, trains: all, hasMore, freeSeat, live, notice }, { date, time, isShared, isCompact, isMini }) {
   const trains = isMini ? all.slice(0, MINI_TRAINS) : all;
-  const isOneLine = isCompact || isMini;
-  const flex = isMini ? FLEX.mini : isCompact ? FLEX.compact : FLEX.detail;
+  const flex = !isCompact ? FLEX.detail : isMini ? FLEX.mini : FLEX.compact;
   const last = trains.at(-1);
   const color = system === 'thsr' ? '#B8480E' : '#1F4E8C';
   const LIGHT = '#EEF2F7'; // 次要按鈕的底色
@@ -454,7 +453,7 @@ function railBubble({ system, name, from, to, trains: all, hasMore, freeSeat, li
           const [status, statusColor] = trainStatus(delay, notice);
           return trainRow(
             [
-              ...(isOneLine
+              ...(isCompact
                 ? [`${type} ${no}`, `${depart}→${arrive}`, `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`]
                 : [[type, no], [`${depart} → ${arrive}`, duration(minutes)]]),
               price === null ? '－' : `$${price}`,
@@ -463,7 +462,7 @@ function railBubble({ system, name, from, to, trains: all, hasMore, freeSeat, li
             flex,
             i % 2 ? {} : { backgroundColor: '#F3F6FA' },
             [
-              ...(isOneLine ? [{}, { weight: 'bold', color: '#111111' }, { color: '#666666' }] : [{ weight: 'bold' }, { size: 'md', weight: 'bold', color: '#111111' }]),
+              ...(isCompact ? [{}, { weight: 'bold', color: '#111111' }, { color: '#666666' }] : [{ weight: 'bold' }, { size: 'md', weight: 'bold', color: '#111111' }]),
               { weight: 'bold', color }, { weight: 'bold', color: statusColor },
             ],
           );

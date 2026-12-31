@@ -581,6 +581,9 @@ test('分享：卡片只留網址按鈕，沒有班次就不能轉傳', () => {
   const mini = railMessage(trip(Array(6).fill(train)), { isShared: true, isMini: true }).contents.contents[0];
   assert.deepEqual([mini.size, mini.body.contents.length], ['kilo', 3]);
   assert.match(JSON.stringify(mini), /準點.*查其他班次.*訂票.*liff\.line\.me[^"]*type=tra&book=1/);
+  assert.match(JSON.stringify(mini), /"自強".*"110".*"11:00 → 13:03".*"2 小時 3 分"/); // 詳細版型
+  const miniCompact = JSON.stringify(railMessage(trip([train]), { isShared: true, isCompact: true, isMini: true }));
+  assert.match(miniCompact, /"自強 110".*"11:00→13:03".*"2:03".*"準點"/);
   assert.equal(railText(trip(Array(6).fill(train)), true).match(/自強 110/g).length, 3);
   // 台鐵左營站要用「舊城」查，不然會變成新左營
   const zuoying = trip([train]);
