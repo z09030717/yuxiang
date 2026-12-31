@@ -369,7 +369,8 @@ function railHeader({ system, name, from, to, notice }, when) {
   };
 }
 
-function railBubble({ system, name, from, to, trains, hasMore, freeSeat, live, notice }, { date, time }) {
+// isShared：轉傳給朋友的卡片，LINE 規定只能放開網址的按鈕，所以只留官方訂票網頁
+function railBubble({ system, name, from, to, trains, hasMore, freeSeat, live, notice }, { date, time, isShared }) {
   const last = trains.at(-1);
   const color = system === 'thsr' ? '#B8480E' : '#1F4E8C';
   const headings = Array(5).fill({ size: 'xs', color: '#777777' });
@@ -392,6 +393,7 @@ function railBubble({ system, name, from, to, trains, hasMore, freeSeat, live, n
   const note = { type: 'text', text: `${seats}${delayNote}｜資料：交通部 TDX`, size: 'xxs', color: '#777777', align: 'center', wrap: true };
   // 從最後一班的下一分鐘開始找
   const next = last && new Date(Date.parse(`${date}T${last.depart}:00Z`) + 60_000).toISOString().slice(11, 16);
+  const share = popup(`type=${system}&share=${encodeURIComponent(`${name} ${from}到${to} ${monthDay(date)} ${time}`)}`);
   const later = { type: 'message', label: '更晚的班次', text: `${name} ${from}到${to} ${monthDay(date)} ${next}` };
   return {
     type: 'bubble',
@@ -408,18 +410,29 @@ function railBubble({ system, name, from, to, trains, hasMore, freeSeat, live, n
           layout: 'horizontal',
           spacing: 'sm',
           contents: [
-            ...(hasMore ? [{ type: 'button', style: 'secondary', height: 'sm', action: later }] : []),
-            { type: 'button', style: 'primary', color, height: 'sm', action: { type: 'uri', label: '🎫 訂票', ...popup(`type=${system}&book=1`, BOOKING[system]) } },
+            ...(hasMore && !isShared ? [{ type: 'button', style: 'secondary', height: 'sm', action: later }] : []),
+            { type: 'button', style: 'primary', color, height: 'sm', action: { type: 'uri', label: '🎫 訂票', ...(isShared ? { uri: BOOKING[system] } : popup(`type=${system}&book=1`, BOOKING[system])) } },
           ],
         }] : []),
+        ...(last && share.uri && !isShared ? [{ type: 'button', style: 'secondary', height: 'sm', action: { type: 'uri', label: '轉傳給朋友', ...share } }] : []),
         note,
       ],
     },
   };
 }
 
+// 轉傳用的文字版，沒辦法傳卡片時用
+export function railText({ date, time, results }) {
+  return results.map(({ system, name, from, to, trains }) => [
+    `${name} ${from} → ${to}`,
+    `${monthDay(date)} ${time} 後`,
+    ...trains.map(({ type, no, depart, arrive, price }) => `${depart}→${arrive}  ${type} ${no}${price === null ? '' : `  $${price}`}`),
+    `訂票：${BOOKING[system]}`,
+  ].join('\n')).join('\n\n');
+}
+
 // 高鐵和台鐵各一張卡片，可左右滑動
-export function railMessage({ from, to, date, time, results }) {
+export function railMessage({ from, to, date, time, results }, isShared = false) {
   if (results.length === 0) {
     return textMessage(`查不到「${from}到${to}」可以直達的車種，請確認站名，或拿掉「高鐵」「台鐵」再查一次。`);
   }
@@ -427,7 +440,7 @@ export function railMessage({ from, to, date, time, results }) {
   return {
     type: 'flex',
     altText: `${from}到${to}：${firsts.join('、')}`,
-    contents: { type: 'carousel', contents: results.map((result) => railBubble(result, { date, time })) },
+    contents: { type: 'carousel', contents: results.map((result) => railBubble(result, { date, time, isShared })) },
   };
 }
 

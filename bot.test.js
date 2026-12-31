@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { findCity, findDate, findPlace, hoursOfDay, isWeatherQuestion, next24Hours, parseHourly, parseWeek } from './weather.js';
-import { newsMessage, commentType, quoteMessage, videoMessage, weatherIcon } from './messages.js';
+import { newsMessage, commentType, quoteMessage, railMessage, railText, videoMessage, weatherIcon } from './messages.js';
 import { chartSvg, toPng, weekSvg } from './chart.js';
 import { createReply } from './bot.js';
 import { checkNumber, claimable, parseInvoice } from './invoice.js';
@@ -537,6 +537,20 @@ test('歷史股價：去掉還沒收盤的，有更新的收盤就換上', () =>
   const latest = withLatest(quote, days);
   assert.deepEqual([latest.name, latest.date, latest.price, latest.percent.toFixed(2), latest.pe], ['南亞科', '2026-12-29', 283.5, '5.00', null]);
   assert.equal(withLatest(quote, days.slice(0, 1)), quote);
+});
+
+test('轉傳給朋友：卡片只留網址按鈕，沒有班次就不能轉傳', () => {
+  const train = { type: '自強', no: '110', depart: '11:00', arrive: '13:03', minutes: 123, price: 375, delay: 0 };
+  const trip = (trains) => ({ from: '臺北', to: '臺中', date: '2026-12-31', time: '10:44', results: [{ system: 'tra', name: '台鐵', from: '臺北', to: '臺中', live: '10:40', hasMore: true, trains }] });
+  const card = JSON.stringify(railMessage(trip([train])));
+  const share = /"uri":"([^"]*&share=[^"]*)"/.exec(card)[1];
+  assert.equal(new URL(share).searchParams.get('share'), '台鐵 臺北到臺中 12/31 10:44');
+  assert.match(card, /更晚的班次/);
+  const shared = JSON.stringify(railMessage(trip([train]), true));
+  assert.doesNotMatch(shared, /"type":"(message|postback)"|轉傳給朋友|liff\.line\.me/);
+  assert.match(shared, /railway\.gov\.tw/);
+  assert.match(railText(trip([train])), /^台鐵 臺北 → 臺中\n12\/31 10:44 後\n11:00→13:03 {2}自強 110 {2}\$375\n訂票：https/);
+  assert.doesNotMatch(JSON.stringify(railMessage(trip([]))), /轉傳給朋友/);
 });
 
 test('電影的中文片名和分類：同名才採用，查不到就保留原名', async () => {

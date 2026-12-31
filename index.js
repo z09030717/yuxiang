@@ -11,7 +11,7 @@ import { getMovies, keepNetflixFresh } from './movies.js';
 import { getQuotes, searchQuotes } from './quotes.js';
 import { hasRailKey, searchTrains, STATIONS } from './rail.js';
 import { getStock, keepStockFresh } from './stock.js';
-import { BOOKING } from './messages.js';
+import { BOOKING, railMessage, railText } from './messages.js';
 import { getArticle, getNewsList, keepNewsFresh, peekNewsList } from './news.js';
 import { LIFF_ID, RAIL_ERROR } from './texts.js';
 import { CITIES, getHourly, getWeekForecast, hoursOfDay, isPlace, next24Hours, TOWNS } from './weather.js';
@@ -222,6 +222,18 @@ app.get('/trains', async (req, res) => {
     else res.sendStatus(404);
   } catch (err) {
     console.error('查詢車次失敗：', err.message);
+    res.status(503).type('text').send(RAIL_ERROR);
+  }
+});
+
+// 轉傳給朋友：和聊天室一樣的卡片，加上文字版；q 是「台鐵 臺北到臺中 12/31 10:44」
+app.get('/share', async (req, res) => {
+  try {
+    const trip = hasRailKey() ? await searchTrains(String(req.query.q ?? '').slice(0, 50)) : null;
+    if (trip?.results.some(({ trains }) => trains.length)) res.json({ message: railMessage(trip, true), text: railText(trip) });
+    else res.sendStatus(404);
+  } catch (err) {
+    console.error('轉傳失敗：', err.message);
     res.status(503).type('text').send(RAIL_ERROR);
   }
 });
