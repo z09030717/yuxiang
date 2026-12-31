@@ -401,7 +401,12 @@ export function toolsMessage({ isShared = false } = {}) {
   const rows = [];
   for (let i = 0; i < tools.length; i += 3) rows.push({ type: 'box', layout: 'horizontal', spacing: '4px', contents: tools.slice(i, i + 3) });
   const share = popup('type=tools&share=tools');
-  const shareRow = { type: 'box', layout: 'horizontal', contents: [cardButton('分享給朋友', { type: 'uri', label: '分享給朋友', ...share }, '#FFFFFF', '#2A3342', '36px')] };
+  const button = (label, link) => cardButton(label, { type: 'uri', label, ...link }, '#FFFFFF', '#2A3342', '36px');
+  const buttons = [
+    ...(isShared || !share.uri ? [] : [button('分享給朋友', share)]),
+    // LINE 裡面的網頁不能加到桌面，openExternalBrowser 會改用手機的瀏覽器打開
+    ...(baseUrl ? [button('加到桌面', { uri: `${baseUrl}/tools?openExternalBrowser=1` })] : []),
+  ];
   return {
     type: 'flex',
     altText: `${TOOLS_TITLE}：${TOOLS.map(({ label }) => label).join('、')}`,
@@ -413,7 +418,7 @@ export function toolsMessage({ isShared = false } = {}) {
         layout: 'vertical',
         backgroundColor: '#10151F',
         paddingAll: '0px',
-        contents: [banner, { type: 'box', layout: 'vertical', paddingAll: '12px', spacing: '12px', contents: [...rows, ...(isShared || !share.uri ? [] : [shareRow])] }],
+        contents: [banner, { type: 'box', layout: 'vertical', paddingAll: '12px', spacing: '12px', contents: [...rows, ...(buttons.length ? [{ type: 'box', layout: 'horizontal', spacing: '8px', contents: buttons }] : [])] }],
       },
     },
   };

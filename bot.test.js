@@ -453,6 +453,10 @@ test('工具分享：點選單直接回覆 6 個工具的卡片，分享給朋�
   for (const type of ['weather', 'tra', 'invoice', 'news', 'stock', 'movie']) assert.match(text, new RegExp(`liff\\.line\\.me[^"]*\\?type=${type}"`));
   assert.match(text, /type=tools&share=tools/);
   assert.ok(text.includes(TOOLS_TITLE));
+  assert.doesNotMatch(text, /加到桌面/); // 不知道公開網址時不能加
+  process.env.RENDER_EXTERNAL_URL = 'https://example.com';
+  assert.match(JSON.stringify(toolsMessage({ isShared: true })), /example\.com\/tools\?openExternalBrowser=1/);
+  delete process.env.RENDER_EXTERNAL_URL;
   assert.deepEqual(await createReply(sayAs('T', '工具分享')), card);
   const shared = JSON.stringify(toolsMessage({ isShared: true }));
   assert.match(shared, /type=weather&friend=1/);

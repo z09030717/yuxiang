@@ -6,6 +6,10 @@
 <title>熊熊熊熊熊</title>
 <style>
   * { box-sizing: border-box; margin: 0; }
+  /* 從手機桌面的圖示打開時，最上面多一排「工具首頁」，其他東西的高度要扣掉它 */
+  :root { --bar: 0px; --screen: calc(100dvh - var(--bar)); }
+  :root.home { --bar: 40px; }
+  #homeBar { display: none; } .home #homeBar { display: block; position: sticky; top: 0; z-index: 3; height: var(--bar); padding: 0 16px; background: #14171D; color: #FFF; font-size: 16px; font-weight: 700; line-height: var(--bar); text-decoration: none; }
   body { font: 16px/1.5 system-ui, "PingFang TC", "Microsoft JhengHei", sans-serif; background: #17181A; color: #FFF; }
   /* 背景照片放在 public 資料夾，想換照片就換掉同名的檔案；shade 是蓋在照片上的深色，數字越大越暗 */
   body.weather { --photo: url(bg-weather.jpg); --shade: .66; }
@@ -59,12 +63,12 @@
   #views button[aria-pressed="true"] { background: var(--accent); color: #14171D; font-weight: 700; }
   /* 地圖選站（map）：整頁剛好一個畫面高，左邊是 3D 台灣（public/map.js），右邊是縣市或車站的選單 */
   #pick:not(.map) :is(#ends, #stage, #whenLine) { display: none; }
-  #pick.map { display: flex; flex-direction: column; min-width: 0; height: 100vh; height: 100dvh; }
+  #pick.map { display: flex; flex-direction: column; min-width: 0; height: 100vh; height: var(--screen); }
   #pick.map :is(h1, .stop, #swap), #pick.map .box:has(.stop), #pick.map:not(.dated) :is(#dates, .when) { display: none; }
   #pick.map .types { margin-top: 0; }
   #pick.map .sheet { flex: 1; display: flex; flex-direction: column; min-height: 0; gap: 8px; }
   #pick.map .sheet > * { flex: none; }
-  #pick.map.dated { height: auto; min-height: 100dvh; }
+  #pick.map.dated { height: auto; min-height: var(--screen); }
   #ends { display: grid; grid-template-columns: 1fr 40px 1fr; align-items: center; gap: 6px; }
   #ends button { min-width: 0; padding: 7px 10px; background: var(--box); color: #FFF; border: 2px solid transparent; font-weight: 400; }
   #ends small { margin-right: 8px; font-size: 13px; color: #C9CED8; } #ends b { font-size: 18px; }
@@ -114,7 +118,7 @@
   }
   /* 查到的班次：同一個視窗換成清單，按「重新選」回到選站 */
   /* 滑動：整頁剛好一個畫面高，清單在框裡面滑；展開（open）：清單全部列出，整頁往下滑，按鈕固定在下面 */
-  #trains { display: flex; flex-direction: column; max-height: 100vh; max-height: 100dvh; padding: 12px 16px 10px; }
+  #trains { display: flex; flex-direction: column; max-height: 100vh; max-height: var(--screen); padding: 12px 16px 10px; }
   #trains > * { flex: none; }
   .trip { position: relative; z-index: 3; border-radius: 14px; background: var(--box); text-align: center; }
   .route { display: grid; grid-template-columns: 36px 1fr 76px 1fr 20px; align-items: center; gap: 6px; padding: 12px 12px 11px; font-size: min(24px, 6.4vw); font-weight: 700; line-height: 1.25; }
@@ -236,8 +240,8 @@
   #tails td { padding: 2px 0; } #tails td:last-child { text-align: right; }
   #tails b { padding: 0 2px; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--ink); } #tails b.hit { background: var(--red); color: #FFF; }
   @media (max-width: 370px) { #tails { font-size: 10px; letter-spacing: -.3px; } #tails b { padding: 0 1px; font-size: 12.5px; } #screen { padding: 10px 12px 22px; } #slots.long { gap: 5px; } #slots.long b { font-size: 32px; } }
-  #keys { --key: clamp(44px, (100dvh - 336px) / 4, 66px); display: grid; grid-template-columns: repeat(3, 1fr); }
-  #entry:has(#results:not([hidden])) #keys { --key: clamp(44px, (100dvh - 378px) / 4, 60px); } /* 留位置給下面的「對了幾張」 */
+  #keys { --key: clamp(44px, (var(--screen) - 336px) / 4, 66px); display: grid; grid-template-columns: repeat(3, 1fr); }
+  #entry:has(#results:not([hidden])) #keys { --key: clamp(44px, (var(--screen) - 378px) / 4, 60px); } /* 留位置給下面的「對了幾張」 */
   #keys button { height: var(--key); border-radius: 0; border-bottom: 1px solid rgb(255 255 255 / .14); background: none; color: #FFF; font-size: 27px; font-weight: 400; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
   #keys button:nth-last-child(-n+3) { border: 0; }
   #keys button:active { transform: none; background: rgb(255 255 255 / .16); }
@@ -291,7 +295,7 @@
   #news .panel { padding: 16px; }
   body.news #status:empty { min-height: 0; }
   /* 新聞的小分頁：往下滑時留在最上面 */
-  #newsKinds { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: repeat(5, 1fr) 44px; margin: 6px -16px 8px; padding: 0 16px; background: #14171D; }
+  #newsKinds { position: sticky; top: var(--bar); z-index: 2; display: grid; grid-template-columns: repeat(5, 1fr) 44px; margin: 6px -16px 8px; padding: 0 16px; background: #14171D; }
   #newsKinds label { position: relative; padding: 10px 0 8px; border-bottom: 3px solid transparent; text-align: center; font-size: 16px; color: #C9CED8; }
   #newsKinds input { position: absolute; inset: 0; opacity: 0; }
   #newsKinds label:has(:checked) { border-color: #FFCC00; color: #FFCC00; font-weight: 700; }
@@ -361,6 +365,7 @@
 </style>
 </head>
 <body>
+<a id="homeBar" href="/tools">‹ 工具首頁</a>
 <!-- 這個網頁有五個視窗，用網址分辨：?type=weather 查天氣，?type=tra 或 thsr 查車次，?type=invoice 發票對獎，?type=movie 電影排行，?type=stock 台股 -->
 <main id="weather" hidden>
   <div class="place">
@@ -2046,6 +2051,9 @@ async function start() {
   const query = params.has('type') ? params : new URLSearchParams((params.get('liff.state') ?? '').split('?')[1]);
   const wanted = query.get('type');
   document.body.className = ['weather', 'invoice', 'movie', 'stock', 'news'].includes(wanted) ? wanted : 'rail'; // 決定背景照片
+  // 從工具首頁或手機桌面打開：那裡沒有返回鍵，要自己放一個
+  const isHome = query.has('home') || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  document.documentElement.classList.toggle('home', isHome);
   const path = query.get('path'); // 例如 aipl/202612300047
   if (/^\w+\/\w+$/.test(path)) return showNews(path);
   if (wanted === 'news') return showNewsList();

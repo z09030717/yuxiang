@@ -13,7 +13,7 @@ import { hasRailKey, searchTrains, STATIONS } from './rail.js';
 import { getStock, keepStockFresh } from './stock.js';
 import { BOOKING, railMessage, railText, toolsMessage, toolsText, weatherMessage, weatherText } from './messages.js';
 import { getArticle, getFreshNews, getNewsList, getNewsTab, keepNewsFresh, peekNewsList } from './news.js';
-import { LIFF_ID, RAIL_ERROR } from './texts.js';
+import { LIFF_ID, RAIL_ERROR, TOOLS, TOOLS_NOTE, TOOLS_TITLE } from './texts.js';
 import { CITIES, getHourly, getWeekForecast, hoursOfDay, isPlace, next24Hours, TOWNS } from './weather.js';
 
 const { LINE_CHANNEL_SECRET, LINE_CHANNEL_ACCESS_TOKEN, PORT = 3000 } = process.env;
@@ -102,6 +102,28 @@ app.use(express.static(join(import.meta.dirname, 'public'), {
     if (/bg-[^/\\]+$/.test(path)) res.set('Cache-Control', 'public, max-age=3600, stale-while-revalidate=604800');
   },
 }));
+
+// 工具首頁：可以加到手機桌面，內容和「工具分享」的卡片一樣
+app.get('/tools', async (req, res) => {
+  const html = await readFile(join(import.meta.dirname, 'public', 'tools.html'), 'utf8');
+  const data = { title: TOOLS_TITLE, note: TOOLS_NOTE, tools: TOOLS };
+  res.set('Cache-Control', 'no-cache').type('html').send(html.replace('/*TOOLS*/ {}', () => toJson(data)));
+});
+
+// 加到桌面後的名稱、圖示和打開的網頁
+app.get('/tools.webmanifest', (req, res) => {
+  res.type('application/manifest+json').send(JSON.stringify({
+    name: TOOLS_TITLE,
+    short_name: TOOLS_TITLE,
+    id: '/tools',
+    start_url: '/tools',
+    scope: '/',
+    display: 'standalone',
+    background_color: '#10151F',
+    theme_color: '#10151F',
+    icons: [192, 512].map((size) => ({ src: `/home-${size}.png`, sizes: `${size}x${size}`, type: 'image/png', purpose: 'any maskable' })),
+  }));
+});
 
 app.get('/', (req, res) => res.send('LINE 天氣機器人運作中'));
 
