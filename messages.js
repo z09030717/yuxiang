@@ -82,10 +82,11 @@ const cardButton = (text, action, color, backgroundColor) => ({
 });
 
 // 天氣和班次的卡片照 LINE 最寬的大小（giga，寬 386）排版，送出前文字、方塊、間距一起縮：
-// 自己聊天室的大約七成（mega，寬 300）；完整分享：天氣八成（一樣寬，但是矮一點）、班次和自己聊天室的一樣；
+// 自己聊天室的大約七成（mega，寬 300）；完整分享：天氣八成（一樣寬，但是矮一點）、班次的詳細版和自己聊天室的一樣、精簡版六成；
 // 精簡分享內容先減少：天氣大約五成（mega）、班次三成（kilo，寬 260）
 const NORMAL_CARD = { size: 'mega', text: 0.88, box: 0.88, space: 0.9 };
 const WEATHER_SHARE = { size: 'giga', text: 0.86, box: 0.72, space: 0.35 };
+const RAIL_COMPACT = { size: 'mega', text: 0.8, box: 0.78, space: 0.6 };
 const WEATHER_MINI = { size: 'mega', text: 0.8, box: 0.75, space: 0.4 };
 const RAIL_MINI = { size: 'kilo', text: 0.8, box: 0.8, space: 0.65 };
 const TEXT_PX = { xxs: 11, xs: 13, sm: 14, md: 16, lg: 19, xl: 22, xxl: 29, '3xl': 35 }; // LINE 的文字大小
@@ -528,7 +529,7 @@ export function railMessage({ from, to, date, time, results }, { isShared = fals
   return {
     type: 'flex',
     altText: `${from}到${to}：${firsts.join('、')}`,
-    contents: { type: 'carousel', contents: results.map((result) => railBubble(result, { date, time, isShared, isCompact, isMini })).map((card) => resizeCard(card, isMini ? RAIL_MINI : NORMAL_CARD)) },
+    contents: { type: 'carousel', contents: results.map((result) => railBubble(result, { date, time, isShared, isCompact, isMini })).map((card) => resizeCard(card, isMini ? RAIL_MINI : isCompact ? RAIL_COMPACT : NORMAL_CARD)) },
   };
 }
 

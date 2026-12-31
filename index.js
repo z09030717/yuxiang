@@ -244,7 +244,7 @@ app.get('/trains', async (req, res) => {
 });
 
 // 分享給朋友，有兩種大小：full 完整分享、mini 精簡分享，各有卡片和文字版；查不到時回傳 null
-// q 是「台鐵 臺北到臺中 12/31 10:44」或「新北市三重區 2026-12-31」；車次最後加上「精簡」，精簡分享就用每班一行的版型；完整分享固定和自己聊天室的卡片一樣
+// q 是「台鐵 臺北到臺中 12/31 10:44」或「新北市三重區 2026-12-31」；車次最後加上「精簡」，兩種卡片都用每班一行的版型
 async function loadShare(type, q) {
   if (type === 'weather') {
     const [city, date] = q.split(' ');
@@ -255,7 +255,7 @@ async function loadShare(type, q) {
   }
   const trip = hasRailKey() ? await searchTrains(q) : null;
   if (!trip?.results.some(({ trains }) => trains.length)) return null;
-  const make = (isMini) => ({ message: railMessage(trip, { isShared: true, isCompact: isMini && q.endsWith('精簡'), isMini }), text: railText(trip, isMini) });
+  const make = (isMini) => ({ message: railMessage(trip, { isShared: true, isCompact: q.endsWith('精簡'), isMini }), text: railText(trip, isMini) });
   return { full: make(false), mini: make(true) };
 }
 
