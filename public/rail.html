@@ -24,6 +24,14 @@
   select { width: 100%; min-width: 0; height: 46px; padding: 0 6px; font-size: 16px; color: #FFF; background: #262A35; border: 1px solid #6B7280; border-radius: 10px; }
   button { font: inherit; font-weight: 700; border: 0; border-radius: 12px; cursor: pointer; }
   /* 查車次：照片鋪滿整頁，方框之間會透出照片；--accent 是代表色，--box 是方框顏色（最後的數字越小越透明） */
+  /* 下拉選單：select 只負責記住選了什麼，點上面透明的按鈕會打開頁面裡的 #dropList，不用手機內建的選單 */
+  .drop { position: relative; display: block; min-width: 0; }
+  .drop select { pointer-events: none; }
+  .drop button { position: absolute; inset: 0; width: 100%; padding: 0; background: none; }
+  #dropList { position: absolute; z-index: 10; padding: 4px; border-radius: 12px; background: #242A35; box-shadow: 0 8px 24px rgb(0 0 0 / .55); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #8D95A2 transparent; }
+  #dropList button { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 8px 12px; border-radius: 8px; background: none; color: #FFF; font-size: 16px; font-weight: 400; text-align: left; white-space: nowrap; }
+  #dropList b { font-variant-numeric: tabular-nums; }
+  #dropList [aria-pressed="true"] { background: #FF9A3D; color: #14171D; font-weight: 700; } body.weather #dropList [aria-pressed="true"] { background: #FFCC00; }
   #rail { --accent: #FF9A3D; --box: rgb(20 24 32 / .8); gap: 0; padding: 0; }
   #rail :focus-visible { outline-color: var(--accent); }
   .hero { padding: 12px 16px 0; }
@@ -39,7 +47,8 @@
   #rail select { appearance: none; -webkit-appearance: none; height: 44px; padding: 0 20px 0 0; border: 0; border-radius: 6px; color: #FFF;
     background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23A9B1BE' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") right 2px center no-repeat; }
   #rail option { background: #262B34; color: #FFF; }
-  #rail .stop select:last-child { justify-self: start; width: auto; field-sizing: content; max-width: 100%; padding-right: 24px; font-size: 22px; font-weight: 700; text-overflow: ellipsis; }
+  #rail .stop .drop:last-child { justify-self: start; max-width: 100%; }
+  #rail .stop .drop:last-child select { width: auto; field-sizing: content; max-width: 100%; padding-right: 24px; font-size: 22px; font-weight: 700; text-overflow: ellipsis; }
   #swap { position: absolute; right: 14px; top: 50%; display: grid; place-items: center; width: 44px; height: 44px; margin-top: -22px; border-radius: 50%; background: var(--accent); color: #14171D; }
   /* 選站方式：選單或地圖，放在車種的右邊 */
   .hero { position: relative; }
@@ -99,7 +108,7 @@
   @media (max-width: 359px) {
     .box { padding: 0 12px; } .stop { gap: 8px; margin-right: 44px; }
     #swap { right: 10px; width: 40px; height: 40px; margin-top: -20px; }
-    #rail .stop select:last-child { padding-right: 17px; font-size: 19px; }
+    #rail .stop .drop:last-child select { padding-right: 17px; font-size: 19px; }
   }
   /* 查到的班次：同一個視窗換成清單，按「重新選」回到選站 */
   /* 滑動：整頁剛好一個畫面高，清單在框裡面滑；展開（open）：清單全部列出，整頁往下滑，按鈕固定在下面 */
@@ -116,11 +125,6 @@
   #tripInfo small { display: block; font-size: 12px; color: #C9CED8; } #tripInfo b { font-size: min(16px, 4.3vw); }
   #tripType { color: var(--accent); }
   #tripDate b::after { content: " ▾"; color: var(--accent); } #tripDate[aria-expanded="true"] b::after { content: " ▴"; }
-  /* 日期選單：接在日期那一格下面，蓋在班次清單上 */
-  #dayList { position: absolute; top: calc(100% + 4px); left: 0; width: 38.5%; min-width: 132px; max-height: 236px; padding: 4px; border-radius: 12px; background: #242A35; box-shadow: 0 8px 24px rgb(0 0 0 / .55); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #8D95A2 transparent; }
-  #dayList button { display: flex; justify-content: space-between; width: 100%; padding: 8px 12px; border-radius: 8px; background: none; color: #FFF; font-size: 15px; font-weight: 400; }
-  #dayList b { font-variant-numeric: tabular-nums; }
-  #dayList [aria-pressed="true"] { background: var(--accent); color: #14171D; }
   #trains th button { padding: 9px 0; margin: -9px 0; background: none; color: inherit; font-size: 13px; font-weight: 400; }
   #trains th button::after { content: "▾"; margin-left: 1px; color: #7E8794; }
   #trains th button + button { margin-left: 16px; }
@@ -353,8 +357,8 @@
 <!-- 這個網頁有五個視窗，用網址分辨：?type=weather 查天氣，?type=tra 或 thsr 查車次，?type=invoice 發票對獎，?type=movie 電影排行，?type=stock 台股 -->
 <main id="weather" hidden>
   <div class="place">
-    <select id="city" aria-label="縣市"></select>
-    <select id="town" aria-label="地區"></select>
+    <span class="drop"><select id="city" tabindex="-1" aria-label="縣市"></select><button type="button" aria-label="選縣市" aria-expanded="false"></button></span>
+    <span class="drop"><select id="town" tabindex="-1" aria-label="地區"></select><button type="button" aria-label="選地區" aria-expanded="false"></button></span>
   </div>
   <div id="now">
     <span id="icon"></span><strong id="temp"></strong>
@@ -385,12 +389,12 @@
   <div class="sheet">
     <div class="box">
       <div class="stop"><small>出發</small>
-        <select id="fromCity" aria-label="出發縣市"></select>
-        <select id="fromStation" aria-label="出發車站"></select>
+        <span class="drop"><select id="fromCity" tabindex="-1" aria-label="出發縣市"></select><button type="button" aria-label="選出發縣市" aria-expanded="false"></button></span>
+        <span class="drop"><select id="fromStation" tabindex="-1" aria-label="出發車站"></select><button type="button" aria-label="選出發車站" aria-expanded="false"></button></span>
       </div>
       <div class="stop"><small>到達</small>
-        <select id="toCity" aria-label="到達縣市"></select>
-        <select id="toStation" aria-label="到達車站"></select>
+        <span class="drop"><select id="toCity" tabindex="-1" aria-label="到達縣市"></select><button type="button" aria-label="選到達縣市" aria-expanded="false"></button></span>
+        <span class="drop"><select id="toStation" tabindex="-1" aria-label="到達車站"></select><button type="button" aria-label="選到達車站" aria-expanded="false"></button></span>
       </div>
       <button type="button" id="swap" aria-label="起訖對調"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg></button>
     </div>
@@ -428,12 +432,11 @@
     <div class="trip">
       <div class="route"><button type="button" id="back" aria-label="重新選">‹</button><span id="tripFrom"></span><button type="button" id="flip" aria-label="出發和到達替換">⇄ 替換</button><span id="tripTo"></span></div>
       <div id="tripInfo">
-        <button type="button" id="tripDate" aria-expanded="false" aria-controls="dayList"><small>日期</small><b id="tripDay"></b></button>
+        <button type="button" id="tripDate" aria-expanded="false"><small>日期</small><b id="tripDay"></b></button>
         <div><small>時間</small><b id="tripTime"></b></div>
         <div><small>車種</small><b id="tripType"></b></div>
       </div>
       <p id="tripNotice"></p>
-      <div id="dayList" role="group" aria-label="換日期" hidden></div>
     </div>
     <div id="trainBox">
     <table>
@@ -548,6 +551,7 @@
     <small>來源：中央社｜全文在中央社網站，會有廣告</small>
   </article>
 </main>
+<div id="dropList" role="group" aria-label="選項" hidden></div>
 <p id="status" role="status">載入中…</p>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -595,6 +599,55 @@ function shine(button) {
 
 const type = () => document.querySelector('[name=type]:checked').value;
 const fill = (select, items) => select.replaceChildren(...items.map(([label, value]) => new Option(label, value)));
+
+// ===== 頁面裡的下拉選單：接在 anchor 下面展開，下面放不下才往上 =====
+let listAnchor = null; // 正在用選單的按鈕
+
+function closeList() {
+  $('dropList').hidden = true;
+  listAnchor?.setAttribute('aria-expanded', false);
+  listAnchor = null;
+}
+
+// items 是 [{ value, label, note }]；選了和 chosen 不一樣的才會呼叫 onPick
+function openList(anchor, items, chosen, onPick) {
+  const wasOpen = listAnchor === anchor;
+  closeList();
+  if (wasOpen || !items.length) return; // 再點一次就收起來
+  const list = $('dropList');
+  list.replaceChildren(...items.map(({ value, label, note }) => {
+    const button = Object.assign(document.createElement('button'), { type: 'button', textContent: label });
+    if (note) button.append(Object.assign(document.createElement('b'), { textContent: note }));
+    button.setAttribute('aria-pressed', value === chosen);
+    button.onclick = () => {
+      closeList();
+      anchor.focus({ preventScroll: true });
+      if (value !== chosen) onPick(value);
+    };
+    return button;
+  }));
+  listAnchor = anchor;
+  anchor.setAttribute('aria-expanded', true);
+  const { left, top, bottom, width } = anchor.getBoundingClientRect();
+  const page = document.documentElement;
+  const [above, below] = [top - 16, page.clientHeight - bottom - 16];
+  const isUp = below < 170 && above > below;
+  Object.assign(list.style, { left: 0, top: 0, minWidth: `${Math.max(width, 132)}px`, maxHeight: `${Math.min(isUp ? above : below, 290)}px` });
+  list.hidden = false;
+  list.style.left = `${Math.max(Math.min(left, page.clientWidth - list.offsetWidth - 8), 8) + scrollX}px`;
+  list.style.top = `${(isUp ? top - list.offsetHeight - 4 : bottom + 4) + scrollY}px`;
+  const now = list.querySelector('[aria-pressed="true"]');
+  list.scrollTop = now ? now.offsetTop - (list.clientHeight - now.offsetHeight) / 2 : 0; // 選到的放中間
+}
+
+function openSelect(button) {
+  const select = button.previousElementSibling;
+  const items = [...select.options].filter(({ hidden }) => !hidden).map(({ value, text }) => ({ value, label: text }));
+  openList(button, items, select.value, (value) => {
+    select.value = value;
+    select.dispatchEvent(new Event('change'));
+  });
+}
 
 // 還沒選的時候顯示「未選」，選了別的就不能再選回來
 const showEmpty = (select) => {
@@ -870,25 +923,14 @@ function swapTrip() {
 }
 
 // 日期選單：和選站畫面的日期是同一份，選了兩邊會一起換
-function openDays(open) {
-  $('dayList').hidden = !open;
-  $('tripDate').setAttribute('aria-expanded', open);
-  if (!open) return;
+function openDays() {
   const dates = [...$('dates').children];
-  $('dayList').replaceChildren(...dates.map((date) => {
-    const button = Object.assign(document.createElement('button'), { type: 'button', innerHTML: date.innerHTML });
-    button.setAttribute('aria-pressed', date.getAttribute('aria-pressed'));
-    button.onclick = () => {
-      openDays(false);
-      const before = dates.find((item) => item.getAttribute('aria-pressed') === 'true');
-      if (date === before) return;
-      date.click();
-      searchAgain($('tripDate'), () => before.click());
-    };
-    return button;
-  }));
-  const chosen = $('dayList').querySelector('[aria-pressed="true"]');
-  if (chosen) $('dayList').scrollTop = chosen.offsetTop - 80;
+  const before = dates.find((item) => item.getAttribute('aria-pressed') === 'true');
+  const items = dates.map((date) => ({ value: date, label: date.firstChild.textContent, note: date.querySelector('b').textContent }));
+  openList($('tripDate'), items, before, (date) => {
+    date.click();
+    searchAgain($('tripDate'), () => before.click());
+  });
 }
 
 // 每班車的狀態。高鐵沒有每班車的誤點，用全線營運狀況 notice 代替
@@ -907,7 +949,7 @@ function showTrains(trip) {
   $('tripType').textContent = name;
   $('tripDay').textContent = `${shortDate(date)} ${weekdayOf(date)}`;
   $('tripTime').textContent = time === '00:00' ? '整天' : `${time} 後`;
-  openDays(false);
+  closeList();
   $('tripFrom').textContent = from;
   $('tripTo').textContent = to;
   $('tripNotice').hidden = !notice;
@@ -2067,9 +2109,11 @@ const tripShare = () => [type(), tripText()];
 $('shareTrip').onpointerdown = () => { getShare(...tripShare()).catch(() => {}); };
 $('shareTrip').onclick = () => shareHere($('shareTrip'), $('trainsNote'), tripShare());
 $('flip').onclick = swapTrip;
-$('tripDate').onclick = () => openDays($('dayList').hidden);
-document.addEventListener('pointerdown', ({ target }) => { if (!target.closest('#dayList, #tripDate')) openDays(false); }); // 點旁邊就收起來
-document.addEventListener('keydown', ({ key }) => { if (key === 'Escape') openDays(false); });
+$('tripDate').onclick = openDays;
+for (const button of document.querySelectorAll('.drop button')) button.onclick = () => openSelect(button);
+document.addEventListener('pointerdown', ({ target }) => { if (listAnchor && !$('dropList').contains(target) && !listAnchor.contains(target)) closeList(); }); // 點旁邊就收起來
+document.addEventListener('keydown', ({ key }) => { if (key === 'Escape') closeList(); });
+addEventListener('popstate', closeList);
 for (const button of document.querySelectorAll('[data-sort]')) button.onclick = () => { shownTrip.sort = button.dataset.sort; drawTrains(); };
 setInterval(() => { if (chosenTrain()) showNote(); }, 10_000); // 倒數每 10 秒更新
 $('book').onclick = openBooking;
