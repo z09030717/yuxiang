@@ -495,7 +495,7 @@ function railBubble({ system, name, from, to, trains: all, hasMore, freeSeat, li
             ...(hasMore && !isShared ? [cardButton('更晚班次', later, color, LIGHT)] : []),
             ...(share.uri && !isShared ? [cardButton('分享', { type: 'uri', label: '分享', ...share }, color, LIGHT)] : []),
             ...(pick.uri && isShared ? [cardButton('查其他班次', { type: 'uri', label: '查其他班次', ...pick }, color, LIGHT)] : []),
-            cardButton('訂票', { type: 'uri', label: '訂票', ...(isShared ? { uri: BOOKING[system] } : popup(`type=${system}&book=1`, BOOKING[system])) }, '#FFFFFF', color),
+            cardButton('訂票', { type: 'uri', label: '訂票', ...popup(`type=${system}&book=1`, BOOKING[system]) }, '#FFFFFF', color),
           ],
         }] : []),
         ...(isMini ? [] : [note]),

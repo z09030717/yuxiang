@@ -31,6 +31,7 @@
   #dropList { position: absolute; z-index: 10; padding: 4px; border-radius: 12px; background: #242A35; box-shadow: 0 8px 24px rgb(0 0 0 / .55); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #8D95A2 transparent; }
   #dropList button { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 8px 12px; border-radius: 8px; background: none; color: #FFF; font-size: 16px; font-weight: 400; text-align: left; white-space: nowrap; }
   #dropList button:not(:has(b)) { justify-content: center; } /* 只有一段文字的置中；日期旁邊有星期的，左右對齊 */
+  #dropList.left button { justify-content: flex-start; } /* 班次的分享選單靠左 */
   #dropList b { font-variant-numeric: tabular-nums; }
   #dropList [aria-pressed="true"] { background: #FF9A3D; color: #14171D; font-weight: 700; } body.weather #dropList [aria-pressed="true"] { background: #FFCC00; }
   #rail { --accent: #FF9A3D; --box: rgb(20 24 32 / .8); gap: 0; padding: 0; }
@@ -616,6 +617,7 @@ function openList(anchor, items, chosen, onPick) {
   closeList();
   if (wasOpen || !items.length) return; // 再點一次就收起來
   const list = $('dropList');
+  list.classList.toggle('left', anchor.id === 'shareTrip');
   list.replaceChildren(...items.map(({ value, label, note }) => {
     const button = Object.assign(document.createElement('button'), { type: 'button', textContent: label });
     if (note) button.append(Object.assign(document.createElement('b'), { textContent: note }));
