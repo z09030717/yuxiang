@@ -76,15 +76,14 @@ function readyFor(type) {
 }
 
 const toJson = (data) => JSON.stringify(data).replaceAll('<', '\\u003c');
-const SHARE_WAIT_MS = 500; // 卡片內容超過這個時間還沒好，就先送出網頁，讓網頁自己來問
 
 app.get('/rail.html', async (req, res) => {
   const query = pageQuery(req.query);
-  // 從卡片按「分享」：只送很小的網頁，卡片內容一起附上，才能很快跳出選擇好友的畫面
+  // 從卡片按「分享」：只送很小的網頁。卡片內容已經準備好就一起附上，還沒好也不等，網頁會趁使用者選大小時來拿
   if (query.has('share')) {
     const [html, share] = await Promise.all([
       readFile(SHARE_PAGE, 'utf8'),
-      Promise.race([getShare(query.get('type'), query.get('share')).catch(() => null), new Promise((done) => setTimeout(done, SHARE_WAIT_MS, null))]),
+      Promise.race([getShare(query.get('type'), query.get('share')).catch(() => null), new Promise((done) => setTimeout(done, 0, null))]),
     ]);
     const page = html.replace("/*LIFF_ID*/ ''", () => toJson(LIFF_ID)).replace('/*SHARE*/ null', () => toJson(share));
     return res.set('Cache-Control', 'no-store').type('html').send(page);

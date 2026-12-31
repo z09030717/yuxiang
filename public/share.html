@@ -5,7 +5,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>分享</title>
-<script async id="sdk" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<link rel="preconnect" href="https://api.line.me" crossorigin>
+<link rel="preconnect" href="https://access.line.me">
+<!-- 指定版本，手機才會存一天，不用每次下載；換版本時 rail.html 也要一起改 -->
+<script async id="sdk" src="https://static.line-scdn.net/liff/edge/versions/2.32.1/sdk.js"></script>
 <style>
   * { box-sizing: border-box; margin: 0; }
   body { max-width: 480px; margin: 0 auto; padding: 14px; background: #17181A; color: #FFF; font: 16px/1.5 system-ui, "PingFang TC", "Microsoft JhengHei", sans-serif; }

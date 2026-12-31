@@ -1785,7 +1785,7 @@ async function startLiff() {
       url.searchParams.set('v', PAGE_MARK);
       history.replaceState(history.state, '', url);
     }
-    await loadScript('https://static.line-scdn.net/liff/edge/2/sdk.js');
+    await loadScript('https://static.line-scdn.net/liff/edge/versions/2.32.1/sdk.js'); // 指定版本，手機才會存一天；share.html 也要一起改
     await liff.init({ liffId: options.liffId });
     liffReady = liff.isInClient();
     $('askWeather').hidden = !canAsk();
@@ -1949,6 +1949,17 @@ function getShare(type, q) {
   return shares.get(key);
 }
 
+// 先和 LINE 連線，選好大小後「選擇傳送對象」會比較快打開
+let isWarm = false;
+function warmPicker() {
+  if (isWarm) return;
+  isWarm = true;
+  document.head.append(
+    Object.assign(document.createElement('link'), { rel: 'preconnect', href: 'https://api.line.me', crossOrigin: 'anonymous' }),
+    Object.assign(document.createElement('link'), { rel: 'preconnect', href: 'https://access.line.me' }),
+  );
+}
+
 // 向伺服器拿要分享的卡片和文字版
 async function loadShare(type, q) {
   const [res] = await Promise.all([fetch(`/share?${new URLSearchParams({ type, q })}`), liffStart]);
@@ -2091,7 +2102,7 @@ addEventListener('resize', fitTrains);
 for (const name of ['pointerdown', 'wheel']) $('trainBox').addEventListener(name, () => $('trainBox').classList.add('touched'), { passive: true });
 $('sendTrip').onclick = sendTrains; // 送出文字，機器人會回覆車次卡片
 const tripShare = () => [type(), tripText() + (isOneLine ? ' 精簡' : '')]; // 卡片的版型和現在看的一樣
-$('shareTrip').onpointerdown = () => { getShare(...tripShare()).catch(() => {}); };
+$('shareTrip').onpointerdown = () => { warmPicker(); getShare(...tripShare()).catch(() => {}); };
 $('shareTrip').onclick = () => chooseShare($('shareTrip'), $('trainsNote'), tripShare());
 $('flip').onclick = swapTrip;
 $('tripDate').onclick = openDays;
@@ -2104,7 +2115,7 @@ setInterval(() => { if (chosenTrain()) showNote(); }, 10_000); // 倒數每 10 �
 $('book').onclick = openBooking;
 $('askWeather').onclick = askWeather;
 const weatherShare = () => ['weather', `${placeNow()} ${view.days[view.index].date}`];
-$('shareWeather').onpointerdown = () => { if (view) getShare(...weatherShare()).catch(() => {}); };
+$('shareWeather').onpointerdown = () => { warmPicker(); if (view) getShare(...weatherShare()).catch(() => {}); };
 $('shareWeather').onclick = () => { if (view) chooseShare($('shareWeather'), $('status'), weatherShare()); };
 $('city').onchange = () => { fillTowns(); showCity(); };
 $('town').onchange = showCity;

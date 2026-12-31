@@ -82,8 +82,10 @@ const cardButton = (text, action, color, backgroundColor) => ({
 });
 
 // 天氣和班次的卡片照 LINE 最寬的大小（giga，寬 386）排版，送出前文字、方塊、間距一起縮：
-// 自己聊天室的、天氣的完整分享大約七成；班次的完整分享六成（都是 mega，寬 300）；精簡分享內容先減少，大約三成（kilo，寬 260）
+// 自己聊天室的大約七成（mega，寬 300）；完整分享：天氣八成（一樣寬，但是矮一點）、班次六成；
+// 精簡分享內容先減少（kilo，寬 260）：天氣大約四成五、班次三成
 const NORMAL_CARD = { size: 'mega', text: 0.88, box: 0.88, space: 0.9 };
+const WEATHER_SHARE = { size: 'giga', text: 0.86, box: 0.72, space: 0.35 };
 const RAIL_SHARE = { size: 'mega', text: 0.8, box: 0.78, space: 0.6 };
 const MINI_SHARE = { size: 'kilo', text: 0.8, box: 0.8, space: 0.65 };
 const TEXT_PX = { xxs: 11, xs: 13, sm: 14, md: 16, lg: 19, xl: 22, xxl: 29, '3xl': 35 }; // LINE 的文字大小
@@ -179,7 +181,7 @@ function weekStrip(days, current, today) {
 
 // 天氣：只放一張卡片，start 是要顯示的日期，沒有指定或超出範圍就是今天；其他天點卡片到上拉視窗看
 // 圖片由 index.js 的 /chart 產生；網址每 10 分鐘會變，LINE 才不會一直顯示舊圖
-// isShared：分享給朋友的卡片，「分享」換成「查其他天氣」；isMini：精簡分享，有曲線圖，沒有一週預報
+// isShared：分享給朋友的卡片，「分享」換成「查其他天氣」；isMini：精簡分享，只留曲線圖和一週預報
 export function weatherMessage({ city, days: allDays }, hourly, start, { isShared = false, isMini = false } = {}) {
   const days = allDays.slice(0, 7);
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' });
@@ -243,7 +245,7 @@ export function weatherMessage({ city, days: allDays }, hourly, start, { isShare
         paddingTop: 'none',
         contents: [
           ...(isMini ? [] : [smallText(isHourly ? '黃線：氣溫　藍字：降雨機率' : '黃線：最高溫　藍線：最低溫', { size: 'xxs', align: 'center' })]),
-          ...(isMini && baseUrl ? [] : [weekStrip(days, day, today)]),
+          weekStrip(days, day, today),
           ...(comment && !isMini ? [smallText(comment, { size: 'sm', color: '#FDD663', align: 'center', wrap: true, margin: 'lg' })] : []),
           ...(share.uri ? [{
             type: 'box',
@@ -263,7 +265,7 @@ export function weatherMessage({ city, days: allDays }, hourly, start, { isShare
   return {
     type: 'flex',
     altText: `${city} ${monthDay(shown.date)}：${shown.weather}，${shown.min}～${shown.max}°C`,
-    contents: resizeCard(card(shown), isMini ? MINI_SHARE : NORMAL_CARD),
+    contents: resizeCard(card(shown), isMini ? MINI_SHARE : isShared ? WEATHER_SHARE : NORMAL_CARD),
   };
 }
 
