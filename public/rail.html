@@ -133,13 +133,15 @@
   #trains :is(th, td):nth-child(2) { text-align: center; }
   #trains td b { display: block; } #trains td small { display: block; font-size: 13px; color: #C9CED8; } /* 每班兩行：車種和車次、時間和車程 */
   #trains td:nth-child(2) b { font-size: min(20px, 5.2vw); }
-  #trains td:nth-child(3) { font-size: min(17px, 4.4vw); font-weight: 700; color: var(--accent); }
+  #trains td.fare { font-size: min(17px, 4.4vw); font-weight: 700; color: var(--accent); }
+  #trains .one td { padding-top: 11px; padding-bottom: 11px; line-height: 1.5; } #trains .one td.fare { font-size: inherit; } #trains .one td:nth-child(2) { font-weight: 700; } /* 一行的樣式 */
   #trains .ok { color: #6BE09A; } #trains .late { color: #FF9C94; font-weight: 700; }
   #trains #none { margin-top: 10px; padding: 22px 16px; border-radius: 14px; background: var(--box); text-align: center; }
   #trainsNote { margin: 8px 0; font-size: min(13px, 3.4vw); text-align: center; text-shadow: 0 1px 4px #000; }
-  #more { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; font-size: 15px; font-weight: 700; text-shadow: 0 1px 4px #000; }
-  #more div { display: flex; border-radius: 10px; background: #1B2029; }
-  #more button { padding: 6px 18px; border-radius: 10px; font-size: 15px; background: none; color: #C9CED8; }
+  #more { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 15px; font-weight: 700; text-shadow: 0 1px 4px #000; }
+  #more div:not([hidden]) { display: flex; border-radius: 10px; background: #1B2029; }
+  #total { margin-right: auto; white-space: nowrap; }
+  #more button { padding: 6px min(12px, 3vw); border-radius: 10px; font-size: 15px; background: none; color: #C9CED8; }
   #more button[aria-pressed="true"] { background: var(--accent); color: #14171D; }
   #trains.open #trainFoot { position: sticky; bottom: 0; margin: 0 -16px -10px; padding: 0 16px 10px; background: #141820; }
   #trains.open #more { margin: 0; padding-top: 8px; }
@@ -421,7 +423,7 @@
     </div>
     <div id="trainBox">
     <table>
-      <thead><tr><th>車次</th><th><button type="button" data-sort="depart">時間</button><button type="button" data-sort="minutes">車程</button></th><th><button type="button" data-sort="price">全票</button></th><th>狀態</th></tr></thead>
+      <thead><tr><th>車次</th><th><button type="button" data-sort="depart">時間</button><button type="button" data-sort="minutes">車程</button></th><th id="lengthHead" hidden></th><th><button type="button" data-sort="price">全票</button></th><th>狀態</th></tr></thead>
       <tbody id="trainRows"></tbody>
     </table>
     </div>
@@ -429,7 +431,11 @@
     <div id="trainFoot">
       <div id="more">
         <span id="total"></span>
-        <div role="group" aria-label="清單的看法">
+        <div role="group" aria-label="每班車的樣式">
+          <button type="button" id="twoLines">兩行</button>
+          <button type="button" id="oneLine">一行</button>
+        </div>
+        <div id="listMode" role="group" aria-label="清單的看法">
           <button type="button" id="slideList">滑動</button>
           <button type="button" id="openList">展開</button>
         </div>
@@ -874,10 +880,33 @@ function showTrains(trip) {
   drawTrains();
 }
 
+const STYLE_KEY = 'train-style'; // 記住每個人喜歡每班車「兩行」還是「一行」
+let isOneLine = false;
+try { isOneLine = localStorage.getItem(STYLE_KEY) === 'one'; } catch {}
+
+function chooseStyle(wanted) {
+  if (wanted === isOneLine) return;
+  isOneLine = wanted;
+  try { localStorage.setItem(STYLE_KEY, wanted ? 'one' : 'two'); } catch {}
+  drawTrains();
+}
+
+// 一行時「車程」自己一欄，兩行時和「時間」放在同一欄
+function drawHead() {
+  const head = (name) => document.querySelector(`[data-sort=${name}]`);
+  $('lengthHead').hidden = !isOneLine;
+  if (isOneLine) $('lengthHead').append(head('minutes'));
+  else head('depart').after(head('minutes'));
+  $('trainBox').firstElementChild.className = isOneLine ? 'one' : '';
+  $('oneLine').setAttribute('aria-pressed', isOneLine);
+  $('twoLines').setAttribute('aria-pressed', !isOneLine);
+}
+
 // 依照點選的標題排序；一樣的時候，早開的排前面。沒有票價的排最後
 function drawTrains() {
   const { sort = 'depart', results: [{ trains, notice }] } = shownTrip;
   const sorted = trains.toSorted((a, b) => (sort === 'depart' ? 0 : (a[sort] ?? Infinity) - (b[sort] ?? Infinity)) || a.depart.localeCompare(b.depart));
+  drawHead();
   $('trainRows').replaceChildren(...sorted.map((train, i) => {
     const { type: kind, no, depart, arrive, minutes, price: fare, delay } = train;
     const row = document.createElement('tr');
@@ -887,7 +916,9 @@ function drawTrains() {
     const [status, className] = trainStatus(delay, notice);
     const length = [minutes >= 60 && `${Math.floor(minutes / 60)} 小時`, minutes % 60 && `${minutes % 60} 分`].filter(Boolean).join(' ');
     const twoLines = (big, small) => { const cell = node('td'); cell.append(node('b', big), node('small', small)); return cell; };
-    row.append(twoLines(kind, no), twoLines(`${depart} → ${arrive}`, length), node('td', fare === null ? '－' : `$${fare}`), node('td', status, className));
+    const cells = [node('td', fare === null ? '－' : `$${fare}`, 'fare'), node('td', status, className)];
+    if (isOneLine) row.append(node('td', `${kind} ${no}`), node('td', `${depart}→${arrive}`), node('td', `${Math.floor(minutes / 60)}:${two(minutes % 60)}`), ...cells);
+    else row.append(twoLines(kind, no), twoLines(`${depart} → ${arrive}`, length), ...cells);
     row.onclick = () => chooseTrain(shownTrip.chosen === no ? null : no); // 再點一次取消
     row.onkeydown = ({ key }) => { if (key === 'Enter') row.click(); };
     return row;
@@ -973,11 +1004,11 @@ function fitTrains() {
   box.style.height = '';
   box.style.removeProperty('--row');
   $('trains').classList.remove('open');
-  $('more').hidden = true;
+  $('more').hidden = false;
   const isLong = box.firstElementChild.offsetHeight > box.clientHeight + 1; // 一個畫面放不下，才需要選滑動或展開
-  $('more').hidden = !isLong;
+  $('listMode').hidden = !isLong;
   $('trains').classList.toggle('open', isLong && isOpen);
-  $('total').textContent = isOpen ? `全部 ${rows.length} 班` : `滑動全部 ${rows.length} 班`;
+  $('total').textContent = `共 ${rows.length} 班`;
   $('slideList').setAttribute('aria-pressed', !isOpen);
   $('openList').setAttribute('aria-pressed', isOpen);
   if (!isLong || isOpen) return;
@@ -1982,6 +2013,8 @@ $('anyTime').onclick = () => setTime('');
 $('back').onclick = () => { togglePage(false); if (history.state === 'trains') history.back(); };
 addEventListener('popstate', () => { if (!$('rail').hidden) togglePage(false); });
 $('bookTrip').onclick = openBooking;
+$('oneLine').onclick = () => chooseStyle(true);
+$('twoLines').onclick = () => chooseStyle(false);
 $('slideList').onclick = () => chooseList(false);
 $('openList').onclick = () => chooseList(true);
 addEventListener('resize', fitTrains);
