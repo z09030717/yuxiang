@@ -132,7 +132,7 @@
   #trainRows tr { cursor: pointer; transition: background-color .18s; } #trainRows tr:active { background: rgb(255 255 255 / .1); }
   #trainRows .chosen { background: rgb(255 154 61 / .26); }
   #trainsNote.chosen { justify-self: center; align-self: center; padding: 3px 14px; border-radius: 14px; background: var(--box); font-weight: 700; color: var(--accent); }
-  .trip p { padding: 6px 12px 8px; border-top: 1px solid rgb(255 255 255 / .14); font-size: 14px; color: #E8EAED; } .trip p.bad { color: #FFD84D; }
+  .trip p { padding: 6px 12px 8px; border-top: 1px solid rgb(255 255 255 / .14); font-size: 14px; color: #FFD84D; }
   #trains.open { max-height: none; }
   #trains > #trainBox { flex: 0 1 auto; min-height: 80px; margin-top: 10px; border-radius: 14px; background: var(--box); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #8D95A2 transparent; }
   #trains:not(.open) #trainBox.touched { scroll-snap-type: y mandatory; scroll-padding-top: var(--head); } /* 停下來時不會切到一半 */
@@ -952,9 +952,9 @@ function showTrains(trip) {
   closeList();
   $('tripFrom').textContent = from;
   $('tripTo').textContent = to;
-  $('tripNotice').hidden = !notice;
-  $('tripNotice').textContent = notice ? `${notice.ok ? '●' : '⚠️'} ${notice.text}` : '';
-  $('tripNotice').className = notice && !notice.ok ? 'bad' : '';
+  const isBad = notice && !notice.ok; // 高鐵全線正常時不用寫，有狀況才顯示公告
+  $('tripNotice').hidden = !isBad;
+  $('tripNotice').textContent = isBad ? `⚠️ ${notice.text}` : '';
   $('trainBox').hidden = !trains.length;
   $('none').hidden = trains.length > 0;
   $('bookTrip').parentNode.hidden = !trains.length;

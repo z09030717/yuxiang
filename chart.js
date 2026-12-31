@@ -104,7 +104,9 @@ ${parts.join('\n')}
 </svg>`;
 }
 
-export function toPng(svg) {
+// isBig：卡片縮小時，圖裡的字要放大才看得清楚；時間只寫「03」，不然會擠在一起
+export function toPng(svg, isBig = false) {
+  if (isBig) svg = svg.replace(/font-size="(\d+)"/g, (_, size) => `font-size="${Math.round(size * 1.35)}"`).replace(/>(\d\d):00</g, '>$1<');
   const font = { fontFiles: [FONT], loadSystemFonts: false, defaultFontFamily: 'DejaVu Sans' };
   return new Resvg(svg, { font }).render().asPng();
 }

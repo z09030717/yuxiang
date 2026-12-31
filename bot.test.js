@@ -566,6 +566,10 @@ test('分享：卡片只留網址按鈕，沒有班次就不能轉傳', () => {
   assert.match(shared, /railway\.gov\.tw/);
   assert.match(railText(trip([train])), /^台鐵 臺北 → 臺中\n12\/31 10:44 後\n11:00→13:03 {2}自強 110 {2}\$375\n訂票：https/);
   assert.doesNotMatch(JSON.stringify(railMessage(trip([]))), /分享/);
+  // 高鐵有狀況時才顯示公告
+  const delayed = trip([train]);
+  Object.assign(delayed.results[0], { system: 'thsr', name: '高鐵', notice: { ok: false, text: '部分列車延誤' } });
+  assert.match(JSON.stringify(railMessage(delayed)), /⚠️ 部分列車延誤.*看公告/);
   // 精簡版每班一行，車程自己一欄
   const compact = JSON.stringify(railMessage(trip([train]), true, true));
   assert.match(compact, /"車程".*"自強 110".*"11:00→13:03".*"2:03".*"\$375".*"準點"/);
@@ -780,7 +784,8 @@ test('火車分頁：同時查高鐵和台鐵，停駛與已開走的不列出',
     assert.ok(!calls.some((url) => /LiveBoard|AlertInfo/.test(url)));
     assert.match(traCard, /狀態.*－.*不含誤點/); // 「狀態」那格固定都在
     const live = JSON.stringify(await ask('台北到高雄 00:00'));
-    assert.match(live, /全線營運正常.*18:26 → 20:00.*準點.*非個別列車.*"自強".*"1".*準點.*"新自強".*"9".*晚4分.*狀態是 23:20 的資料/);
+    assert.doesNotMatch(live, /全線營運正常/); // 正常時不佔版面
+    assert.match(live, /18:26 → 20:00.*準點.*非個別列車.*"自強".*"1".*準點.*"新自強".*"9".*晚4分.*狀態是 23:20 的資料/);
     const none = JSON.stringify(await ask('台鐵 台北到高雄 23:59'));
     assert.match(none, /沒有班次了/);
     assert.doesNotMatch(none, /訂票/);

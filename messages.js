@@ -81,6 +81,30 @@ const cardButton = (text, action, color, backgroundColor) => ({
   contents: [{ type: 'text', text, size: 'sm', weight: 'bold', align: 'center', color }],
 });
 
+// 分享給朋友的卡片縮小約三成，不要佔滿朋友的聊天室：寬度 386 → 260，文字和間距一起縮
+const TEXT_PX = { xxs: 11, xs: 13, sm: 14, md: 16, lg: 19, xl: 22, xxl: 29, '3xl': 35 }; // LINE 的文字大小
+const SPACE_PX = { xs: 2, sm: 4, md: 8, lg: 12, xl: 16, xxl: 20 }; // LINE 的間距
+const SPACE_KEYS = /^(padding|margin$|spacing$|height$|width$|offset)/;
+
+function shrink(item) {
+  if (Array.isArray(item)) return item.map(shrink);
+  if (typeof item !== 'object' || item === null) return item;
+  return Object.fromEntries(Object.entries(item).map(([key, value]) => {
+    if (key === 'action') return [key, value];
+    if (key === 'size' && item.type === 'text') {
+      const px = TEXT_PX[value ?? 'md'];
+      return [key, `${Math.max(Math.round(px * 0.8), px < 13 ? 10 : 11)}px`]; // 再小就看不清楚了
+    }
+    if (SPACE_KEYS.test(key) && typeof value === 'string') {
+      const px = SPACE_PX[value] ?? (/^\d+px$/.test(value) ? parseInt(value) : null);
+      return [key, px === null ? value : `${Math.round(px * (/height|width/.test(key) ? 0.8 : 0.65))}px`];
+    }
+    return [key, shrink(value)];
+  }));
+}
+
+const smallCard = (bubble) => ({ ...shrink(bubble), size: 'kilo' });
+
 const FRIEND = '&friend=1'; // 朋友從分享的卡片打開上拉視窗，不顯示「傳到聊天室」
 
 // ===== 天氣卡片 =====
@@ -113,7 +137,7 @@ function weatherHeader(city, day, { temp, weather, details }) {
       {
         type: 'box',
         layout: 'vertical',
-        flex: 4,
+        flex: 5,
         justifyContent: 'center',
         contents: [
           smallText(city, { size: city.length > 3 ? 'sm' : 'md', weight: 'bold', color: '#FFFFFF', align: 'end', wrap: true }),
@@ -200,7 +224,7 @@ export function weatherMessage({ city, days: allDays }, hourly, start, isShared 
       ...(baseUrl && {
         hero: {
           type: 'image',
-          url: `${baseUrl}/chart/${encodeURIComponent(city)}.png?${query}`,
+          url: `${baseUrl}/chart/${encodeURIComponent(city)}.png?${query}${isShared ? '&big=1' : ''}`,
           size: 'full',
           aspectRatio: '1000:400',
           aspectMode: 'fit',
@@ -235,7 +259,7 @@ export function weatherMessage({ city, days: allDays }, hourly, start, isShared 
   return {
     type: 'flex',
     altText: `${city} ${monthDay(shown.date)}：${shown.weather}，${shown.min}～${shown.max}°C`,
-    contents: card(shown),
+    contents: isShared ? smallCard(card(shown)) : card(shown),
   };
 }
 
@@ -268,7 +292,7 @@ function trainStatus(delay, notice) {
 
 // 一班車一列。詳細版 4 欄：車次、時間、票價、狀態，內容是 [大字, 小字] 時，小字放在下面一行；精簡版 5 欄，車程自己一欄
 function trainRow(texts, style = {}, cellStyles = []) {
-  const flex = texts.length === 5 ? [18, 21, 9, 11, 11] : [14, 26, 12, 12];
+  const flex = texts.length === 5 ? [20, 23, 8, 10, 11] : [14, 26, 12, 12];
   return {
     type: 'box',
     layout: 'horizontal',
@@ -398,7 +422,8 @@ function railHeader({ system, name, from, to, notice }, when) {
           station(to),
         ],
       },
-      ...(notice ? [{ type: 'text', text: `${notice.ok ? '●' : '⚠️'} ${notice.text}`, color: notice.ok ? '#FFFFFF' : '#FFD93D', size: 'sm', align: 'center', margin: 'md', wrap: true }] : []),
+      // 高鐵全線正常時不用寫，有狀況才顯示公告
+      ...(notice && !notice.ok ? [{ type: 'text', text: `⚠️ ${notice.text}`, color: '#FFD93D', size: 'sm', align: 'center', margin: 'md', wrap: true }] : []),
     ],
   };
 }
@@ -490,7 +515,7 @@ export function railMessage({ from, to, date, time, results }, isShared = false,
   return {
     type: 'flex',
     altText: `${from}到${to}：${firsts.join('、')}`,
-    contents: { type: 'carousel', contents: results.map((result) => railBubble(result, { date, time, isShared, isCompact })) },
+    contents: { type: 'carousel', contents: results.map((result) => railBubble(result, { date, time, isShared, isCompact })).map((card) => (isShared ? smallCard(card) : card)) },
   };
 }
 

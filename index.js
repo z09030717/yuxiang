@@ -123,9 +123,10 @@ app.get('/chart/:file', async (req, res) => {
   try {
     const now = Date.now();
     for (const [key, chart] of charts) if (now > chart.expires) charts.delete(key);
-    const key = city + day;
+    const isBig = 'big' in req.query; // 分享用的小卡片
+    const key = city + day + isBig;
     if (!charts.has(key)) {
-      const png = toPng(await drawChart(city, day));
+      const png = toPng(await drawChart(city, day), isBig);
       if (charts.size < 300) charts.set(key, { png, expires: now + 10 * 60 * 1000 });
       return res.set('Cache-Control', 'public, max-age=600').type('png').send(png);
     }
