@@ -583,8 +583,8 @@ function load(url) {
 let liffReady = false;
 let liffStart; // LIFF 在背後準備，畫面不用等它
 const canSend = () => liffReady || /Android|iPhone|iPad/.test(navigator.userAgent); // 電腦版沒辦法把文字傳回聊天室
-let isFriend = false; // 從朋友分享的卡片打開：那個聊天室裡沒有機器人，傳了也不會回
-const canAsk = () => canSend() && !isFriend;
+let isFriend = false; // 從朋友分享的卡片打開：那個聊天室裡沒有機器人，要改到機器人的聊天室
+const canAsk = () => canSend() && (!isFriend || Boolean(options.basicId));
 
 // 點按鈕時，一條斜光從右上快速刷到左下
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -1141,7 +1141,7 @@ function togglePage(isTrains) {
 async function send(text, button) {
   button.disabled = true;
   await Promise.race([liffStart, new Promise((done) => setTimeout(done, 5000))]); // 一打開就按的話，等 LIFF 準備好
-  if (liffReady) {
+  if (liffReady && !isFriend) {
     try {
       await liff.sendMessages([{ type: 'text', text }]);
       liff.closeWindow();

@@ -460,6 +460,8 @@ test('工具分享：點選單直接回覆 6 個工具的卡片，分享給朋�
   assert.deepEqual(await createReply(sayAs('T', '工具分享')), card);
   const shared = JSON.stringify(toolsMessage({ isShared: true }));
   assert.match(shared, /type=weather&friend=1/);
+  assert.match(decodeURIComponent(JSON.stringify(toolsMessage({ isShared: true, basicId: '@bear' }))), /oaMessage\/@bear\/\?工具分享"/);
+  assert.doesNotMatch(shared, /傳到聊天室/); // 不知道官方帳號的 ID 時不顯示
   assert.doesNotMatch(shared, /share=|"type":"(message|postback)"/);
 });
 
@@ -577,6 +579,8 @@ test('分享天氣：分享卡片上的那一天，朋友收到的沒有分享�
   assert.match(shared.contents.action.uri, /&day=2027-01-01&friend=1$/);
   assert.match(JSON.stringify(shared.contents.body), /&day=2027-01-01&friend=1".*查其他天氣/);
   assert.doesNotMatch(JSON.stringify(shared), /分享|share=/);
+  const withChat = weatherMessage(week, null, '2027-01-01', { isShared: true, basicId: '@bear' });
+  assert.ok(JSON.stringify(withChat).includes(`oaMessage/%40bear/?${encodeURIComponent('新北市三重區 1/1 天氣')}"`));
   assert.equal(weatherText(week, '2027-01-01'), '新北市三重區天氣\n1/1 週五 ☀️ 晴天 15～20°C\n資料：中央氣象署');
 });
 
@@ -619,6 +623,18 @@ test('分享：卡片只留網址按鈕，沒有班次就不能轉傳', () => {
   assert.match(text, /share=台鐵 舊城到臺中/);
   assert.match(text, /from=舊城&to=臺中/);
   assert.match(text, /"text":"台鐵 舊城到臺中/);
+});
+
+test('分享卡片的「傳到聊天室」：不管對方在哪個功能都查得到', async () => {
+  const train = { type: '自強', no: '110', depart: '11:00', arrive: '13:03', minutes: 123, price: 375, delay: 0 };
+  const trip = { from: '臺北', to: '臺中', date: '2026-12-31', time: '10:44', results: [{ system: 'tra', name: '台鐵', from: '臺北', to: '臺中', trains: [train] }] };
+  for (const isMini of [false, true]) {
+    const card = decodeURIComponent(JSON.stringify(railMessage(trip, { isShared: true, isMini, basicId: '@bear' })));
+    assert.match(card, /oaMessage\/@bear\/\?台鐵 臺北到臺中 12\/31 10:44"/);
+  }
+  const ask = async (text) => JSON.stringify(await createReply(sayAs('chat-friend', text)));
+  const other = await ask('隨便說說');
+  assert.notEqual(await ask('台鐵 臺北到臺中 12/31 10:44'), other); // 預設是查天氣，也會去查車次
 });
 
 test('電影的中文片名和分類：同名才採用，查不到就保留原名', async () => {

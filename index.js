@@ -268,17 +268,18 @@ app.get('/trains', async (req, res) => {
 // 分享給朋友，有兩種大小：full 完整分享、mini 精簡分享，各有卡片和文字版；查不到時回傳 null
 // q 是「台鐵 臺北到臺中 12/31 10:44」或「新北市三重區 2026-12-31」；車次最後加上「精簡」，兩種卡片都用每班一行的版型
 async function loadShare(type, q) {
-  if (type === 'tools') return { full: { message: toolsMessage({ isShared: true }), text: toolsText() } }; // 只有一種大小
+  await loadBasicId(); // 「傳到聊天室」按鈕要用；拿到一次後就不用再等
+  if (type === 'tools') return { full: { message: toolsMessage({ isShared: true, basicId }), text: toolsText() } }; // 只有一種大小
   if (type === 'weather') {
     const [city, date] = q.split(' ');
     if (!isPlace(city)) return null;
     const [week, hourly] = await Promise.all([getWeekForecast(city), getHourly(city).catch(() => null)]);
-    const make = (isMini) => ({ message: weatherMessage(week, hourly, date, { isShared: true, isMini }), text: weatherText(week, date, isMini) });
+    const make = (isMini) => ({ message: weatherMessage(week, hourly, date, { isShared: true, isMini, basicId }), text: weatherText(week, date, isMini) });
     return { full: make(false), mini: make(true) };
   }
   const trip = hasRailKey() ? await searchTrains(q) : null;
   if (!trip?.results.some(({ trains }) => trains.length)) return null;
-  const make = (isMini) => ({ message: railMessage(trip, { isShared: true, isCompact: q.endsWith('精簡'), isMini }), text: railText(trip, isMini) });
+  const make = (isMini) => ({ message: railMessage(trip, { isShared: true, isCompact: q.endsWith('精簡'), isMini, basicId }), text: railText(trip, isMini) });
   return { full: make(false), mini: make(true) };
 }
 

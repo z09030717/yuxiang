@@ -112,7 +112,19 @@ function shrink(item, scale) {
 
 const resizeCard = (bubble, scale) => ({ ...shrink(bubble, scale), size: scale.size });
 
-const FRIEND = '&friend=1'; // 朋友從分享的卡片打開上拉視窗，不顯示「傳到聊天室」
+const FRIEND = '&friend=1'; // 朋友從分享的卡片打開上拉視窗，「傳到聊天室」要改成到機器人的聊天室
+
+// 分享的卡片上的「傳到聊天室」：朋友的聊天室裡沒有機器人，所以打開機器人的聊天室並填好文字，按傳送就會收到卡片
+// 電腦版 LINE 不能填文字，改成打開加好友的網頁；不知道官方帳號的 ID 時不顯示
+const CHAT_LABEL = '傳到聊天室';
+const chatButtons = (basicId, text, ...style) => (basicId
+  ? [cardButton(CHAT_LABEL, {
+      type: 'uri',
+      label: CHAT_LABEL,
+      uri: `https://line.me/R/oaMessage/${encodeURIComponent(basicId)}/?${encodeURIComponent(text)}`,
+      altUri: { desktop: `https://line.me/R/ti/p/${encodeURIComponent(basicId)}` },
+    }, ...style)]
+  : []);
 
 // ===== 天氣卡片 =====
 const DARK = '#202124';
@@ -183,7 +195,7 @@ function weekStrip(days, current, today) {
 // 天氣：只放一張卡片，start 是要顯示的日期，沒有指定或超出範圍就是今天；其他天點卡片到上拉視窗看
 // 圖片由 index.js 的 /chart 產生；網址每 10 分鐘會變，LINE 才不會一直顯示舊圖
 // isShared：分享給朋友的卡片，「分享」換成「查其他天氣」；isMini：精簡分享，只留曲線圖和一週預報
-export function weatherMessage({ city, days: allDays }, hourly, start, { isShared = false, isMini = false } = {}) {
+export function weatherMessage({ city, days: allDays }, hourly, start, { isShared = false, isMini = false, basicId } = {}) {
   const days = allDays.slice(0, 7);
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' });
   const version = Math.floor(Date.now() / (10 * 60 * 1000));
@@ -252,9 +264,13 @@ export function weatherMessage({ city, days: allDays }, hourly, start, { isShare
             type: 'box',
             layout: 'horizontal',
             margin: 'lg',
-            contents: [isShared
-              ? cardButton('查其他天氣', { type: 'uri', label: '查其他天氣', ...open }, '#FFFFFF', '#3C4043')
-              : cardButton('分享', { type: 'uri', label: '分享', ...share }, '#FFFFFF', '#3C4043')],
+            spacing: 'sm',
+            contents: isShared
+              ? [
+                  cardButton('查其他天氣', { type: 'uri', label: '查其他天氣', ...open }, '#FFFFFF', '#3C4043'),
+                  ...chatButtons(basicId, `${city} ${monthDay(day.date)} 天氣`, '#FFFFFF', '#3C4043'),
+                ]
+              : [cardButton('分享', { type: 'uri', label: '分享', ...share }, '#FFFFFF', '#3C4043')],
           }] : []),
           ...(isMini ? [] : [smallText('點卡片看其他天和每小時｜中央氣象署', { size: 'xxs', align: 'center', color: '#9AA0A6', margin: 'md' })]),
         ],
@@ -368,7 +384,7 @@ export function menuMessage() {
 // 工具分享：上面是照片和標題，下面每個工具打開一個上拉視窗；isShared 是分享給朋友的，沒有「分享」按鈕
 export const TOOLS_TAP = 'tools';
 
-export function toolsMessage({ isShared = false } = {}) {
+export function toolsMessage({ isShared = false, basicId } = {}) {
   const baseUrl = process.env.RENDER_EXTERNAL_URL;
   const banner = {
     type: 'box',
@@ -406,6 +422,7 @@ export function toolsMessage({ isShared = false } = {}) {
     ...(isShared || !share.uri ? [] : [button('分享給朋友', share)]),
     // LINE 裡面的網頁不能加到桌面，openExternalBrowser 會改用手機的瀏覽器打開
     ...(baseUrl ? [button('加到桌面', { uri: `${baseUrl}/tools?openExternalBrowser=1` })] : []),
+    ...(isShared ? chatButtons(basicId, '工具分享', '#FFFFFF', '#2A3342', '36px') : []),
   ];
   return {
     type: 'flex',
@@ -502,7 +519,7 @@ function railHeader({ system, name, from, to, notice }, when) {
 // isMini：精簡分享，只列最近 3 班，沒有標題和說明；兩種大小都有詳細和精簡（isCompact）版型
 const MINI_TRAINS = 3;
 
-function railBubble({ system, name, from, to, trains: all, hasMore, freeSeat, live, notice }, { date, time, isShared, isCompact, isMini }) {
+function railBubble({ system, name, from, to, trains: all, hasMore, freeSeat, live, notice }, { date, time, isShared, isCompact, isMini, basicId }) {
   const trains = isMini ? all.slice(0, MINI_TRAINS) : all;
   const flex = !isCompact ? FLEX.detail : isMini ? FLEX.mini : FLEX.compact;
   const last = trains.at(-1);
@@ -540,7 +557,8 @@ function railBubble({ system, name, from, to, trains: all, hasMore, freeSeat, li
   const next = last && new Date(Date.parse(`${date}T${last.depart}:00Z`) + 60_000).toISOString().slice(11, 16);
   // 台鐵的「左營」會被當成新左營，要用別名「舊城」才查得到（見 rail.js）
   const [start, end] = [from, to].map((station) => (system === 'tra' && station === '左營' ? '舊城' : station));
-  const share = popup(`type=${system}&share=${encodeURIComponent(`${name} ${start}到${end} ${monthDay(date)} ${time}`)}`);
+  const question = `${name} ${start}到${end} ${monthDay(date)} ${time}`;
+  const share = popup(`type=${system}&share=${encodeURIComponent(question)}`);
   // 打開上拉視窗，帶入一樣的車站和日期
   const pick = popup(`type=${system}&from=${encodeURIComponent(start)}&to=${encodeURIComponent(end)}&day=${monthDay(date)}${isShared ? FRIEND : ''}`);
   const later = { type: 'message', label: '更晚班次', text: `${name} ${start}到${end} ${monthDay(date)} ${next}` };
@@ -563,6 +581,7 @@ function railBubble({ system, name, from, to, trains: all, hasMore, freeSeat, li
             ...(hasMore && !isShared ? [cardButton('更晚班次', later, color, LIGHT)] : []),
             ...(share.uri && !isShared ? [cardButton('分享', { type: 'uri', label: '分享', ...share }, color, LIGHT)] : []),
             ...(pick.uri && isShared ? [cardButton('查其他班次', { type: 'uri', label: '查其他班次', ...pick }, color, LIGHT)] : []),
+            ...(isShared ? chatButtons(basicId, question, color, LIGHT) : []),
             cardButton('訂票', { type: 'uri', label: '訂票', ...popup(`type=${system}&book=1`, BOOKING[system]) }, '#FFFFFF', color),
           ],
         }] : []),
@@ -583,7 +602,7 @@ export function railText({ date, time, results }, isMini = false) {
 }
 
 // 高鐵和台鐵各一張卡片，可左右滑動；isCompact 是每班只有一行的版型
-export function railMessage({ from, to, date, time, results }, { isShared = false, isCompact = false, isMini = false } = {}) {
+export function railMessage({ from, to, date, time, results }, { isShared = false, isCompact = false, isMini = false, basicId } = {}) {
   if (results.length === 0) {
     return textMessage(`查不到「${from}到${to}」可以直達的車種，請確認站名，或拿掉「高鐵」「台鐵」再查一次。`);
   }
@@ -591,7 +610,7 @@ export function railMessage({ from, to, date, time, results }, { isShared = fals
   return {
     type: 'flex',
     altText: `${from}到${to}：${firsts.join('、')}`,
-    contents: { type: 'carousel', contents: results.map((result) => railBubble(result, { date, time, isShared, isCompact, isMini })).map((card) => resizeCard(card, isMini ? RAIL_MINI : isCompact ? RAIL_COMPACT : NORMAL_CARD)) },
+    contents: { type: 'carousel', contents: results.map((result) => railBubble(result, { date, time, isShared, isCompact, isMini, basicId })).map((card) => resizeCard(card, isMini ? RAIL_MINI : isCompact ? RAIL_COMPACT : NORMAL_CARD)) },
   };
 }
 

@@ -191,6 +191,17 @@ async function replyMenuTap(userId, data) {
   return textMessage(item.reply);
 }
 
+// 「傳到聊天室」送出的文字，例如「台鐵 臺北到臺中 12/31 10:44」「臺北市 12/31 天氣」：
+// 朋友從分享的卡片過來時，不一定剛好在那個功能，所以在哪個功能都要能查；其他文字回傳 null
+const RAIL_CARD = /^(台鐵|高鐵) \S+到\S+( \d{1,2}\/\d{1,2})?( \d{2}:\d{2})?$/;
+const WEATHER_CARD = /^(\S+?[縣市]\S*?)( \d{1,2}\/\d{1,2} )?天氣$/;
+
+function replyCardText(text) {
+  if (RAIL_CARD.test(text)) return replyInRailMode(text);
+  const place = WEATHER_CARD.exec(text)?.[1];
+  return place && findPlace(text) === place ? weatherCard(place, text) : null;
+}
+
 // 回傳要回覆的訊息；不需要回覆時回傳 null
 export async function createReply(event) {
   if (event.type === 'follow' || event.type === 'join') return helpMessage();
@@ -232,6 +243,8 @@ export async function createReply(event) {
     await setMode(userId, AI);
     return textMessage(AI_HELP);
   }
+  const card = await replyCardText(text);
+  if (card) return card;
   switch (await getMode(userId)) {
     case RAIL:
       return replyInRailMode(text);
