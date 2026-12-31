@@ -548,6 +548,8 @@ function load(url) {
 let liffReady = false;
 let liffStart; // LIFF 在背後準備，畫面不用等它
 const canSend = () => liffReady || /Android|iPhone|iPad/.test(navigator.userAgent); // 電腦版沒辦法把文字傳回聊天室
+let isFriend = false; // 從朋友分享的卡片打開：那個聊天室裡沒有機器人，傳了也不會回
+const canAsk = () => canSend() && !isFriend;
 
 // 點按鈕時，一條斜光從右上快速刷到左下
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -870,7 +872,7 @@ function showTrains(trip) {
   $('trainBox').hidden = !trains.length;
   $('none').hidden = trains.length > 0;
   $('bookTrip').parentNode.hidden = !trains.length;
-  $('sendTrip').hidden = !canSend();
+  $('sendTrip').hidden = !canAsk();
   shownTrip = trip;
   if (history.state !== 'trains') history.pushState('trains', ''); // 手機的返回鍵會回到選站，不會直接關掉視窗
   togglePage(true);
@@ -1178,7 +1180,7 @@ async function showCity() {
   }
 }
 
-async function showWeather(wantedCity) {
+async function showWeather(wantedCity, wantedDay) {
   fill($('city'), options.cities.map((city) => [city, city]));
   let saved = '臺北市';
   try { saved = localStorage.getItem('weather-city') ?? saved; } catch {}
@@ -1186,6 +1188,8 @@ async function showWeather(wantedCity) {
   $('city').value = place.slice(0, 3);
   fillTowns(place.slice(3));
   await showCity();
+  const index = view?.days.findIndex(({ date }) => date === wantedDay); // 從卡片打開，停在卡片那一天
+  if (index > 0) showDay(index);
 }
 
 // 把目前看的縣市和日期傳到聊天室，機器人會回覆卡片
@@ -1668,8 +1672,8 @@ async function startLiff() {
     await loadScript('https://static.line-scdn.net/liff/edge/2/sdk.js');
     await liff.init({ liffId: options.liffId });
     liffReady = liff.isInClient();
-    $('askWeather').hidden = !canSend();
-    $('sendTrip').hidden = !canSend();
+    $('askWeather').hidden = !canAsk();
+    $('sendTrip').hidden = !canAsk();
   } catch (err) {
     console.error('LIFF 無法使用：', err);
   }
@@ -1909,6 +1913,7 @@ async function start() {
   const quote = query.get('quote'); // 從卡片按「看即時股價」進來，例如 2330.TW，直接換成 Yahoo 股市的網頁
   if (/^\w+\.TWO?$/.test(quote)) return location.replace(`https://tw.stock.yahoo.com/quote/${quote}`);
   if (query.has('book') && options.booking[wanted]) return location.replace(options.booking[wanted]); // 從卡片按「訂票」進來，直接換成官方訂票網頁
+  isFriend = query.has('friend');
   liffStart = startLiff();
   $('status').textContent = '';
   if (query.has('share')) return showShare(wanted, query.get('share'));
@@ -1929,14 +1934,18 @@ async function start() {
   if (wanted === 'stock') return showStock();
   if (wanted === 'weather') {
     $('weather').hidden = false;
-    $('askWeather').hidden = !canSend();
-    await showWeather(query.get('city'));
+    $('askWeather').hidden = !canAsk();
+    await showWeather(query.get('city'), query.get('day'));
     return;
   }
   if (!options.stations) throw new Error('車次查詢還沒設定完成，請稍後再試。');
   let saved = { type: 'tra', from: ['臺北市', '臺北'], to: ['臺中市', '臺中'] };
   try { saved = JSON.parse(localStorage.getItem(SAVE_KEY)) ?? saved; } catch {}
   if (['tra', 'thsr'].includes(wanted)) saved.type = wanted;
+  // 從車次卡片打開，帶入卡片上的車站
+  const stationOf = (side) => options.stations[saved.type].find(({ text }) => text === query.get(side));
+  const [from, to] = [stationOf('from'), stationOf('to')];
+  if (from && to) saved = { type: saved.type, from: [from.city, from.text], to: [to.city, to.text] };
   const before = takeSaved(); // 從訂票網頁返回
   if (before) saved = before.choice;
   document.querySelector(`[name=type][value=${saved.type}]`).checked = true;
@@ -1944,8 +1953,9 @@ async function start() {
   fillWhen();
   $('rail').hidden = false;
   if (before?.isMap) chooseView(true); // 重新打開都是從選單開始，只有從訂票網頁返回才回到地圖
+  const wantedDay = before ? before.day : query.get('day');
+  [...$('dates').children].find((button) => wantedDay && button.querySelector('b').textContent === wantedDay)?.click();
   if (!before) return;
-  [...$('dates').children].find((button) => before.day && button.querySelector('b').textContent === before.day)?.click();
   if (before.time) openClock(before.time);
   if (before.trip) showTrains(before.trip);
   $('trainBox').scrollTop = before.scroll;

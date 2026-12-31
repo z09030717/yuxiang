@@ -112,7 +112,7 @@ test('逐時預報只取未來 24 小時，並畫成 PNG', () => {
   assert.doesNotMatch(svg, /NaN|undefined/);
 });
 
-test('天氣卡片：一則訊息放一週，左右滑動換天', async () => {
+test('天氣卡片：只傳一張，沒指定日期就是今天', async () => {
   process.env.RENDER_EXTERNAL_URL = 'https://example.com';
   mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-29T20:30:00+08:00') });
   try {
@@ -124,25 +124,24 @@ test('天氣卡片：一則訊息放一週，左右滑動換天', async () => {
     const reply = await createReply(say('花蓮'));
     await createReply(say('花蓮', 'group'));
     assert.equal(fetchMock.mock.callCount(), 2); // 第二次使用快取
-    const cards = reply.contents.contents;
-    assert.equal(cards.length, 3);
-    assert.match(cards[0].hero.url, /^https:\/\/example\.com\/chart\/%E8%87%BA%E5%8D%97.*\.png\?v=\d+$/); // fakeWeek 是臺南市
-    assert.match(JSON.stringify(cards[0]), /17°.*降雨機率 30%.*濕度 82%.*風力 1 級/);
-    assert.match(cards[1].hero.url, /\?day=2026-12-30&v=/);
-    assert.match(JSON.stringify(cards[1]), /24°.*降雨機率 60%.*12\/30 週三.*晴時多雲，晚雨/);
+    const card = reply.contents;
+    assert.equal(card.type, 'bubble');
+    assert.match(card.hero.url, /^https:\/\/example\.com\/chart\/%E8%87%BA%E5%8D%97.*\.png\?v=\d+$/); // fakeWeek 是臺南市
+    assert.match(JSON.stringify(card), /17°.*降雨機率 30%.*濕度 82%.*風力 1 級/);
     // 點卡片是打開互動版，不會送出文字
     assert.doesNotMatch(JSON.stringify(reply.contents), /"type":"message"/);
-    assert.match(cards[0].action.uri, /^https:\/\/liff\.line\.me\/.*\?type=weather&city=%E8/);
+    assert.match(card.action.uri, /^https:\/\/liff\.line\.me\/.*\?type=weather&city=%E8.*&day=2026-12-29$/);
 
-    // 指定日期：從那一天開始；超出範圍就從今天開始
+    // 指定日期：只傳那一天；超出範圍就傳今天
     const day = await createReply(say('花蓮 12/30 天氣'));
-    assert.equal(day.contents.contents.length, 2);
+    assert.match(day.contents.hero.url, /\?day=2026-12-30&v=/);
+    assert.match(JSON.stringify(day.contents), /24°.*降雨機率 60%.*12\/30 週三.*晴時多雲，晚雨/);
     assert.match(day.altText, /12\/30：晴時多雲，晚雨，16～24°C/);
-    assert.equal((await createReply(say('花蓮 1/20'))).contents.contents.length, 3);
+    assert.match((await createReply(say('花蓮 1/20'))).altText, /12\/29：/);
 
     // 逐時資料失敗時，仍然顯示一週預報
     hourlyOk = false;
-    assert.equal((await createReply(say('宜蘭'))).contents.contents.length, 3);
+    assert.match(JSON.stringify((await createReply(say('宜蘭'))).contents), /12\/29 週二/);
   } finally {
     mock.timers.reset();
     delete process.env.RENDER_EXTERNAL_URL;
@@ -539,14 +538,13 @@ test('歷史股價：去掉還沒收盤的，有更新的收盤就換上', () =>
   assert.equal(withLatest(quote, days.slice(0, 1)), quote);
 });
 
-test('分享天氣：每天的卡片分享自己那一天，朋友收到的沒有分享按鈕', () => {
+test('分享天氣：分享卡片上的那一天，朋友收到的沒有分享按鈕', () => {
   const day = (date, rain) => ({ date, weather: '晴天', rain, min: 15, max: 20 });
   const week = { city: '新北市三重區', days: [day('2026-12-31', 10), day('2027-01-01', null)] };
-  const cards = weatherMessage(week, null).contents.contents;
-  const shares = cards.map((card) => new URL(/"uri":"([^"]*&share=[^"]*)"/.exec(JSON.stringify(card))[1]).searchParams.get('share'));
+  const shares = [undefined, '2027-01-01'].map((date) => new URL(/"uri":"([^"]*&share=[^"]*)"/.exec(JSON.stringify(weatherMessage(week, null, date)))[1]).searchParams.get('share'));
   assert.deepEqual(shares, ['新北市三重區 2026-12-31', '新北市三重區 2027-01-01']);
   const shared = weatherMessage(week, null, '2027-01-01', true);
-  assert.equal(shared.contents.contents.length, 1);
+  assert.match(shared.contents.action.uri, /&day=2027-01-01&friend=1$/);
   assert.doesNotMatch(JSON.stringify(shared), /分享|share=/);
   assert.equal(weatherText(week, '2027-01-01'), '新北市三重區天氣\n1/1 週五 ☀️ 晴天 15～20°C\n資料：中央氣象署');
 });
@@ -559,10 +557,21 @@ test('分享：卡片只留網址按鈕，沒有班次就不能轉傳', () => {
   assert.equal(new URL(share).searchParams.get('share'), '台鐵 臺北到臺中 12/31 10:44');
   assert.match(card, /更晚班次/);
   const shared = JSON.stringify(railMessage(trip([train]), true));
-  assert.doesNotMatch(shared, /"type":"(message|postback)"|分享|liff\.line\.me/);
+  assert.doesNotMatch(shared, /"type":"(message|postback)"|"分享"/);
+  const open = new URL(/"uri":"([^"]*&from=[^"]*)"/.exec(shared)[1]).searchParams;
+  assert.deepEqual(['type', 'from', 'to', 'day', 'friend'].map((name) => open.get(name)), ['tra', '臺北', '臺中', '12/31', '1']);
+  assert.match(card, /&from=/);
+  assert.doesNotMatch(card, /friend=1/);
   assert.match(shared, /railway\.gov\.tw/);
   assert.match(railText(trip([train])), /^台鐵 臺北 → 臺中\n12\/31 10:44 後\n11:00→13:03 {2}自強 110 {2}\$375\n訂票：https/);
   assert.doesNotMatch(JSON.stringify(railMessage(trip([]))), /分享/);
+  // 台鐵左營站要用「舊城」查，不然會變成新左營
+  const zuoying = trip([train]);
+  zuoying.results[0].from = '左營';
+  const text = decodeURIComponent(JSON.stringify(railMessage(zuoying)));
+  assert.match(text, /share=台鐵 舊城到臺中/);
+  assert.match(text, /from=舊城&to=臺中/);
+  assert.match(text, /"text":"台鐵 舊城到臺中/);
 });
 
 test('電影的中文片名和分類：同名才採用，查不到就保留原名', async () => {
