@@ -12,7 +12,7 @@ import { getQuotes, searchQuotes } from './quotes.js';
 import { hasRailKey, searchTrains, STATIONS } from './rail.js';
 import { getStock, keepStockFresh } from './stock.js';
 import { BOOKING, railMessage, railText, toolsMessage, toolsText, weatherMessage, weatherText } from './messages.js';
-import { getArticle, getFreshNews, getNewsList, getNewsTab, keepNewsFresh, peekNewsList } from './news.js';
+import { getArticle, getArticles, getFreshNews, getNewsList, getNewsTab, keepNewsFresh, peekNewsList } from './news.js';
 import { LIFF_ID, RAIL_ERROR, TOOLS, TOOLS_NOTE, TOOLS_TITLE } from './texts.js';
 import { CITIES, getHourly, getWeekForecast, hoursOfDay, isPlace, next24Hours, TOWNS } from './weather.js';
 
@@ -69,7 +69,12 @@ async function keepReady() {
 const pageQuery = (query) => (query.type ? new URLSearchParams(query) : new URLSearchParams(String(query['liff.state'] ?? '').split('?')[1]));
 
 // 太舊的（一直更新失敗）就不附上，讓網頁自己來問
-function readyFor(type) {
+function readyFor(type, path) {
+  if (type === 'news' && path) { // 從卡片直接打開一則
+    const url = articleUrl(path);
+    const article = getArticles([url])[url];
+    return article ? { [`/article?path=${path}`]: article } : {};
+  }
   if (type === 'news') return peekNewsList() ? { '/news': peekNewsList() } : {};
   const urls = Object.hasOwn(SHARED, type) ? Object.keys(SHARED[type]) : [];
   return Object.fromEntries(urls.filter((url) => Date.now() - ready.get(url)?.time < 3 * WARM_MS).map((url) => [url, ready.get(url).data]));
@@ -90,7 +95,7 @@ app.get('/rail.html', async (req, res) => {
   }
   const [html] = await Promise.all([readFile(PAGE, 'utf8'), loadBasicId()]);
   const options = { liffId: LIFF_ID, basicId, cities: CITIES, towns: TOWNS, booking: BOOKING, stations: hasRailKey() ? STATIONS : null };
-  const page = html.replace('/*OPTIONS*/ null', () => toJson(options)).replace('/*READY*/ {}', () => toJson(readyFor(query.get('type'))));
+  const page = html.replace('/*OPTIONS*/ null', () => toJson(options)).replace('/*READY*/ {}', () => toJson(readyFor(query.get('type'), query.get('path'))));
   // 手機不可以存這個網頁，不然從訂票網頁返回時，會拿出以前存的舊版
   res.set('Cache-Control', 'no-store').type('html').send(page);
 });
@@ -243,11 +248,20 @@ app.get('/news', async (req, res) => {
   }
 });
 
-// 上拉視窗的新聞：標題和開頭那一段
+const articleUrl = (path) => `https://www.cna.com.tw/news/${path}.aspx`;
+
+// 上拉視窗的新聞：標題、開頭那一段和 AI 整理的內容；wait 是等 AI 整理好
 app.get('/article', async (req, res) => {
-  const article = await getArticle(`https://www.cna.com.tw/news/${req.query.path}.aspx`);
+  const article = await getArticle(articleUrl(req.query.path), Boolean(req.query.wait));
   if (article) res.json(article);
   else res.sendStatus(404);
+});
+
+// 列表上的新聞一次拿好，paths 用逗號分開
+app.get('/articles', (req, res) => {
+  const paths = String(req.query.paths ?? '').split(',').slice(0, 20);
+  const found = getArticles(paths.map(articleUrl));
+  res.json(Object.fromEntries(paths.filter((path) => found[articleUrl(path)]).map((path) => [path, found[articleUrl(path)]])));
 });
 
 // 上拉視窗的電影排行：Netflix 台灣排行和電影院票房

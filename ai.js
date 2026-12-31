@@ -100,7 +100,8 @@ async function callGemini(model, contents, { tools, thinkingLevel, timeout, syst
 // 先問第一個模型；失敗，或等了 HEDGE_MS 還沒好，就同時問下一個，誰先成功就用誰
 // 最後會再試一次第一個模型（忙線通常很快恢復），全部失敗才丟出錯誤
 function askGemini(contents, deadline, options) {
-  const queue = [...MODELS, MODELS[0]];
+  // 背景工作先用備用模型，額度才不會和聊天搶；也不趕時間，失敗才換下一個
+  const queue = options.isBackground ? [...MODELS].reverse() : [...MODELS, MODELS[0]];
   return new Promise((resolve, reject) => {
     let running = 0;
     let done = false;
@@ -112,7 +113,7 @@ function askGemini(contents, deadline, options) {
       const model = queue.shift();
       running += 1;
       // 只因為慢而加問時，最多同時問兩個，避免浪費額度
-      if (running < 2) timer = setTimeout(next, HEDGE_MS);
+      if (running < 2 && !options.isBackground) timer = setTimeout(next, HEDGE_MS);
       callGemini(model, contents, { ...options, timeout }).then(
         (answer) => {
           done = true;
@@ -133,10 +134,10 @@ function askGemini(contents, deadline, options) {
 }
 
 // 請 AI 照 system 的規則處理資料，並用 schema 規定的格式（JSON）回答
-export async function askJson(system, text, schema) {
+export async function askJson(system, text, schema, { isBackground = false } = {}) {
   if (!process.env.GEMINI_API_KEY) throw new Error('沒有設定 GEMINI_API_KEY');
   const contents = [{ role: 'user', parts: [{ text }] }];
-  const answer = await askGemini(contents, Date.now() + 30_000, { system, schema, thinkingLevel: 'low' });
+  const answer = await askGemini(contents, Date.now() + 30_000, { system, schema, isBackground, thinkingLevel: 'low' });
   return JSON.parse(answer.text);
 }
 

@@ -11,7 +11,8 @@ import { createReply } from './bot.js';
 import { checkNumber, claimable, parseInvoice } from './invoice.js';
 import { downloadStations, parseStations, parseWhen, searchTrains } from './rail.js';
 import { netflixIsOld, parseCinema, parseNetflix } from './movies.js';
-import { getArticle, getNewsTab, parseFeed } from './news.js';
+import { digestNow, parseArticle } from './digest.js';
+import { getArticle, getArticles, getNewsTab, parseFeed } from './news.js';
 import { parseHistory, parseIntraday, refreshQuote, withLatest } from './history.js';
 import { matchQuote, parseQuotes, searchQuotes, unpackQuotes } from './quotes.js';
 import { parseClose, parseStock } from './stock.js';
@@ -434,6 +435,7 @@ test('今日新聞：抓中央社、由 AI 挑選，標題用原文，每次換�
   const article = await getArticle('https://www.cna.com.tw/news/1.aspx');
   assert.deepEqual([article.title, article.content], ['潑飲料 A & B', '內容1']);
   assert.equal(await getArticle('https://www.cna.com.tw/news/none.aspx'), null);
+  assert.deepEqual(Object.keys(getArticles(['https://www.cna.com.tw/news/1.aspx', 'https://www.cna.com.tw/news/none.aspx'])), ['https://www.cna.com.tw/news/1.aspx']);
   // 小分頁：不用 AI，新的在前面，包含 3 天內的
   const local = await getNewsTab('local');
   assert.deepEqual([local.news.length, local.news.at(-1).title, local.news[0].summary], [11, '昨天的舊聞', '內容1']);
@@ -443,6 +445,23 @@ test('今日新聞：抓中央社、由 AI 挑選，標題用原文，每次換�
   const calls = fetch.mock.callCount();
   assert.equal((await getNewsTab('fun', true)).news.length, 1);
   assert.equal(fetch.mock.callCount(), calls);
+  assert.equal(asked, 1);
+});
+
+test('新聞全文整理：去掉廣告和編輯，整理過的不再問 AI', async () => {
+  const html = '<p>選單</p><div class="paragraph"><p>（中央社記者<a>某某</a>台北31日電）第一段</p><div><p class="ad">廣告</p></div><p>第二段。（編輯：某某）1151231</p><div class=\'articlekeywordGroup\'></div></div><div class="paragraph appDownload"><p>小額贊助</p></div>';
+  assert.equal(parseArticle(html), '第一段\n第二段。');
+  assert.equal(parseArticle('<p>改版了</p>'), '');
+  process.env.GEMINI_API_KEY = 'test';
+  let asked = 0;
+  mock.method(globalThis, 'fetch', async (url) => {
+    if (String(url).includes('cna.com.tw')) return new Response(String(url).includes('gone') ? '' : html);
+    asked += 1;
+    return aiReply(JSON.stringify([{ id: 0, paragraphs: ['整理一', ' 整理二 '] }, { id: 9, paragraphs: ['不存在'] }]));
+  });
+  const item = { title: '標題', url: 'https://www.cna.com.tw/news/d/1.aspx' };
+  assert.deepEqual(await Promise.all([digestNow(item), digestNow(item)]), ['整理一\n\n整理二', '整理一\n\n整理二']);
+  assert.equal(await digestNow({ title: '沒了', url: 'https://www.cna.com.tw/news/d/gone.aspx' }), undefined);
   assert.equal(asked, 1);
 });
 

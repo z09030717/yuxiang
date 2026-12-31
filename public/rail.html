@@ -323,6 +323,8 @@
   #newsTop button { padding: 6px 14px; background: rgb(255 255 255 / .14); color: #FFF; font-size: 15px; } #newsTop button[aria-pressed="true"] { background: #FFCC00; color: #17181A; }
   #news h2 { margin-top: 4px; font-size: 21px; line-height: 1.45; }
   #news p { margin-top: 10px; font-size: 17px; line-height: 1.75; }
+  #newsText { white-space: pre-line; }
+  #newsTag { width: fit-content; margin-top: 12px; padding: 2px 10px; border-radius: 99px; background: #3A3420; font-size: 13px; font-weight: 700; color: #FFD93D; }
   .chart { margin-top: 8px; padding-top: 9px; border-top: 1px solid rgb(255 255 255 / .16); }
   .chart nav { display: flex; align-items: center; gap: 5px; }
   .chart nav button { flex: 1; width: auto; margin: 0; padding: 4px 0; white-space: nowrap; font-size: 13px; background: rgb(255 255 255 / .12); }
@@ -562,9 +564,10 @@
   <article id="article" class="panel" hidden>
     <time id="newsTime"></time>
     <h2 id="newsTitle"></h2>
+    <div id="newsTag" role="status"></div>
     <p id="newsText"></p>
-    <button type="button" id="newsMore">看全文</button>
-    <small>來源：中央社｜全文在中央社網站，會有廣告</small>
+    <button type="button" id="newsMore">查看完整文章</button>
+    <small id="newsSource"></small>
   </article>
 </main>
 <div id="dropList" role="group" aria-label="選項" hidden></div>
@@ -1823,7 +1826,28 @@ const MAX_SAVED = 100;
 let savedNews = []; // [{ path, title, summary, content, time }]，最新收藏的在前
 try { savedNews = JSON.parse(localStorage.getItem(SAVED_KEY)) ?? []; } catch {}
 const findSaved = (path) => savedNews.find((item) => item.path === path);
-const getArticle = (path) => fetch(`/article?path=${path}`).then((res) => (res.ok ? res.json() : null)).catch(() => null);
+const newsArticles = new Map(); // 路徑 → 新聞內容，打開列表時先拿好，點進去就不用等
+
+async function getArticle(path, isWaiting) {
+  const known = newsArticles.get(path);
+  if (known && (known.digest || !isWaiting)) return known;
+  const url = `/article?path=${path}`;
+  const article = await (isWaiting ? fetch(`${url}&wait=1`) : load(url)).then((res) => (res.ok ? res.json() : null)).catch(() => null);
+  if (article) newsArticles.set(path, article);
+  return article;
+}
+
+// 列表上看得到的，一次拿好；失敗的話，點進去時再拿
+async function prepareArticles(list) {
+  const paths = list.map(({ path }) => path).filter((path) => !newsArticles.get(path)?.digest);
+  for (let i = 0; i < paths.length; i += NEWS_PAGE) {
+    const res = await fetch(`/articles?paths=${paths.slice(i, i + NEWS_PAGE)}`).catch(() => null);
+    if (res?.ok) for (const [path, article] of Object.entries(await res.json())) newsArticles.set(path, article);
+  }
+}
+
+// 收藏的那一則換成比較完整的內容
+const updateSaved = (path, { digest, content, time }) => findSaved(path) && storeSaved(savedNews.map((saved) => (saved.path === path ? { ...saved, content: digest ?? content, isAI: Boolean(digest), time } : saved)));
 
 function storeSaved(list) {
   savedNews = list.slice(0, MAX_SAVED);
@@ -1842,8 +1866,8 @@ async function toggleSaved(item) {
   if (findSaved(item.path)) return storeSaved(savedNews.filter(({ path }) => path !== item.path));
   storeSaved([item, ...savedNews]);
   if (item.content) return;
-  const article = await getArticle(item.path); // 從列表收藏的，補上開頭那一段
-  if (article?.content && findSaved(item.path)) storeSaved(savedNews.map((saved) => (saved.path === item.path ? { ...saved, content: article.content, time: article.time } : saved)));
+  const article = await getArticle(item.path); // 從列表收藏的，補上內容
+  if (article?.content) updateSaved(item.path, article);
 }
 const clockText = (time) => { // 臺灣時間，例如 12/30 15:20
   const [date, clock] = new Date(time + 8 * HOUR).toISOString().split('T');
@@ -1888,7 +1912,9 @@ function drawNewsList() {
   const today = newsLists[newsKind()];
   const list = isSaved ? savedNews : today?.news ?? [];
   $('newsKinds').hidden = isSaved;
-  $('newsRows').replaceChildren(...list.slice(0, newsShown).map(newsRow));
+  const shown = list.slice(0, newsShown);
+  $('newsRows').replaceChildren(...shown.map(newsRow));
+  if (!isSaved) prepareArticles(shown);
   if (isSaved && !list.length) $('newsRows').append(node('p', '按新聞右邊的 ☆ 就能收藏'));
   const rest = list.length - newsShown;
   $('moreNews').hidden = rest <= 0;
@@ -1960,26 +1986,39 @@ function backToNewsList() {
   showNewsList().catch(showError);
 }
 
-// 先顯示標題和開頭那一段，按「看全文」才換成中央社的網頁
+// 顯示 AI 整理的內容，還沒整理好就先顯示開頭那一段；按「查看完整文章」才換成中央社的網頁
 async function showNews(path) {
   const no = ++newsRead;
   const url = `https://www.cna.com.tw/news/${path}.aspx`;
   const saved = findSaved(path);
-  const article = (await getArticle(path)) ?? (saved && { ...saved, content: saved.content || saved.summary }); // 過期的用收藏時存的
+  const article = (await getArticle(path)) ?? (saved && { ...saved, content: saved.content || saved.summary, digest: saved.isAI ? saved.content : undefined }); // 過期的用收藏時存的
   if (no !== newsRead) return;
   if (!article?.content) return location.replace(url); // 太舊的新聞找不到內容，直接看原文
   $('newsTime').textContent = article.time ? clockText(article.time) : '';
   drawStar($('newsStar'), path, '收藏');
   $('newsStar').onclick = () => {
     const summary = [...Object.values(newsLists).flatMap(({ news }) => news), ...savedNews].find((item) => item.path === path)?.summary ?? '';
-    toggleSaved({ path, title: article.title, summary, content: article.content, time: article.time });
+    toggleSaved({ path, title: article.title, summary, content: article.digest ?? article.content, isAI: Boolean(article.digest), time: article.time });
     drawStar($('newsStar'), path, '收藏');
   };
   $('newsTitle').textContent = article.title;
-  $('newsText').textContent = article.content;
+  drawArticle(article, article.digest ? 'AI 整理' : 'AI 整理中…');
   $('newsMore').onclick = () => { location.href = url; };
   showNewsPart(false);
   scrollTo(0, 0);
+  if (article.digest) return;
+  const full = await getArticle(path, true);
+  if (full?.digest) updateSaved(path, full);
+  if (no !== newsRead) return;
+  if (full?.digest) article.digest = full.digest; // 等的時候按收藏，要存完整的
+  drawArticle(article, full?.digest ? 'AI 整理' : '');
+}
+
+function drawArticle({ digest, content }, tag) {
+  $('newsTag').hidden = !tag;
+  $('newsTag').textContent = tag;
+  $('newsText').textContent = digest ?? content;
+  $('newsSource').textContent = `來源：中央社｜${digest ? 'AI 整理可能有誤，請以完整文章為準' : '完整文章在中央社網站，會有廣告'}`;
 }
 
 const shares = new Map(); // 手指一碰到「分享」就先去拿，放開時多半已經好了

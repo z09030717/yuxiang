@@ -1,5 +1,6 @@
 // 負責：中央社即時新聞的分頁，以及由 AI 挑出的「重點」（挑選規則請到 texts.js 的 NEWS_RULE 修改）
 import { askJson } from './ai.js';
+import { digestNow, forgetDigests, getDigest, prepareDigests } from './digest.js';
 import { NEWS_RULE } from './texts.js';
 
 // 中央社公開的即時新聞，每個分頁用哪幾類；「重點」是 AI 從國內和國際挑的，沒有娛樂和財經
@@ -75,11 +76,13 @@ async function fetchNews() {
   const lists = await Promise.all(tabs.map((tab) => fetchFeeds(TABS[tab].map(feedUrl))));
   fetchedAt = Date.now();
   for (const [url, { time }] of articles) if (time < Date.now() - 3 * DAY) articles.delete(url);
+  forgetDigests((url) => articles.has(url));
   const found = {};
   tabs.forEach((tab, i) => {
     found[tab] = lists[i].flat().filter(({ title, url, time }) => title && time && url.startsWith('https://'));
     for (const item of found[tab]) articles.set(item.url, { ...item, tabs: new Set(articles.get(item.url)?.tabs).add(tab) });
   });
+  if (isKeeping) prepareDigests(digestOrder);
   return found;
 }
 
@@ -99,14 +102,27 @@ export async function getNewsTab(tab, isFresh = false) {
   return { news, time: fetchedAt };
 }
 
-// 上拉視窗的新聞：{ title, content, time }，找不到時回傳 null
-export async function getArticle(url) {
+// 先整理「重點」，再來每個分頁輪流從最新的開始；只整理列表上看得到的
+function digestOrder() {
+  const top = (pool?.news ?? []).map(({ url }) => articles.get(url)).filter(Boolean);
+  const lists = Object.keys(TABS).map((tab) => [...articles.values()].filter(({ tabs }) => tabs.has(tab)).sort((a, b) => b.time - a.time).slice(0, MAX_TAB));
+  return [...new Set([...top, ...Array.from({ length: MAX_TAB }, (_, i) => lists.map((list) => list[i])).flat().filter(Boolean)])];
+}
+
+const toArticle = ({ title, url, content, time }) => ({ title, content: plainText(content), time, digest: getDigest(url) });
+
+// 上拉視窗的列表一次拿好幾則，點進去就不用等：{ 網址: 新聞 }，不認得的就沒有
+export const getArticles = (urls) => Object.fromEntries(urls.filter((url) => articles.has(url)).map((url) => [url, toArticle(articles.get(url))]));
+
+// 上拉視窗的新聞：{ title, content, time, digest }，找不到時回傳 null；content 是開頭那一段，digest 是 AI 整理的
+// 還沒整理好時沒有 digest；isWaiting 是馬上整理這一則，好了才回傳
+export async function getArticle(url, isWaiting = false) {
   // 程式重新啟動後會忘記，要重新抓；5 分鐘內不重複抓
   if (!articles.has(url) && Date.now() > fetchedAt + 5 * 60 * 1000) await fetchNews();
   const article = articles.get(url);
   if (!article) return null;
-  const { title, content, time } = article;
-  return { title, content: plainText(content), time };
+  if (isWaiting) await digestNow(article);
+  return toArticle(article);
 }
 
 async function pickNews() {
@@ -163,8 +179,11 @@ export async function getFreshNews() {
 export { getPool as getNewsList };
 export const peekNewsList = () => (pool && Date.now() - pool.time < MAX_AGE_MS ? pool : null);
 
-// 啟動時先挑好，之後定時更新，按「今日新聞」時就不用等 AI
+let isKeeping = false;
+
+// 啟動時先挑好，之後定時更新，按「今日新聞」時就不用等 AI；每次抓到新的新聞，就在背景整理全文
 export function keepNewsFresh() {
+  isKeeping = true;
   const update = () => updatePool().catch((err) => console.error('新聞更新失敗：', err.message));
   update();
   setInterval(update, REFRESH_MS).unref();
