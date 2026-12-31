@@ -68,6 +68,19 @@ export function weatherIcon(weather) {
   return '☁️';
 }
 
+// 卡片下方的按鈕：同一排的每顆一樣寬
+const cardButton = (text, action, color, backgroundColor) => ({
+  type: 'box',
+  layout: 'vertical',
+  flex: 1,
+  height: '42px',
+  justifyContent: 'center',
+  cornerRadius: '10px',
+  backgroundColor,
+  action,
+  contents: [{ type: 'text', text, size: 'sm', weight: 'bold', align: 'center', color }],
+});
+
 // ===== 天氣卡片 =====
 const DARK = '#202124';
 const weekday = (date) => `週${'日一二三四五六'[new Date(date).getUTCDay()]}`;
@@ -136,7 +149,8 @@ function weekStrip(days, current, today) {
 
 // 天氣：一則訊息放一週，每天一張深色卡片，左右滑動換天；start 是第一張要顯示的日期
 // 圖片由 index.js 的 /chart 產生；網址每 10 分鐘會變，LINE 才不會一直顯示舊圖
-export function weatherMessage({ city, days: allDays }, hourly, start) {
+// isShared：分享給朋友的卡片，不用再放分享按鈕
+export function weatherMessage({ city, days: allDays }, hourly, start, isShared = false) {
   const days = allDays.slice(0, 7);
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' });
   const version = Math.floor(Date.now() / (10 * 60 * 1000));
@@ -172,6 +186,7 @@ export function weatherMessage({ city, days: allDays }, hourly, start) {
         };
     const isHourly = isNow || hoursOfDay(hourly, day.date);
     const comment = pick(COMMENTS[commentType({ ...day, rain: day.rain ?? 0 })]); // 留空白就不顯示
+    const share = popup(`type=weather&share=${encodeURIComponent(`${city} ${day.date}`)}`);
     const query = isNow ? `v=${version}` : `day=${day.date}&v=${version}`;
     return {
       type: 'bubble',
@@ -199,6 +214,7 @@ export function weatherMessage({ city, days: allDays }, hourly, start) {
           smallText(isHourly ? '黃線：氣溫　藍字：降雨機率' : '黃線：最高溫　藍線：最低溫', { size: 'xxs', align: 'center' }),
           weekStrip(days, day, today),
           ...(comment ? [smallText(comment, { size: 'sm', color: '#FDD663', align: 'center', wrap: true, margin: 'lg' })] : []),
+          ...(share.uri && !isShared ? [{ type: 'box', layout: 'horizontal', margin: 'lg', contents: [cardButton('分享', { type: 'uri', label: '分享', ...share }, '#FFFFFF', '#3C4043')] }] : []),
           smallText('左右滑看其他天，點卡片看每小時｜中央氣象署', { size: 'xxs', align: 'center', color: '#9AA0A6', margin: 'md' }),
         ],
       },
@@ -212,6 +228,18 @@ export function weatherMessage({ city, days: allDays }, hourly, start) {
     altText: `${city} ${monthDay(first.date)}：${first.weather}，${first.min}～${first.max}°C`,
     contents: { type: 'carousel', contents: days.slice(from).map(card) },
   };
+}
+
+// 分享用的文字版，沒辦法傳卡片時用；從 start 那天開始
+export function weatherText({ city, days: allDays }, start) {
+  const days = allDays.slice(0, 7);
+  const from = Math.max(days.findIndex(({ date }) => date === start), 0);
+  return [
+    `${city}天氣`,
+    ...days.slice(from).map(({ date, weather, min, max, rain }) =>
+      `${monthDay(date)} ${weekday(date)} ${weatherIcon(weather)} ${weather} ${min}～${max}°C${rain === null ? '' : ` 降雨 ${rain}%`}`),
+    '資料：中央氣象署',
+  ].join('\n');
 }
 
 // ===== 台鐵高鐵 =====
@@ -369,10 +397,11 @@ function railHeader({ system, name, from, to, notice }, when) {
   };
 }
 
-// isShared：轉傳給朋友的卡片，LINE 規定只能放開網址的按鈕，所以只留官方訂票網頁
+// isShared：分享給朋友的卡片，LINE 規定只能放開網址的按鈕，所以只留官方訂票網頁
 function railBubble({ system, name, from, to, trains, hasMore, freeSeat, live, notice }, { date, time, isShared }) {
   const last = trains.at(-1);
   const color = system === 'thsr' ? '#B8480E' : '#1F4E8C';
+  const LIGHT = '#EEF2F7'; // 次要按鈕的底色
   const headings = Array(5).fill({ size: 'xs', color: '#777777' });
   const contents = trains.length
     ? [
@@ -394,7 +423,7 @@ function railBubble({ system, name, from, to, trains, hasMore, freeSeat, live, n
   // 從最後一班的下一分鐘開始找
   const next = last && new Date(Date.parse(`${date}T${last.depart}:00Z`) + 60_000).toISOString().slice(11, 16);
   const share = popup(`type=${system}&share=${encodeURIComponent(`${name} ${from}到${to} ${monthDay(date)} ${time}`)}`);
-  const later = { type: 'message', label: '更晚的班次', text: `${name} ${from}到${to} ${monthDay(date)} ${next}` };
+  const later = { type: 'message', label: '更晚班次', text: `${name} ${from}到${to} ${monthDay(date)} ${next}` };
   return {
     type: 'bubble',
     size: 'giga', // LINE 最寬的卡片
@@ -410,11 +439,11 @@ function railBubble({ system, name, from, to, trains, hasMore, freeSeat, live, n
           layout: 'horizontal',
           spacing: 'sm',
           contents: [
-            ...(hasMore && !isShared ? [{ type: 'button', style: 'secondary', height: 'sm', action: later }] : []),
-            { type: 'button', style: 'primary', color, height: 'sm', action: { type: 'uri', label: '🎫 訂票', ...(isShared ? { uri: BOOKING[system] } : popup(`type=${system}&book=1`, BOOKING[system])) } },
+            ...(hasMore && !isShared ? [cardButton('更晚班次', later, color, LIGHT)] : []),
+            ...(share.uri && !isShared ? [cardButton('分享', { type: 'uri', label: '分享', ...share }, color, LIGHT)] : []),
+            cardButton('訂票', { type: 'uri', label: '訂票', ...(isShared ? { uri: BOOKING[system] } : popup(`type=${system}&book=1`, BOOKING[system])) }, '#FFFFFF', color),
           ],
         }] : []),
-        ...(last && share.uri && !isShared ? [{ type: 'button', style: 'secondary', height: 'sm', action: { type: 'uri', label: '轉傳給朋友', ...share } }] : []),
         note,
       ],
     },

@@ -11,7 +11,7 @@ import { getMovies, keepNetflixFresh } from './movies.js';
 import { getQuotes, searchQuotes } from './quotes.js';
 import { hasRailKey, searchTrains, STATIONS } from './rail.js';
 import { getStock, keepStockFresh } from './stock.js';
-import { BOOKING, railMessage, railText } from './messages.js';
+import { BOOKING, railMessage, railText, weatherMessage, weatherText } from './messages.js';
 import { getArticle, getNewsList, keepNewsFresh, peekNewsList } from './news.js';
 import { LIFF_ID, RAIL_ERROR } from './texts.js';
 import { CITIES, getHourly, getWeekForecast, hoursOfDay, isPlace, next24Hours, TOWNS } from './weather.js';
@@ -226,8 +226,19 @@ app.get('/trains', async (req, res) => {
   }
 });
 
-// 轉傳給朋友：和聊天室一樣的卡片，加上文字版；q 是「台鐵 臺北到臺中 12/31 10:44」
+// 分享給朋友：和聊天室一樣的卡片，加上文字版；q 是「台鐵 臺北到臺中 12/31 10:44」或「新北市三重區 2026-12-31」
 app.get('/share', async (req, res) => {
+  if (req.query.type === 'weather') {
+    const [city, date] = String(req.query.q ?? '').split(' ');
+    if (!isPlace(city)) return res.sendStatus(404);
+    try {
+      const [week, hourly] = await Promise.all([getWeekForecast(city), getHourly(city).catch(() => null)]);
+      return res.json({ message: weatherMessage(week, hourly, date, true), text: weatherText(week, date) });
+    } catch (err) {
+      console.error('分享天氣失敗：', err.message);
+      return res.status(503).type('text').send('目前無法取得天氣，請稍後再試一次。');
+    }
+  }
   try {
     const trip = hasRailKey() ? await searchTrains(String(req.query.q ?? '').slice(0, 50)) : null;
     if (trip?.results.some(({ trains }) => trains.length)) res.json({ message: railMessage(trip, true), text: railText(trip) });
