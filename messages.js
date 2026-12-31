@@ -81,29 +81,35 @@ const cardButton = (text, action, color, backgroundColor) => ({
   contents: [{ type: 'text', text, size: 'sm', weight: 'bold', align: 'center', color }],
 });
 
-// 「精簡分享」的小卡片，面積大約是完整卡片的三成：內容先減少，再把寬度 386 → 260，文字和間距一起縮
+// 分享給朋友的卡片比自己聊天室的（giga，寬 386）小，文字、方塊、間距一起縮：
+// 完整分享面積大約七成（mega，寬 300）；精簡分享內容先減少，大約三成（kilo，寬 260）
+const FULL_SHARE = { size: 'mega', text: 0.88, box: 0.88, space: 0.9 };
+const MINI_SHARE = { size: 'kilo', text: 0.8, box: 0.8, space: 0.65 };
 const TEXT_PX = { xxs: 11, xs: 13, sm: 14, md: 16, lg: 19, xl: 22, xxl: 29, '3xl': 35 }; // LINE 的文字大小
 const SPACE_PX = { xs: 2, sm: 4, md: 8, lg: 12, xl: 16, xxl: 20 }; // LINE 的間距
 const SPACE_KEYS = /^(padding|margin$|spacing$|height$|width$|offset)/;
 
-function shrink(item) {
-  if (Array.isArray(item)) return item.map(shrink);
+function shrink(item, scale) {
+  if (Array.isArray(item)) return item.map((child) => shrink(child, scale));
   if (typeof item !== 'object' || item === null) return item;
   return Object.fromEntries(Object.entries(item).map(([key, value]) => {
     if (key === 'action') return [key, value];
     if (key === 'size' && item.type === 'text') {
       const px = TEXT_PX[value ?? 'md'];
-      return [key, `${Math.max(Math.round(px * 0.8), px < 13 ? 10 : 11)}px`]; // 再小就看不清楚了
+      return [key, `${Math.max(Math.round(px * scale.text), px < 13 ? 10 : 11)}px`]; // 再小就看不清楚了
     }
     if (SPACE_KEYS.test(key) && typeof value === 'string') {
       const px = SPACE_PX[value] ?? (/^\d+px$/.test(value) ? parseInt(value) : null);
-      return [key, px === null ? value : `${Math.round(px * (/height|width/.test(key) ? 0.8 : 0.65))}px`];
+      return [key, px === null ? value : `${Math.round(px * (/height|width/.test(key) ? scale.box : scale.space))}px`];
     }
-    return [key, shrink(value)];
+    return [key, shrink(value, scale)];
   }));
 }
 
-const smallCard = (bubble) => ({ ...shrink(bubble), size: 'kilo' });
+function shareCard(bubble, isMini) {
+  const scale = isMini ? MINI_SHARE : FULL_SHARE;
+  return { ...shrink(bubble, scale), size: scale.size };
+}
 
 const FRIEND = '&friend=1'; // 朋友從分享的卡片打開上拉視窗，不顯示「傳到聊天室」
 
@@ -259,7 +265,7 @@ export function weatherMessage({ city, days: allDays }, hourly, start, { isShare
   return {
     type: 'flex',
     altText: `${city} ${monthDay(shown.date)}：${shown.weather}，${shown.min}～${shown.max}°C`,
-    contents: isMini ? smallCard(card(shown)) : card(shown),
+    contents: isShared ? shareCard(card(shown), isMini) : card(shown),
   };
 }
 
@@ -523,7 +529,7 @@ export function railMessage({ from, to, date, time, results }, { isShared = fals
   return {
     type: 'flex',
     altText: `${from}到${to}：${firsts.join('、')}`,
-    contents: { type: 'carousel', contents: results.map((result) => railBubble(result, { date, time, isShared, isCompact, isMini })).map((card) => (isMini ? smallCard(card) : card)) },
+    contents: { type: 'carousel', contents: results.map((result) => railBubble(result, { date, time, isShared, isCompact, isMini })).map((card) => (isShared ? shareCard(card, isMini) : card)) },
   };
 }
 

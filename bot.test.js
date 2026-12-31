@@ -545,7 +545,7 @@ test('分享天氣：分享卡片上的那一天，朋友收到的沒有分享�
   assert.deepEqual(shares, ['新北市三重區 2026-12-31', '新北市三重區 2027-01-01']);
   const shared = weatherMessage(week, null, '2027-01-01', { isShared: true });
   const mini = weatherMessage(week, null, '2027-01-01', { isShared: true, isMini: true }).contents;
-  assert.deepEqual([shared.contents.size, mini.size, mini.hero], ['giga', 'kilo', undefined]);
+  assert.deepEqual([shared.contents.size, mini.size, mini.hero], ['mega', 'kilo', undefined]);
   assert.match(JSON.stringify(mini), /查其他天氣/);
   assert.match(shared.contents.action.uri, /&day=2027-01-01&friend=1$/);
   assert.match(JSON.stringify(shared.contents.body), /&day=2027-01-01&friend=1".*查其他天氣/);
