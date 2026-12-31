@@ -1,16 +1,24 @@
-// 負責：從中央社即時新聞挑出今天的重大新聞（挑選規則請到 texts.js 的 NEWS_RULE 修改）
+// 負責：中央社即時新聞的分頁，以及由 AI 挑出的「重點」（挑選規則請到 texts.js 的 NEWS_RULE 修改）
 import { askJson } from './ai.js';
 import { NEWS_RULE } from './texts.js';
 
-// 中央社公開的即時新聞：政治、社會、生活、地方、國際、兩岸（沒有抓財經、娛樂和體育）
-const FEEDS = ['politics', 'social', 'lifehealth', 'local', 'intworld', 'mainland'];
+// 中央社公開的即時新聞，每個分頁用哪幾類；「重點」是 AI 從國內和國際挑的，沒有娛樂和財經
+const TABS = {
+  local: ['politics', 'social', 'lifehealth', 'local'],
+  world: ['intworld', 'mainland'],
+  fun: ['stars'],
+  money: ['finance', 'technology'],
+};
+const PICK_TABS = ['local', 'world'];
 const feedUrl = (name) => `https://feeds.feedburner.com/rsscna/${name}`;
 // Google 新聞首頁的標題，只用來讓 AI 知道現在大家在關注什麼
 const HOT_URL = 'https://news.google.com/rss?hl=zh-TW&gl=TW&ceid=TW:zh-Hant';
 const DAY = 24 * 60 * 60 * 1000;
 const REFRESH_MS = 30 * 60 * 1000; // 每 30 分鐘在背景重新挑一次（一天約 48 次 Gemini），大家共用
 const MAX_AGE_MS = 3 * 60 * 60 * 1000; // 更新失敗時，3 小時內的先拿來用
-const MAX_NEWS = 32; // 一次請 AI 挑幾則起來放
+const FEED_MS = 10 * 60 * 1000; // 每 10 分鐘抓一次各分頁的新聞（不會用到 AI）
+const MAX_TAB = 100; // 每個分頁最多幾則
+const MAX_NEWS = 40; // 一次請 AI 挑幾則起來放
 const PAGE_SIZE = 8; // 每按一次給幾則
 
 const ENTITIES = { '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&apos;': "'", '&amp;': '&' };
@@ -46,7 +54,7 @@ const SCHEMA = {
   },
 };
 
-const articles = new Map(); // 網址 → 新聞，給上拉視窗顯示開頭那一段
+const articles = new Map(); // 網址 → 新聞和它在哪些分頁，記 3 天，所以會比中央社一次給的 20 則多
 let fetchedAt = 0;
 
 const fetchFeeds = (urls) =>
@@ -59,29 +67,51 @@ const fetchFeeds = (urls) =>
     ),
   );
 
-function remember(feeds) {
+// 抓全部的分頁並記住，回傳 { 分頁: 新聞 }
+async function fetchNews() {
+  const tabs = Object.keys(TABS);
+  const lists = await Promise.all(tabs.map((tab) => fetchFeeds(TABS[tab].map(feedUrl))));
   fetchedAt = Date.now();
   for (const [url, { time }] of articles) if (time < Date.now() - 3 * DAY) articles.delete(url);
-  for (const item of feeds.flat()) if (item.title && item.time) articles.set(item.url, item);
+  const found = {};
+  tabs.forEach((tab, i) => {
+    found[tab] = lists[i].flat().filter(({ title, url, time }) => title && time && url.startsWith('https://'));
+    for (const item of found[tab]) articles.set(item.url, { ...item, tabs: new Set(articles.get(item.url)?.tabs).add(tab) });
+  });
+  return found;
+}
+
+const plainText = (html) => html.replace(/<[^>]+>/g, '').trim();
+
+// 上拉視窗的分頁：新的在前面，摘要是內文的開頭；沒有這個分頁時回傳 null
+export async function getNewsTab(tab) {
+  if (!Object.hasOwn(TABS, tab)) return null;
+  const find = () => [...articles.values()].filter(({ tabs }) => tabs.has(tab));
+  if (!find().length) await fetchNews(); // 剛啟動，還沒抓過
+  const news = find().sort((a, b) => b.time - a.time).slice(0, MAX_TAB).map(({ title, url, time, content }) => {
+    const text = plainText(content);
+    return { title, url, time, summary: text.length > 45 ? `${text.slice(0, 45)}…` : text };
+  });
+  if (!news.length) throw new Error('沒有取得新聞');
+  return { news, time: fetchedAt };
 }
 
 // 上拉視窗的新聞：{ title, content, time }，找不到時回傳 null
 export async function getArticle(url) {
   // 程式重新啟動後會忘記，要重新抓；5 分鐘內不重複抓
-  if (!articles.has(url) && Date.now() > fetchedAt + 5 * 60 * 1000) remember(await fetchFeeds(FEEDS.map(feedUrl)));
+  if (!articles.has(url) && Date.now() > fetchedAt + 5 * 60 * 1000) await fetchNews();
   const article = articles.get(url);
   if (!article) return null;
   const { title, content, time } = article;
-  return { title, content: content.replace(/<[^>]+>/g, '').trim(), time };
+  return { title, content: plainText(content), time };
 }
 
 async function pickNews() {
-  const [hot, ...feeds] = await fetchFeeds([HOT_URL, ...FEEDS.map(feedUrl)]);
-  remember(feeds);
+  const [[hot], found] = await Promise.all([fetchFeeds([HOT_URL]), fetchNews()]);
   const urls = new Set();
-  const list = feeds.flat().filter(({ title, url, time }) => {
+  const list = PICK_TABS.flatMap((tab) => found[tab]).filter(({ url, time }) => {
     // 同一則新聞可能出現在兩個分類
-    if (!title || !url.startsWith('https://') || !(time > Date.now() - DAY) || urls.has(url)) return false;
+    if (time < Date.now() - DAY || urls.has(url)) return false;
     return urls.add(url);
   });
   if (list.length === 0) throw new Error('沒有取得今天的新聞');
@@ -95,7 +125,7 @@ async function pickNews() {
     .filter(({ id }) => list[id] && !ids.has(id) && ids.add(id))
     .slice(0, MAX_NEWS)
     // 標題和連結用中央社的原文，只有一句話摘要是 AI 寫的
-    .map(({ id, summary }) => ({ title: list[id].title, url: list[id].url, summary: summary.trim().slice(0, 80) }));
+    .map(({ id, summary }) => ({ title: list[id].title, url: list[id].url, time: list[id].time, summary: summary.trim().slice(0, 80) }));
   if (news.length === 0) throw new Error('AI 沒有挑出新聞');
   return { news, time: Date.now() };
 }
@@ -118,7 +148,7 @@ async function getPool() {
   return pool;
 }
 
-// 上拉視窗的新聞列表：全部列出來；peekNewsList 是已經準備好的，沒有時是 null（不用等）
+// 上拉視窗的「重點」：全部列出來；peekNewsList 是已經準備好的，沒有時是 null（不用等）
 export { getPool as getNewsList };
 export const peekNewsList = () => (pool && Date.now() - pool.time < MAX_AGE_MS ? pool : null);
 
@@ -127,6 +157,7 @@ export function keepNewsFresh() {
   const update = () => updatePool().catch((err) => console.error('新聞更新失敗：', err.message));
   update();
   setInterval(update, REFRESH_MS).unref();
+  setInterval(fetchNews, FEED_MS).unref(); // 每個來源失敗時會自己記錄，不會中斷
 }
 
 const seen = new Map(); // 每個人今天看過哪些，程式重新啟動後會重新計算

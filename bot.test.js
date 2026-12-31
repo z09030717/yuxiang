@@ -11,7 +11,7 @@ import { createReply } from './bot.js';
 import { checkNumber, claimable, parseInvoice } from './invoice.js';
 import { downloadStations, parseStations, parseWhen, searchTrains } from './rail.js';
 import { netflixIsOld, parseCinema, parseNetflix } from './movies.js';
-import { getArticle, parseFeed } from './news.js';
+import { getArticle, getNewsTab, parseFeed } from './news.js';
 import { parseHistory, parseIntraday, refreshQuote, withLatest } from './history.js';
 import { matchQuote, parseQuotes, searchQuotes, unpackQuotes } from './quotes.js';
 import { parseClose, parseStock } from './stock.js';
@@ -434,6 +434,12 @@ test('今日新聞：抓中央社、由 AI 挑選，標題用原文，每次換�
   const article = await getArticle('https://www.cna.com.tw/news/1.aspx');
   assert.deepEqual([article.title, article.content], ['潑飲料 A & B', '內容1']);
   assert.equal(await getArticle('https://www.cna.com.tw/news/none.aspx'), null);
+  // 小分頁：不用 AI，新的在前面，包含 3 天內的
+  const local = await getNewsTab('local');
+  assert.deepEqual([local.news.length, local.news.at(-1).title, local.news[0].summary], [11, '昨天的舊聞', '內容1']);
+  assert.deepEqual((await getNewsTab('fun')).news.map(({ title }) => title), ['潑飲料 A & B']);
+  assert.equal(await getNewsTab('constructor'), null);
+  assert.equal(asked, 1);
 });
 
 test('新聞原文：中央社在上拉視窗打開，其他網址照原本的方式', () => {

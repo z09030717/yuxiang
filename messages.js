@@ -81,9 +81,9 @@ const cardButton = (text, action, color, backgroundColor) => ({
   contents: [{ type: 'text', text, size: 'sm', weight: 'bold', align: 'center', color }],
 });
 
-// 分享給朋友的卡片比自己聊天室的（giga，寬 386）小，文字、方塊、間距一起縮：
-// 完整分享（mega，寬 300）面積大約天氣七成、班次六成；精簡分享內容先減少，大約三成（kilo，寬 260）
-const WEATHER_SHARE = { size: 'mega', text: 0.88, box: 0.88, space: 0.9 };
+// 天氣和班次的卡片照 LINE 最寬的大小（giga，寬 386）排版，送出前文字、方塊、間距一起縮：
+// 自己聊天室的、天氣的完整分享大約七成；班次的完整分享六成（都是 mega，寬 300）；精簡分享內容先減少，大約三成（kilo，寬 260）
+const NORMAL_CARD = { size: 'mega', text: 0.88, box: 0.88, space: 0.9 };
 const RAIL_SHARE = { size: 'mega', text: 0.8, box: 0.78, space: 0.6 };
 const MINI_SHARE = { size: 'kilo', text: 0.8, box: 0.8, space: 0.65 };
 const TEXT_PX = { xxs: 11, xs: 13, sm: 14, md: 16, lg: 19, xl: 22, xxl: 29, '3xl': 35 }; // LINE 的文字大小
@@ -107,7 +107,7 @@ function shrink(item, scale) {
   }));
 }
 
-const shareCard = (bubble, scale) => ({ ...shrink(bubble, scale), size: scale.size });
+const resizeCard = (bubble, scale) => ({ ...shrink(bubble, scale), size: scale.size });
 
 const FRIEND = '&friend=1'; // 朋友從分享的卡片打開上拉視窗，不顯示「傳到聊天室」
 
@@ -263,7 +263,7 @@ export function weatherMessage({ city, days: allDays }, hourly, start, { isShare
   return {
     type: 'flex',
     altText: `${city} ${monthDay(shown.date)}：${shown.weather}，${shown.min}～${shown.max}°C`,
-    contents: isShared ? shareCard(card(shown), isMini ? MINI_SHARE : WEATHER_SHARE) : card(shown),
+    contents: resizeCard(card(shown), isMini ? MINI_SHARE : NORMAL_CARD),
   };
 }
 
@@ -526,7 +526,7 @@ export function railMessage({ from, to, date, time, results }, { isShared = fals
   return {
     type: 'flex',
     altText: `${from}到${to}：${firsts.join('、')}`,
-    contents: { type: 'carousel', contents: results.map((result) => railBubble(result, { date, time, isShared, isCompact, isMini })).map((card) => (isShared ? shareCard(card, isMini ? MINI_SHARE : RAIL_SHARE) : card)) },
+    contents: { type: 'carousel', contents: results.map((result) => railBubble(result, { date, time, isShared, isCompact, isMini })).map((card) => resizeCard(card, isMini ? MINI_SHARE : isShared ? RAIL_SHARE : NORMAL_CARD)) },
   };
 }
 

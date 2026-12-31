@@ -290,25 +290,25 @@
   .panel small { display: block; margin-top: 8px; text-align: center; font-size: 12px; color: #BDC1C6; }
   #news .panel { padding: 16px; }
   body.news #status:empty { min-height: 0; }
-  #newsBar { display: flex; align-items: center; justify-content: space-between; margin: 10px 0 8px; font-size: 15px; font-weight: 700; }
-  #newsBar div { display: flex; border-radius: 10px; background: #1B2029; }
-  #newsBar button { padding: 6px 18px; border-radius: 10px; font-size: 15px; background: none; color: #C9CED8; }
-  #newsBar button[aria-pressed="true"] { background: #FFCC00; color: #17181A; }
+  /* 新聞的小分頁：往下滑時留在最上面 */
+  #newsKinds { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: repeat(5, 1fr); margin: 6px -16px 8px; padding: 0 16px; background: #14171D; }
+  #newsKinds label { position: relative; padding: 10px 0 8px; border-bottom: 3px solid transparent; text-align: center; font-size: 16px; color: #C9CED8; }
+  #newsKinds input { position: absolute; inset: 0; opacity: 0; }
+  #newsKinds label:has(:checked) { border-color: #FFCC00; color: #FFCC00; font-weight: 700; }
+  #newsKinds label:has(:focus-visible) { outline: 3px solid #FFF; outline-offset: -3px; }
+  #newsKinds[hidden] { display: none; }
   #newsRows { border-radius: 14px; background: rgb(32 33 36 / .92); overflow: hidden; }
-  #newsBar[hidden] + #newsRows { margin-top: 10px; }
+  #newsKinds[hidden] + #newsRows { margin-top: 10px; }
   #newsRows p { padding: 28px 14px; font-size: 15px; text-align: center; color: #BDC1C6; }
-  /* 滑動：每則一樣高，框裡剛好放得下整數則，不會切到一半 */
-  #newsRows.slide { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #8D95A2 transparent; }
-  #newsRows.slide.touched { scroll-snap-type: y mandatory; }
-  #newsRows.slide > div { height: var(--row); scroll-snap-align: start; }
-  #newsRows.slide :is(b, small) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  #newsRows :is(b, small) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  #moreNews { width: 100%; margin-top: 10px; padding: 12px; background: #3C4043; color: #FFF; font-size: 16px; }
   #newsRows > div { display: flex; } #newsRows > div + div { border-top: 1px solid rgb(255 255 255 / .12); }
   #newsRows button { border-radius: 0; background: none; color: #FFF; font-weight: 400; }
   #newsRows button:active { transform: none; background: rgb(255 255 255 / .1); }
   #newsRows button:first-child { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 10px 0 10px 14px; text-align: left; }
   #newsRows button.star { flex: none; width: 50px; padding: 0; font-size: 22px; color: #9AA0A6; } #newsRows button.star[aria-pressed="true"] { color: #FFCC00; }
   #newsRows i { flex: none; width: 24px; font-style: normal; font-weight: 700; color: #FFCC00; } #newsRows span { flex: 1; min-width: 0; }
-  #newsRows b { display: block; font-size: 16px; line-height: 1.4; } #newsRows small { display: block; margin-top: 3px; font-size: 13px; line-height: 1.45; color: #BDC1C6; }
+  #newsRows b { font-size: 16px; line-height: 1.4; } #newsRows small { margin-top: 3px; font-size: 13px; line-height: 1.45; color: #BDC1C6; }
   #newsList > small { display: block; margin-top: 10px; text-align: center; font-size: 12px; color: #BDC1C6; }
   #newsTop { display: flex; justify-content: space-between; }
   #newsTop button { padding: 6px 14px; background: rgb(255 255 255 / .14); color: #FFF; font-size: 15px; } #newsTop button[aria-pressed="true"] { background: #FFCC00; color: #17181A; }
@@ -531,14 +531,15 @@
       <label><input type="radio" name="newstab" value="today" autocomplete="off" checked>今日新聞</label>
       <label><input type="radio" name="newstab" value="saved" autocomplete="off"><span id="savedTab">收藏</span></label>
     </div>
-    <div id="newsBar">
-      <span id="newsTotal"></span>
-      <div role="group" aria-label="列表的看法">
-        <button type="button" id="slideNews">滑動</button>
-        <button type="button" id="openNews">展開</button>
-      </div>
+    <div id="newsKinds" role="radiogroup" aria-label="新聞分類">
+      <label><input type="radio" name="newskind" value="top" autocomplete="off" checked>重點</label>
+      <label><input type="radio" name="newskind" value="world" autocomplete="off">國際</label>
+      <label><input type="radio" name="newskind" value="local" autocomplete="off">國內</label>
+      <label><input type="radio" name="newskind" value="fun" autocomplete="off">娛樂</label>
+      <label><input type="radio" name="newskind" value="money" autocomplete="off">財經</label>
     </div>
     <div id="newsRows"></div>
+    <button type="button" id="moreNews" hidden></button>
     <small id="newsCredit"></small>
   </section>
   <div id="newsTop" hidden>
@@ -1796,8 +1797,11 @@ async function startLiff() {
 
 // ===== 新聞：先看列表，點一則看內容；網址會跟著換，手機的返回鍵才能回到列表 =====
 let newsRead = 0; // 第幾次切換，慢回來的舊內容不要蓋掉新的
-let newsScroll = [0, 0]; // 列表滑到哪裡：整頁、框裡
-let todayNews = null; // { news: [{ path, title, summary }], time }
+const NEWS_PAGE = 20; // 每次展開幾則
+let newsShown = NEWS_PAGE; // 現在展開到第幾則
+let newsScroll = 0; // 列表滑到哪裡
+const newsLists = {}; // 小分頁 → { news: [{ path, title, summary, time }], time }，看過的不用再下載
+const newsKind = () => document.querySelector('[name=newskind]:checked').value;
 const isSavedTab = () => document.querySelector('[name=newstab]:checked').value === 'saved';
 
 // 收藏：記在自己的手機裡，連開頭那一段一起存，新聞過期後還看得到
@@ -1841,75 +1845,49 @@ function showNewsPart(isList) {
   $('status').textContent = '';
 }
 
-function newsRow({ path, title, summary }, i) {
+const newsClock = (time) => (time ? clockText(time).replace(`${clockText(Date.now()).split(' ')[0]} `, '') : ''); // 今天的只寫幾點
+
+function newsRow({ path, title, summary, time }, i) {
   const row = node('div');
   const open = Object.assign(node('button'), { type: 'button' });
   const text = node('span');
-  text.append(node('b', title), summary ? node('small', summary) : '');
+  const note = [newsClock(time), summary].filter(Boolean).join('｜');
+  text.append(node('b', title), note ? node('small', note) : '');
   open.append(node('i', i + 1), text);
   open.onclick = () => {
-    newsScroll = [scrollY, $('newsRows').scrollTop];
+    newsScroll = scrollY;
     history.pushState({ fromList: true }, '', newsUrl(path));
     showNews(path).catch(showError);
   };
   const star = Object.assign(node('button', '', 'star'), { type: 'button' });
   drawStar(star, path);
   star.onclick = () => {
-    toggleSaved({ path, title, summary });
-    if (!isSavedTab()) return drawStar(star, path);
-    const { scrollTop } = $('newsRows');
-    drawNewsList();
-    $('newsRows').scrollTop = scrollTop;
+    toggleSaved({ path, title, summary, time });
+    if (isSavedTab()) drawNewsList();
+    else drawStar(star, path);
   };
   row.append(open, star);
   return row;
 }
 
 function drawNewsList() {
-  const list = isSavedTab() ? savedNews : todayNews?.news ?? [];
-  $('newsRows').replaceChildren(...list.map(newsRow));
-  if (isSavedTab() && !list.length) $('newsRows').append(node('p', '按新聞右邊的 ☆ 就能收藏'));
-  $('newsCredit').textContent = isSavedTab() ? '收藏只存在這支手機' : todayNews ? `${clockText(todayNews.time)} 更新｜新聞：中央社｜摘要：AI 整理` : '';
-  fitNews();
+  const isSaved = isSavedTab();
+  const today = newsLists[newsKind()];
+  const list = isSaved ? savedNews : today?.news ?? [];
+  $('newsKinds').hidden = isSaved;
+  $('newsRows').replaceChildren(...list.slice(0, newsShown).map(newsRow));
+  if (isSaved && !list.length) $('newsRows').append(node('p', '按新聞右邊的 ☆ 就能收藏'));
+  const rest = list.length - newsShown;
+  $('moreNews').hidden = rest <= 0;
+  $('moreNews').textContent = `展開更多（還有 ${rest} 則）`;
+  $('newsCredit').textContent = isSaved ? '收藏只存在這支手機' : today ? `${clockText(today.time)} 更新｜新聞：中央社${newsKind() === 'top' ? '｜挑選和摘要：AI' : ''}` : '';
 }
 
-const NEWS_LIST_KEY = 'news-list'; // 記住喜歡「滑動」還是「展開」
-let isNewsOpen = false;
-try { isNewsOpen = localStorage.getItem(NEWS_LIST_KEY) === 'open'; } catch {}
-
-function fitNews() {
-  if ($('news').hidden || $('newsList').hidden) return;
-  const box = $('newsRows');
-  const rows = [...box.children].filter(({ tagName }) => tagName === 'DIV');
-  const height = (element) => element.getBoundingClientRect().height;
-  const { scrollTop } = box;
-  box.classList.remove('slide', 'touched');
-  box.style.height = '';
-  $('newsBar').hidden = !rows.length;
-  $('newsTotal').textContent = isNewsOpen ? `全部 ${rows.length} 則` : `滑動全部 ${rows.length} 則`;
-  $('slideNews').setAttribute('aria-pressed', !isNewsOpen);
-  $('openNews').setAttribute('aria-pressed', isNewsOpen);
-  if (!rows.length) return;
-  const space = innerHeight - ($('status').getBoundingClientRect().bottom + scrollY - height(box)); // 扣掉其他東西，框可以多高
-  if (height(box) <= space) { // 一個畫面放得下，不用選
-    $('newsBar').hidden = true;
-    return;
-  }
-  if (isNewsOpen) return;
-  box.style.setProperty('--row', 'auto');
-  box.classList.add('slide');
-  const count = Math.max(Math.floor(space / Math.max(...rows.map(height))), 2);
-  const row = Math.max(Math.floor(space / count), 84);
-  box.style.setProperty('--row', `${row}px`);
-  box.style.height = `${count * row}px`;
-  box.scrollTop = scrollTop;
-}
-
-function chooseNews(open) {
-  isNewsOpen = open;
-  try { localStorage.setItem(NEWS_LIST_KEY, open ? 'open' : 'slide'); } catch {}
-  fitNews();
-  scrollTo(0, 0);
+// 換分頁：從第一則開始
+function changeNewsTab() {
+  newsShown = NEWS_PAGE;
+  newsScroll = 0;
+  showNewsList().catch(showError);
 }
 
 async function showNewsList() {
@@ -1917,19 +1895,19 @@ async function showNewsList() {
   showNewsPart(true);
   storeSaved(savedNews); // 分頁上的數字
   drawNewsList();
-  if (!todayNews) {
+  const kind = newsKind();
+  if (!isSavedTab() && !newsLists[kind]) {
     $('status').textContent = '新聞載入中…';
-    const res = await load('/news');
+    const res = await load(kind === 'top' ? '/news' : `/news?tab=${kind}`);
     if (!res.ok) throw new Error(await res.text());
     const { news, time } = await res.json();
     const pathOf = (url) => /\/news\/(\w+\/\w+)\.aspx/.exec(url)?.[1];
-    todayNews = { time, news: news.map(({ title, url, summary }) => ({ path: pathOf(url), title, summary })).filter(({ path }) => path) };
+    newsLists[kind] = { time, news: news.map(({ title, url, summary, time }) => ({ path: pathOf(url), title, summary, time })).filter(({ path }) => path) };
     if (no !== newsRead) return;
     $('status').textContent = '';
     drawNewsList();
   }
-  scrollTo(0, newsScroll[0]);
-  $('newsRows').scrollTop = newsScroll[1];
+  scrollTo(0, newsScroll);
 }
 
 function backToNewsList() {
@@ -1949,7 +1927,7 @@ async function showNews(path) {
   $('newsTime').textContent = article.time ? clockText(article.time) : '';
   drawStar($('newsStar'), path, '收藏');
   $('newsStar').onclick = () => {
-    const summary = [...(todayNews?.news ?? []), ...savedNews].find((item) => item.path === path)?.summary ?? '';
+    const summary = [...Object.values(newsLists).flatMap(({ news }) => news), ...savedNews].find((item) => item.path === path)?.summary ?? '';
     toggleSaved({ path, title: article.title, summary, content: article.content, time: article.time });
     drawStar($('newsStar'), path, '收藏');
   };
@@ -2156,11 +2134,8 @@ for (const input of document.querySelectorAll('[name=digits]')) input.onchange =
   showNumbers();
 };
 $('newsBack').onclick = backToNewsList;
-$('slideNews').onclick = () => chooseNews(false);
-$('openNews').onclick = () => chooseNews(true);
-for (const input of document.querySelectorAll('[name=newstab]')) input.onchange = () => { drawNewsList(); scrollTo(0, 0); $('newsRows').scrollTop = 0; };
-for (const name of ['pointerdown', 'wheel']) $('newsRows').addEventListener(name, () => $('newsRows').classList.add('touched'), { passive: true });
-addEventListener('resize', fitNews);
+$('moreNews').onclick = () => { newsShown += NEWS_PAGE; drawNewsList(); };
+for (const input of document.querySelectorAll('[name=newstab], [name=newskind]')) input.onchange = changeNewsTab;
 addEventListener('popstate', () => {
   if (document.body.className !== 'news') return;
   const path = new URLSearchParams(location.search).get('path');

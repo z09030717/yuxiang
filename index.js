@@ -12,7 +12,7 @@ import { getQuotes, searchQuotes } from './quotes.js';
 import { hasRailKey, searchTrains, STATIONS } from './rail.js';
 import { getStock, keepStockFresh } from './stock.js';
 import { BOOKING, railMessage, railText, weatherMessage, weatherText } from './messages.js';
-import { getArticle, getNewsList, keepNewsFresh, peekNewsList } from './news.js';
+import { getArticle, getNewsList, getNewsTab, keepNewsFresh, peekNewsList } from './news.js';
 import { LIFF_ID, RAIL_ERROR } from './texts.js';
 import { CITIES, getHourly, getWeekForecast, hoursOfDay, isPlace, next24Hours, TOWNS } from './weather.js';
 
@@ -209,10 +209,13 @@ app.get('/intraday', async (req, res) => {
   }
 });
 
-// 上拉視窗的新聞列表
+// 上拉視窗的新聞列表：沒有 tab 是「重點」，其他分頁見 news.js 的 TABS
 app.get('/news', async (req, res) => {
   try {
-    res.json(await getNewsList());
+    const { tab } = req.query;
+    const list = await (tab === undefined ? getNewsList() : getNewsTab(tab));
+    if (list) res.json(list);
+    else res.sendStatus(404);
   } catch (err) {
     console.error('新聞列表失敗：', err.message);
     res.status(503).type('text').send('🚧 目前無法取得新聞，請稍後再試一次。');
