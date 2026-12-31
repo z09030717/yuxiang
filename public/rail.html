@@ -308,7 +308,7 @@
   main:not([hidden]), #clock, #trains, #entry, #prizes, #results, #quote, #market, #movies details[open] p { animation: rise .28s ease-out; }
   #trainRows tr, #movies li { animation: rise .3s ease-out backwards; animation-delay: calc(min(var(--i, 0), 10) * 30ms); }
   #trainRows tr { animation-name: slide; } /* 班次只能左右滑進來，上下移動會讓清單對不準 */
-  /* 去訂票網頁和返回時，畫面直接顯示，所有動畫都不播 */
+  /* 從訂票網頁返回時，畫面直接顯示，所有動畫都不播 */
   .still *, .still *::before, .still *::after { animation: none !important; transition: none !important; }
   /* 按鈕上的一條斜光，由 shine() 產生，刷完就移除 */
   .light { position: fixed; z-index: 9; overflow: hidden; pointer-events: none; }
@@ -910,7 +910,6 @@ const isReturning = performance.getEntriesByType('navigation')[0]?.type === 'bac
 let shownTrip = null; // 正在看的班次，選站畫面是 null
 
 function openBooking() {
-  freeze();
   try { sessionStorage.setItem(LEFT_KEY, Date.now()); } catch {}
   try { sessionStorage.setItem(BOOK_KEY, JSON.stringify({ choice: choice(), day, time: $('time').value, trip: shownTrip, isMap: isMap(), scroll: $('trainBox').scrollTop, pageScroll: scrollY })); } catch {}
   location.href = options.booking[type()]; // 直接在同一個視窗換成台鐵或高鐵的官方訂票網頁
@@ -1932,13 +1931,13 @@ function stopEffects() {
   for (const light of document.querySelectorAll('.light')) light.remove();
   for (const animation of document.getAnimations()) animation.cancel();
 }
-addEventListener('pagehide', stopEffects);
+addEventListener('pagehide', freeze); // 離開之後才停，按「訂票」時的光照常刷
 addEventListener('pageshow', ({ persisted }) => { if (persisted) stopEffects(); });
 
 function showError(err) {
   $('status').textContent = err.message || '載入失敗，請稍後再試。';
 }
-// 按了訂票就停止所有動畫，返回後也不播，等到再碰畫面才恢復
+// 離開網頁時停止所有動畫，返回後也不播，等到再碰畫面才恢復
 function freeze() {
   document.documentElement.classList.add('still');
   stopEffects();
