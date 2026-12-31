@@ -15,7 +15,7 @@ export const HELP_KEYWORDS = ["說明", "怎麼用", "幫助", "help"];
 export const MENU_KEYWORDS = ["選單", "主選單", "menu"];
 
 // 卡片上的按鈕，一排兩個。page 是打開視窗（電腦版會用瀏覽器打開）；
-// mode 是在聊天室切換功能，並回覆 reply 那段話；news 是直接給今日新聞
+// mode 是在聊天室切換功能，並回覆 reply 那段話
 export const MENU_CARD = [
   {
     label: "🌤️ 查天氣",
@@ -30,7 +30,7 @@ export const MENU_CARD = [
   { label: "🚆 台鐵", page: "type=tra" },
   { label: "🚄 高鐵", page: "type=thsr" },
   { label: "🧾 發票對獎", page: "type=invoice" },
-  { label: "📰 今日新聞", news: true },
+  { label: "📰 今日新聞", page: "type=news" },
   { label: "📈 台股行情", page: "type=stock" },
   { label: "🎬 電影排行", page: "type=movie" },
 ];
@@ -229,7 +229,7 @@ export const AI_MENU = [
     icon: "ph:newspaper-fill",
     color: "#6EC6FF",
     label: "今日新聞",
-    text: "今日新聞",
+    page: "?type=news",
   },
   {
     icon: "ph:chart-line-up-fill",

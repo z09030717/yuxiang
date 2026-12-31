@@ -118,6 +118,10 @@ async function getPool() {
   return pool;
 }
 
+// 上拉視窗的新聞列表：全部列出來；peekNewsList 是已經準備好的，沒有時是 null（不用等）
+export { getPool as getNewsList };
+export const peekNewsList = () => (pool && Date.now() - pool.time < MAX_AGE_MS ? pool : null);
+
 // 啟動時先挑好，之後定時更新，按「今日新聞」時就不用等 AI
 export function keepNewsFresh() {
   const update = () => updatePool().catch((err) => console.error('新聞更新失敗：', err.message));

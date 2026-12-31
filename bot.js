@@ -180,7 +180,7 @@ async function replyInAiMode(userId, text) {
 async function replyMenuTap(userId, data) {
   const item = MENU_CARD[Number(data.slice(MENU_TAP.length))];
   if (!item) return menuMessage(); // 舊卡片上已經沒有的按鈕，給新的
-  if (item.news) {
+  if (item.page) { // 以前送出的舊卡片，「今日新聞」還是按鈕訊息
     await setMode(userId, AI); // 看完新聞可以接著問「第 2 則詳細說明」
     return (await replyNews(userId)) ?? busyMessage();
   }

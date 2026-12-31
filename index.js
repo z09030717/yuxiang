@@ -12,7 +12,7 @@ import { getQuotes, searchQuotes } from './quotes.js';
 import { hasRailKey, searchTrains, STATIONS } from './rail.js';
 import { getStock, keepStockFresh } from './stock.js';
 import { BOOKING } from './messages.js';
-import { getArticle, keepNewsFresh } from './news.js';
+import { getArticle, getNewsList, keepNewsFresh, peekNewsList } from './news.js';
 import { LIFF_ID, RAIL_ERROR } from './texts.js';
 import { CITIES, getHourly, getWeekForecast, hoursOfDay, isPlace, next24Hours, TOWNS } from './weather.js';
 
@@ -67,6 +67,7 @@ async function keepReady() {
 // 太舊的（一直更新失敗）就不附上，讓網頁自己來問
 function readyFor(query) {
   const type = query.type ?? new URLSearchParams(String(query['liff.state'] ?? '').split('?')[1]).get('type');
+  if (type === 'news') return peekNewsList() ? { '/news': peekNewsList() } : {};
   const urls = Object.hasOwn(SHARED, type) ? Object.keys(SHARED[type]) : [];
   return Object.fromEntries(urls.filter((url) => Date.now() - ready.get(url)?.time < 3 * WARM_MS).map((url) => [url, ready.get(url).data]));
 }
@@ -189,6 +190,16 @@ app.get('/intraday', async (req, res) => {
   } catch (err) {
     console.error('大盤盤中資料失敗：', err.message);
     res.sendStatus(503);
+  }
+});
+
+// 上拉視窗的新聞列表
+app.get('/news', async (req, res) => {
+  try {
+    res.json(await getNewsList());
+  } catch (err) {
+    console.error('新聞列表失敗：', err.message);
+    res.status(503).type('text').send('🚧 目前無法取得新聞，請稍後再試一次。');
   }
 });
 

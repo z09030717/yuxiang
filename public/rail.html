@@ -256,6 +256,14 @@
   .panel button { width: 100%; margin-top: 12px; padding: 9px; background: #3C4043; color: #FFF; }
   .panel small { display: block; margin-top: 8px; text-align: center; font-size: 12px; color: #BDC1C6; }
   #news .panel { padding: 16px; }
+  #newsList header { display: flex; justify-content: space-between; align-items: baseline; padding: 2px 4px 8px; } #newsList header b { font-size: 20px; } #newsList header time { font-size: 13px; color: #BDC1C6; }
+  #newsRows { border-radius: 14px; background: rgb(32 33 36 / .92); overflow: hidden; }
+  #newsRows button { display: flex; gap: 12px; width: 100%; padding: 12px 14px; border-radius: 0; background: none; color: #FFF; font-weight: 400; text-align: left; }
+  #newsRows button + button { border-top: 1px solid rgb(255 255 255 / .12); } #newsRows button:active { background: rgb(255 255 255 / .1); }
+  #newsRows i { flex: none; width: 24px; font-style: normal; font-weight: 700; color: #FFCC00; } #newsRows span { flex: 1; min-width: 0; }
+  #newsRows b { display: block; font-size: 16px; line-height: 1.4; } #newsRows small { display: block; margin-top: 3px; font-size: 13px; line-height: 1.45; color: #BDC1C6; }
+  #newsList > small { display: block; margin-top: 10px; text-align: center; font-size: 12px; color: #BDC1C6; }
+  #newsBack { justify-self: start; padding: 6px 14px; background: rgb(255 255 255 / .14); color: #FFF; font-size: 15px; }
   #news h2 { margin-top: 4px; font-size: 21px; line-height: 1.45; }
   #news p { margin-top: 10px; font-size: 17px; line-height: 1.75; }
   .chart { margin-top: 8px; padding-top: 9px; border-top: 1px solid rgb(255 255 255 / .16); }
@@ -285,6 +293,7 @@
   main:not([hidden]), #clock, #trains, #entry, #prizes, #results, #quote, #market, #movies details[open] p { animation: rise .28s ease-out; }
   #trainRows tr, #movies li { animation: rise .3s ease-out backwards; animation-delay: calc(min(var(--i, 0), 10) * 30ms); }
   #trainRows tr { animation-name: slide; } /* 班次只能左右滑進來，上下移動會讓清單對不準 */
+  .still main { animation: none !important; } /* 從訂票網頁返回時，直接顯示，不要再播一次開場動畫 */
   /* 按鈕上的一條斜光，由 shine() 產生，刷完就移除 */
   .light { position: fixed; z-index: 9; overflow: hidden; pointer-events: none; }
   .light i { position: absolute; top: 0; left: 0; height: 100%; background: linear-gradient(90deg, transparent, rgb(255 255 255 / .75), transparent); }
@@ -451,7 +460,13 @@
   <div id="others" aria-label="其他符合的股票"></div>
 </main>
 <main id="news" hidden>
-  <article class="panel">
+  <section id="newsList" hidden>
+    <header><b>今日重大新聞</b><time id="newsUpdated"></time></header>
+    <div id="newsRows"></div>
+    <small>新聞：中央社｜摘要：AI 整理</small>
+  </section>
+  <button type="button" id="newsBack" hidden>‹ 新聞列表</button>
+  <article id="article" class="panel" hidden>
     <time id="newsTime"></time>
     <h2 id="newsTitle"></h2>
     <p id="newsText"></p>
@@ -1576,18 +1591,70 @@ async function startLiff() {
   }
 }
 
-// 新聞：先顯示標題和開頭那一段，按「看全文」才換成中央社的網頁
+// ===== 新聞：先看列表，點一則看內容；網址會跟著換，手機的返回鍵才能回到列表 =====
+let newsRead = 0; // 第幾次切換，慢回來的舊內容不要蓋掉新的
+let newsScroll = 0; // 列表滑到哪裡
+const clockText = (time) => { // 臺灣時間，例如 12/30 15:20
+  const [date, clock] = new Date(time + 8 * HOUR).toISOString().split('T');
+  return `${Number(date.slice(5, 7))}/${Number(date.slice(8))} ${clock.slice(0, 5)}`;
+};
+const newsUrl = (path) => `?type=news${path ? `&path=${path}` : ''}${location.hash}`;
+
+function showNewsPart(isList) {
+  $('newsList').hidden = !isList;
+  $('newsBack').hidden = $('article').hidden = isList;
+  $('news').hidden = false;
+  $('status').textContent = '';
+}
+
+async function showNewsList() {
+  const no = ++newsRead;
+  if (!$('newsRows').hasChildNodes()) {
+    $('article').hidden = $('newsBack').hidden = true;
+    $('status').textContent = '新聞載入中…';
+    const res = await load('/news');
+    if (!res.ok) throw new Error(await res.text());
+    const { news, time } = await res.json();
+    if (no !== newsRead) return;
+    $('newsUpdated').textContent = `${clockText(time)} 更新`;
+    $('newsRows').replaceChildren(...news.map(({ title, url, summary }, i) => {
+      const button = Object.assign(node('button'), { type: 'button' });
+      const text = node('span');
+      text.append(node('b', title), summary ? node('small', summary) : '');
+      button.append(node('i', i + 1), text);
+      const path = /\/news\/(\w+\/\w+)\.aspx/.exec(url)?.[1];
+      button.onclick = () => {
+        if (!path) return location.assign(url);
+        newsScroll = scrollY;
+        history.pushState({ fromList: true }, '', newsUrl(path));
+        showNews(path).catch(showError);
+      };
+      return button;
+    }));
+  }
+  showNewsPart(true);
+  scrollTo(0, newsScroll);
+}
+
+function backToNewsList() {
+  if (history.state?.fromList) return history.back(); // 從列表點進來的，回到剛才的位置
+  history.replaceState(null, '', newsUrl(''));
+  showNewsList().catch(showError);
+}
+
+// 先顯示標題和開頭那一段，按「看全文」才換成中央社的網頁
 async function showNews(path) {
+  const no = ++newsRead;
   const url = `https://www.cna.com.tw/news/${path}.aspx`;
   const article = await fetch(`/article?path=${path}`).then((res) => (res.ok ? res.json() : null)).catch(() => null);
+  if (no !== newsRead) return;
   if (!article?.content) return location.replace(url); // 太舊的新聞找不到內容，直接看原文
-  const [date, clock] = new Date(article.time + 8 * HOUR).toISOString().split('T'); // 臺灣時間
-  $('newsTime').textContent = `${Number(date.slice(5, 7))}/${Number(date.slice(8))} ${clock.slice(0, 5)}`;
+  $('newsTime').textContent = clockText(article.time);
   $('newsTitle').textContent = article.title;
   $('newsText').textContent = article.content;
   $('newsMore').onclick = () => { location.href = url; };
-  $('status').textContent = '';
-  $('news').hidden = false;
+  showNewsPart(false);
+  scrollTo(0, 0);
 }
 
 async function start() {
@@ -1598,6 +1665,7 @@ async function start() {
   document.body.className = ['weather', 'invoice', 'movie', 'stock', 'news'].includes(wanted) ? wanted : 'rail'; // 決定背景照片
   const path = query.get('path'); // 例如 aipl/202612300047
   if (/^\w+\/\w+$/.test(path)) return showNews(path);
+  if (wanted === 'news') return showNewsList();
   const quote = query.get('quote'); // 從卡片按「看即時股價」進來，例如 2330.TW，直接換成 Yahoo 股市的網頁
   if (/^\w+\.TWO?$/.test(quote)) return location.replace(`https://tw.stock.yahoo.com/quote/${quote}`);
   if (query.has('book') && options.booking[wanted]) return location.replace(options.booking[wanted]); // 從卡片按「訂票」進來，直接換成官方訂票網頁
@@ -1713,7 +1781,27 @@ for (const input of document.querySelectorAll('[name=digits]')) input.onchange =
   typed = '';
   showNumbers();
 };
-start().catch((err) => { $('status').textContent = err.message || '載入失敗，請稍後再試。'; });
+$('newsBack').onclick = backToNewsList;
+addEventListener('popstate', () => {
+  if (document.body.className !== 'news') return;
+  const path = new URLSearchParams(location.search).get('path');
+  (path ? showNews(path) : showNewsList()).catch(showError);
+});
+
+// 離開和返回時，把還沒播完的動畫和光都停掉
+function stopEffects() {
+  for (const light of document.querySelectorAll('.light')) light.remove();
+  for (const animation of document.getAnimations()) animation.cancel();
+}
+addEventListener('pagehide', stopEffects);
+addEventListener('pageshow', ({ persisted }) => { if (persisted) stopEffects(); });
+
+function showError(err) {
+  $('status').textContent = err.message || '載入失敗，請稍後再試。';
+}
+document.documentElement.classList.toggle('still', isReturning);
+start().catch(showError);
+if (isReturning) stopEffects();
 </script>
 </body>
 </html>
